@@ -1,13 +1,13 @@
-# Jacquard Engine: notes for Claude
+# Lasse Engine: notes for Claude
 
 Read this first. It records the decisions made while designing the project (2026-12-28, in a planning session
 held in the owner's private repo for another site). Update it when decisions change.
 
 ## What this is
 
-**Jacquard Engine**: an open-source (MIT), TypeScript-first **2D** game engine that is **built in the browser and
-played in the browser**. Named after the Jacquard machine (1804), the punched-card loom attachment that was the
-first programmable machine. Plain names for everything inside it (no weaving analogies in package or API names).
+**Lasse Engine**: an open-source (MIT), TypeScript-first **2D** game engine that is **built in the browser and
+played in the browser**. It was called Jacquard Engine until
+2026-12-31, when the owner chose the new name because another engine already had the old one. Plain names for everything inside it.
 
 It is an engine, not only a framework: runtime (loop, rendering, input, audio, scenes, assets) **plus** tooling
 (in-browser studio/editor, asset management, game templates).
@@ -20,7 +20,7 @@ learn-by-coding, Phaser's openness), all running in a browser tab. The education
 | Topic | Decision |
 |---|---|
 | Dimensions | **2D only**, no 3D. |
-| Rendering | **PixiJS** (v8) behind Jacquard's own `render` package/interface, so it can be swapped later. |
+| Rendering | **PixiJS** (v8) behind Lasse's own `render` package/interface, so it can be swapped later. |
 | Language for builders | **TypeScript**. Compiled to JS in the browser on every Run (fast transpile; currently `sucrase` is installed, esbuild-wasm is the alternative). Real type checking (TypeScript compiler in a worker) for errors/autocomplete is planned. |
 | WASM | **Performance first** (2026-12-30): the engine's core is WASM, written in AssemblyScript (`packages/wasm/core/`), and users write **TypeScript only** to start with. Faster scripts for users come later, if a game needs them. Design and measurements: `docs/engine/DESIGN.md`. |
 | Choosing how | **Performance and efficiency in WASM first, quick and convenient building second** (the owner, 2026-12-30). Godot and Estella are references, not models to copy: `docs/engine/specs/` lists what they do, `docs/engine/CHOICES.md` has the rules. Game UI is built from nodes; nobody writes HTML to make a game. |
@@ -37,14 +37,14 @@ learn-by-coding, Phaser's openness), all running in a browser tab. The education
 | Assets | A general **asset manager** is planned (default assets make every game playable; users can upload replacements for graphics, sound effects and background music). **Postponed**: v1 uses stock/procedural assets only, but everything loads through the `assets` package by name so replacements can slot in later. |
 | Website | **Its own standalone site**, jacquardacademy.com (decided 2026-12-29, live since that day), in its own repo, which pins one commit of this one. App builds and hosts it, Ward reviews, and this repo owns the content (`docs/LESSONS.md`). **No server accounts**: progress stays in the browser (IndexedDB). Names are optional and only separate people who share a device. |
 | License | **MIT.** |
-| Repo | `allbytestudios/jacquard-engine` (public). npm names `@jacquard-engine/*` (plain `jacquard` is taken on npm; "Jacquard by Google" is a smart-fabric trademark, hence the full name "Jacquard Engine"). |
+| Repo | `allbytestudios/lasse-engine` (public, since 2026-12-31). The old one, `allbytestudios/jacquard-engine`, stays as it is for as long as the website pins a commit of it. **Still under the old name:** the npm names `@jacquard-engine/*`, and what browsers save (the database `jacquard`, `.jacquard.json`). The packages are renamed in one step together with the website. What is saved keeps its name, or people lose their progress. |
 
 ## Packages (planned layout, npm workspaces, source-first `src/index.ts`)
 
 | Package | What it is |
 |---|---|
 | `core` | Game loop (fixed time step), scenes, game objects, events, timers, input (pointer, touch, keyboard, gamepad), saving |
-| `render` | 2D drawing through PixiJS behind Jacquard's interface |
+| `render` | 2D drawing through PixiJS behind Lasse's interface |
 | `audio` | Sound effects and music (Web Audio): volume, fades, loops, mute |
 | `assets` | Loads graphics/sounds/music by name; stock defaults now, uploads later |
 | `wasm` | The core: the node tree, collision, areas, animation, drawing order. `npm run build:core` compiles `core/`; `core/layout.ts` describes its memory for both sides |
@@ -73,7 +73,7 @@ Learner code must never be able to read that site's cookies/login or call its AP
 **Changed 2026-12-29:** the course gets its own site instead (see Website above). Code Lab still ships a copy of the studio;
 what happens to it is not decided. The rest of this section is the earlier plan.
 
-Code Lab (on a private site) is a site built **on** Jacquard Engine: it hosts the studio
+Code Lab (on a private site) is a site built **on** Lasse Engine: it hosts the studio
 and games and adds per-person logins, saving each person's code (server-side), and progress chips per game per
 person (e.g. "60% · Player 1"). Keep the studio's storage behind an interface (e.g. `ProjectStore` with a localStorage
 default) so the host can plug in its own API. **No personal names, and nothing that identifies the private site, belong in this public repo**

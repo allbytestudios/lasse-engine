@@ -23,6 +23,6 @@ Each spec has a number that never changes, such as `AREA-012`. Refer to it in pl
 |---|---|
 | Spec | One thing that the engine does, that a test could prove right or wrong. With units, defaults and limits. |
 | Source | Where it says so. `C:` Godot's class reference (`C:Area2D.body_entered`), `S:` Godot's source (`S:scene/2d/physics/area_2d.cpp:123`), `M:` the manual (`M:tutorials/physics/using_area_2d.rst`), `E:` Estella (`E:docs/…` or `E:sdk/src/…`). |
-| Jacquard | `yes`, `partly` (and what is missing), `no`, `started` (half built), or `differs` (and how). |
+| Lasse | `yes`, `partly` (and what is missing), `no`, `started` (half built), or `differs` (and how). |
 
 Under a table, **Easy to get wrong** lists the behaviour that surprises people, and **Godot and Estella differ** where they made another choice.

@@ -5,7 +5,7 @@ Measured times are from the source that is named, on its computer. They show pro
 
 ## Measuring first
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PERF-001 | Find the slow part before changing anything, and measure again after every change. The time of a frame is set by the slower of processor and graphics card, so speeding up the other gives nothing. | `M:tutorials/performance/general_optimization.rst` | partly: measured by hand for the core and drawing (`docs/engine/DESIGN.md`) |
 | PERF-002 | A profiler makes the game slower itself. Godot's only measures after "Start". Estella's timing plugin is off by default. | `M:tutorials/performance/cpu_optimization.rst`, `E:docs/astro/src/content/docs/performance/profiling/overview.mdx` | no profiler |
@@ -23,7 +23,7 @@ Measured times are from the source that is named, on its computer. They show pro
 
 ## Benchmarks that stay true
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PERF-014 | Estella: the time of 234 cases is saved in a file and compared again, with a tolerance of 0.5. It also keeps ratios, which mean the same on every computer. | `E:sdk/etc/perf.snapshot.json` | no |
 | PERF-015 | A world ten times as large takes 11 times as long to place. A deep tree costs 1.08 times a flat one. | `E:sdk/etc/perf.snapshot.json` | no: only sizes were compared, not depth |
@@ -33,7 +33,7 @@ Measured times are from the source that is named, on its computer. They show pro
 
 ## Loop and time
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PERF-019 | The physics runs 60 times a second. At most 8 steps are done in one frame, so below 7.5 frames per second the game itself becomes slower. | `C:ProjectSettings.physics/common/physics_ticks_per_second`, `C:ProjectSettings.physics/common/max_physics_steps_per_frame` | partly: 60 steps a second; at most a quarter of a second is caught up in one frame, which is 15 steps |
 | PERF-020 | Estella: 8 steps at most as well, or until a time budget is used up. What is left after that is thrown away. | `E:sdk/src/app/app.ts:1648`, `E:sdk/src/app/app.ts:1662` | partly: a long frame is cut to 0.25 s; there is no time budget, so slow steps make slow frames |
@@ -48,7 +48,7 @@ Measured times are from the source that is named, on its computer. They show pro
 
 ## A page in the background
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PERF-029 | A hidden page gets no `requestAnimationFrame`, and timers run once a second at most. | `E:sdk/src/app/app.ts:932`, `E:sdk/src/app/app.ts:191` | yes: the game stands still |
 | PERF-030 | Estella: the game pauses by itself when the page is hidden (`autoPause`, on), and tells the game. It only goes on by itself if it paused by itself. | `E:docs/astro/src/content/docs/core-concepts/app/lifecycle.mdx` | partly: the loop stands still, but the game isn't told and sounds go on |
@@ -58,7 +58,7 @@ Measured times are from the source that is named, on its computer. They show pro
 
 ## Nodes and scripts
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PERF-034 | Every node costs something, also without a script. The limit is thousands to tens of thousands, depending on the device. | `M:tutorials/performance/cpu_optimization.rst` | partly: 10,000 walking characters take 5.2 ms for updating and 3.5 ms for drawing |
 | PERF-035 | Taking a node out of the tree costs less than hiding it or stopping its processing, because the engine doesn't look at it any more. Keep a reference to put it back. | `M:tutorials/performance/cpu_optimization.rst` | no: nodes can be freed, not set aside |
@@ -75,7 +75,7 @@ Measured times are from the source that is named, on its computer. They show pro
 
 ## Drawing many things
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PERF-046 | Things that are drawn one after the other with the same texture, material and blending go to the graphics card in one call. Another texture between them breaks that. | `M:tutorials/performance/gpu_optimization.rst` | partly: PixiJS does this; the order of drawing decides how much |
 | PERF-047 | One draw call holds at most 16,384 commands (`item_buffer_size`). | `C:ProjectSettings.rendering/2d/batching/item_buffer_size` | differs: PixiJS decides |
@@ -101,7 +101,7 @@ Measured times are from the source that is named, on its computer. They show pro
 
 ## Pictures in memory
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PERF-067 | A picture takes 4 bytes for each pixel in video memory, whatever the size of its file. With mipmaps: 512 × 512 is 1.33 MiB, 1,024 × 1,024 is 5.33, 2,048 × 2,048 is 21.33 and 4,096 × 4,096 is 85.33. | `M:tutorials/assets_pipeline/importing_images.rst` | partly: the same, without mipmaps |
 | PERF-068 | For phones and the web a side of at most 4,096 pixels is safe. | `C:ResourceImporterTexture.process/size_limit` | partly: pictures up to 8,192 pixels are taken, without a warning |
@@ -116,7 +116,7 @@ Measured times are from the source that is named, on its computer. They show pro
 
 ## Loading
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PERF-077 | `load` gives the same object while something uses it. The second load costs nothing. | `C:ResourceLoader.load` | yes, for assets by name |
 | PERF-078 | `load_threaded_request` loads beside the game, and `load_threaded_get_status` tells how far it is, from 0 to 1. Asking for the result too early waits for it. | `C:ResourceLoader.load_threaded_request`, `C:ResourceLoader.load_threaded_get_status`, `C:ResourceLoader.load_threaded_get` | partly: loading is asynchronous, without progress |
@@ -128,7 +128,7 @@ Measured times are from the source that is named, on its computer. They show pro
 
 ## The border between TypeScript and WASM
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PERF-084 | When WASM memory grows, all typed arrays that look into it lose their contents (length 0). Keep the place in memory, and make the view again. | `E:sdk/src/ecs/WasmPoolMemory.ts:51`, `E:sdk/src/ecs/ScriptPool.ts:274` | yes: the core's views are renewed when tables grow |
 | PERF-085 | Do all reservations of memory first and make the views after. The second reservation can make the first view useless. | `E:sdk/src/ecs/ScriptPool.ts:194` | yes: views are made after growing |
@@ -140,7 +140,7 @@ Measured times are from the source that is named, on its computer. They show pro
 
 ## Threads and workers
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PERF-091 | Threads that share memory need two headers from the server (`COOP: same-origin` and `COEP: require-corp`). Without them Estella draws on the page's own thread. | `E:docs/ARCHITECTURE.md` | no: planned as a worker without shared memory |
 | PERF-092 | Godot's pool of workers has one thread on the web, against as many as the processor has elsewhere. | `C:ProjectSettings.threading/worker_pool/max_threads` | no |
@@ -150,7 +150,7 @@ Measured times are from the source that is named, on its computer. They show pro
 
 ## What WebGL and WebGPU allow
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PERF-096 | In a browser Godot only has the WebGL 2 renderer. It has no smoothing of 2D edges by MSAA, no FXAA, no HDR in 2D and no trails for particles. | `M:tutorials/rendering/renderers.rst` | differs: PixiJS with smoothing on |
 | PERF-097 | WebGL 2 has no compute shaders and can't let the graphics card decide what to draw. WebGPU can. | `M:tutorials/rendering/renderers.rst`, `E:docs/GPU_PERFORMANCE_OPTIONS.md` | no: neither is used |
@@ -160,7 +160,7 @@ Measured times are from the source that is named, on its computer. They show pro
 
 ## Size of the download
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PERF-101 | Estella: files are divided in those needed for the start, those loaded when needed, and those on another server. The report shows the size of each and why it is in there. | `E:docs/astro/src/content/docs/publishing/package-size.mdx` | no export yet |
 | PERF-102 | Estella: from 90% of a limit it shows orange. Going over only stops the build with `--enforce-budget`. | `E:docs/astro/src/content/docs/publishing/package-size.mdx` | no |
@@ -192,4 +192,4 @@ Measured times are from the source that is named, on its computer. They show pro
 
 **Catalogued:** `Performance`, `Engine` (speed), `ProjectSettings` (rendering, physics steps, threads), `ResourceLoader`, `ResourceImporterTexture` (memory), `RenderingServer` (speed), `MultiMesh`, `MultiMeshInstance2D`, `VisibleOnScreenNotifier2D`, `VisibleOnScreenEnabler2D`, `TileMapLayer` (groups); manual: `tutorials/performance` (2D and processor), `tutorials/rendering/renderers.rst`, `tutorials/best_practices/data_preferences.rst`, `tutorials/best_practices/node_alternatives.rst`, `tutorials/2d/2d_meshes.rst`, `tutorials/io/background_loading.rst`; Estella: `performance`, `assets/memory`, `publishing` (size, portals, cache), `ARCHITECTURE.md`, `VERIFICATION.md`, `MUTATION_CONTRACT.md`, `CACHE_BUDGET.md`, `GPU_PERFORMANCE_OPTIONS.md`, `perf.snapshot.json`.
 
-**Left out:** level of detail, occlusion culling, static batching, texture streaming, shadow and mesh settings (3D); pipeline compilation and shader baker (not in WebGL); `WorkerThreadPool` in detail (one thread on the web); mini-game platforms, Steam and phone apps (not a browser); quality of light and effects (3D mostly). The speed of Jacquard on phones, in Safari and in Firefox hasn't been measured.
+**Left out:** level of detail, occlusion culling, static batching, texture streaming, shadow and mesh settings (3D); pipeline compilation and shader baker (not in WebGL); `WorkerThreadPool` in detail (one thread on the web); mini-game platforms, Steam and phone apps (not a browser); quality of light and effects (3D mostly). The speed of Lasse on phones, in Safari and in Firefox hasn't been measured.

@@ -4,14 +4,14 @@ From playing one sound to mixing, positions in the world and what browsers allow
 
 ## What browsers allow
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AUDIO-001 | A browser plays no sound until the player clicks, taps or presses a key. A game with a start screen gets that click by itself. | `M:tutorials/export/exporting_for_web.rst:277`, `E:docs/astro/src/content/docs/assets/audio/overview.mdx:25` | yes: `unlock()`, called from a click |
 | AUDIO-002 | Both engines start sound by themselves: Estella at the first touch, mouse button or key anywhere on the page, Godot at every key, click or touch on the game. | `E:sdk/src/audio/WebAudioBackend.ts:430`, `S:platform/web/display_server_web.cpp:182`, `S:platform/web/display_server_web.cpp:299`, `S:platform/web/display_server_web.cpp:759` | differs: the game has to call `unlock()` |
 | AUDIO-003 | The browser must be asked inside the click itself. After waiting for a download first, the click may no longer count. | `E:sdk/src/audio/WebAudioBackend.ts:464` | yes: `unlock()` asks at once |
 | AUDIO-004 | Music asked for too early should start at the first click. In Estella a blocked piece is tried again when sound is allowed. | `E:sdk/src/audio/WebAudioBackend.ts:234` | yes: music starts at `unlock`; earlier sound effects are dropped |
 | AUDIO-005 | On the web, Godot leaves the playing to the browser (playback type Sample). Everywhere else it mixes the sound itself (Stream). | `C:ProjectSettings.audio/general/default_playback_type.web`, `M:tutorials/export/exporting_for_web.rst:113` | yes: the browser plays everything |
-| AUDIO-006 | Godot's samples have no effects on buses, no reverb and no sounds generated while playing, and positions may not always work. | `M:tutorials/export/exporting_for_web.rst:117` | differs: Web Audio has effects of its own; Jacquard uses none yet |
+| AUDIO-006 | Godot's samples have no effects on buses, no reverb and no sounds generated while playing, and positions may not always work. | `M:tutorials/export/exporting_for_web.rst:117` | differs: Web Audio has effects of its own; Lasse uses none yet |
 | AUDIO-007 | A looping sample is started again by the page when the browser reports its end, so there can be a gap. The loop's own begin and end aren't used: it always starts again where `play` started. | `S:platform/web/js/libs/library_godot_audio.js:787`, `S:platform/web/js/libs/library_godot_audio.js:789`, `S:platform/web/js/libs/library_godot_audio.js:739` | yes: `loop` of the browser itself, without a gap |
 | AUDIO-008 | A sample that should loop back and forth plays once, and nothing notices that it ended. | `S:platform/web/js/libs/library_godot_audio.js:791` | no |
 | AUDIO-009 | Samples stop, and change their volume, at once and without a fade, so a click can be heard. | `S:platform/web/js/libs/library_godot_audio.js:677`, `S:platform/web/js/libs/library_godot_audio.js:288` | differs: `stopMusic` stops at once too; `muted` fades |
@@ -26,7 +26,7 @@ From playing one sound to mixing, positions in the world and what browsers allow
 
 ## Playing a sound
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AUDIO-018 | A sound is played by a node: `AudioStreamPlayer` for menus and music, `AudioStreamPlayer2D` for a sound at a place in the world. | `C:AudioStreamPlayer`, `C:AudioStreamPlayer2D` | no: only `AudioPlayer`, by name, and `world` doesn't know it |
 | AUDIO-019 | `play(from_position)` starts at the beginning or at a given second. Outside the tree it is an error, and nothing plays. | `S:scene/audio/audio_stream_player_internal.cpp:142`, `C:AudioStreamPlayer.play` | partly: always from the beginning |
@@ -61,7 +61,7 @@ From playing one sound to mixing, positions in the world and what browsers allow
 
 ## Volume
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AUDIO-042 | Volume is in decibels: 0 is the sound as it is, −6 dB is half the amplitude, −20 dB a tenth. Below about −60 to −80 dB nothing is heard. | `M:tutorials/audio/audio_buses.rst:28`, `M:tutorials/audio/audio_buses.rst:40`, `C:AudioStreamPlayer.volume_db` | differs: 0 to 1 |
 | AUDIO-043 | `volume_linear` is the same from 0 to 1. Silence is 0 there; in decibels it can't be written as a number. | `C:AudioStreamPlayer.volume_linear`, `M:tutorials/audio/audio_buses.rst:30` | yes |
@@ -73,7 +73,7 @@ From playing one sound to mixing, positions in the world and what browsers allow
 
 ## Buses
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AUDIO-049 | Sounds go through a bus, a channel with its own volume. With buses for music, effects and voices, a settings screen needs only one slider for each. | `M:tutorials/audio/audio_buses.rst:54`, `C:AudioStreamPlayer.bus` | no: one master volume, only on or off |
 | AUDIO-050 | There is always a `Master` bus, the first one. Everything ends there. It can't be removed, moved or renamed. | `S:servers/audio/audio_server.cpp:847`, `S:servers/audio/audio_server.cpp:919`, `S:servers/audio/audio_server.cpp:950`, `M:tutorials/audio/audio_buses.rst:60` | yes |
@@ -95,7 +95,7 @@ From playing one sound to mixing, positions in the world and what browsers allow
 
 ## Effects on a bus
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AUDIO-066 | A bus has any number of effects, applied in order. They work on everything that goes through the bus. | `M:tutorials/audio/audio_buses.rst:99`, `C:AudioServer.add_bus_effect` | no |
 | AUDIO-067 | `set_bus_effect_enabled(bus, effect, on)` switches one on or off while playing, such as a muffled sound in the pause menu. | `C:AudioServer.set_bus_effect_enabled` | no |
@@ -111,7 +111,7 @@ From playing one sound to mixing, positions in the world and what browsers allow
 
 ## Sounds with a place
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AUDIO-077 | A sound is heard from the middle of the screen, unless an `AudioListener2D` is current (`make_current()`). Only one can be. | `C:AudioListener2D`, `S:scene/2d/audio_stream_player_2d.cpp:155` | no |
 | AUDIO-078 | Volume falls with distance as `(1 − distance / max_distance) ^ attenuation`. `max_distance` is 2000 pixels and `attenuation` 1, a straight line. | `S:scene/2d/audio_stream_player_2d.cpp:165`, `C:AudioStreamPlayer2D.max_distance`, `C:AudioStreamPlayer2D.attenuation` | no |
@@ -134,7 +134,7 @@ From playing one sound to mixing, positions in the world and what browsers allow
 
 ## Sounds that vary
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AUDIO-095 | `AudioStreamRandomizer` holds several recordings and picks one each time: footsteps don't sound like a machine. | `C:AudioStreamRandomizer` | no |
 | AUDIO-096 | By default never the same twice in a row, if there is more than one. Or purely random, or in order. | `S:servers/audio/audio_stream.cpp:634`, `S:servers/audio/audio_stream.cpp:642`, `C:AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS`, `C:AudioStreamRandomizer.PLAYBACK_SEQUENTIAL` | no |
@@ -148,7 +148,7 @@ From playing one sound to mixing, positions in the world and what browsers allow
 
 ## Too many sounds
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AUDIO-104 | Estella plays at most 32 sounds at once, over the whole game. | `E:sdk/src/audio/Audio.ts:78`, `E:docs/astro/src/content/docs/assets/audio/mixer.mdx:58` | no: no limit |
 | AUDIO-105 | When it is full, the sound with the lowest priority makes room. If all are more important, the new one isn't played. | `E:sdk/src/audio/Audio.ts:1126` | no |
@@ -158,7 +158,7 @@ From playing one sound to mixing, positions in the world and what browsers allow
 
 ## Music
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AUDIO-109 | Whether a sound loops is set with the file at import, not in the player. | `M:tutorials/assets_pipeline/importing_audio_samples.rst:185`, `C:AudioStreamWAV.loop_mode` | differs: `playMusic` always loops, `play` never |
 | AUDIO-110 | An Ogg or MP3 file can start its loop later (`loop_offset`, in seconds, 0 by default), so an intro is heard only once. `loop` itself is off by default. | `S:modules/vorbis/doc_classes/AudioStreamOggVorbis.xml:38`, `S:modules/vorbis/doc_classes/AudioStreamOggVorbis.xml:35`, `S:modules/mp3/doc_classes/AudioStreamMP3.xml:60`, `S:modules/mp3/doc_classes/AudioStreamMP3.xml:57` | no |
@@ -185,7 +185,7 @@ From playing one sound to mixing, positions in the world and what browsers allow
 
 ## In time with the music
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AUDIO-131 | What `play()` starts is heard a little later: at the next block of the mix, plus the way to the speakers. | `M:tutorials/audio/sync_with_audio.rst:33`, `C:AudioServer.get_output_latency` | yes: also so, but it can't be asked |
 | AUDIO-132 | `get_playback_position()` moves in jumps, a block at a time. Adding `AudioServer.get_time_since_last_mix()` makes it smooth. | `C:AudioStreamPlayer.get_playback_position`, `M:tutorials/audio/sync_with_audio.rst:90` | no: the position can't be asked |
@@ -197,7 +197,7 @@ From playing one sound to mixing, positions in the world and what browsers allow
 
 ## Files
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AUDIO-138 | Godot takes WAV, Ogg Vorbis and MP3. Short effects are best as WAV, music and speech as Ogg; MP3 costs less work to play than Ogg, useful on phones and the web. | `M:tutorials/assets_pipeline/importing_audio_samples.rst:9`, `M:tutorials/assets_pipeline/importing_audio_samples.rst:59` | partly: whatever the browser can decode |
 | AUDIO-139 | One second is 88 KB as WAV (16 bit, mono), 24 KB as MP3 (192 kbit/s) and 16 KB as Ogg (128 kbit/s). | `M:tutorials/assets_pipeline/importing_audio_samples.rst:37`, `M:tutorials/assets_pipeline/importing_audio_samples.rst:43`, `M:tutorials/assets_pipeline/importing_audio_samples.rst:45` | yes: files stay as they are |

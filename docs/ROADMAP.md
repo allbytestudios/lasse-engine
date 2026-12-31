@@ -2,7 +2,7 @@
 
 ## Milestone 1: tic-tac-toe in the studio
 - `core`: loop, scenes, input, events.
-- `render`: PixiJS behind Jacquard's interface (2D only).
+- `render`: PixiJS behind Lasse's interface (2D only).
 - `studio`: CodeMirror 6 editor; Vim on/off at runtime; settings file + `.vimrc` section; one function at a time with
   a read-only signature; TypeScript compiled in the browser; hidden tests run in a sandboxed worker with a timeout;
   results as "n of m checks pass" with hints; **Play** unlocks when every function passes.

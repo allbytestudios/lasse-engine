@@ -4,13 +4,13 @@ Particles, light and shadow, shaders, effects over the whole screen, and video, 
 
 Prefixes: `PART` particles, `LIGHT` light and shadow, `SHADE` shaders and effects on the screen, `VIDEO` video.
 
-Jacquard has none of these yet, except one plain colour over the screen for fading. "no" below means just that. In a browser, Godot always uses its simplest renderer (Compatibility), so what that one can't do is named too.
+Lasse has none of these yet, except one plain colour over the screen for fading. "no" below means just that. In a browser, Godot always uses its simplest renderer (Compatibility), so what that one can't do is named too.
 
 # PART: particles
 
 ## Emitting
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PART-001 | Godot has two kinds: `GPUParticles2D`, worked out on the graphics card, and `CPUParticles2D`, worked out by the processor. They do nearly the same. The second can be faster for small effects and on weak machines. | `M:tutorials/2d/particle_systems_2d.rst` | no |
 | PART-002 | In a browser `GPUParticles2D` has no trails, no particles that make other particles, no collision and no `emit_particle`. | `M:tutorials/rendering/renderers.rst:354-356`, `S:scene/2d/gpu_particles_2d.cpp:391-397`, `C:GPUParticles2D.emit_particle` | no |
@@ -42,7 +42,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## Where they are born, and which space they live in
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PART-023 | Particles stay where they are born by default (`local_coords` false), so a moving node leaves a trail of smoke. With true they move and turn along with it. | `C:CPUParticles2D.local_coords`, `S:scene/2d/cpu_particles_2d.cpp:947-950` | no |
 | PART-024 | Places of birth: a point (default), a circle, its rim, a rectangle, a ring, or a list of points with own colours and directions. | `C:CPUParticles2D.emission_shape` | no |
@@ -54,7 +54,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## Movement
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PART-030 | Most settings have a lowest and a highest value; each particle gets one in between. A curve over its life then multiplies that. | `M:tutorials/2d/particle_process_material_2d.rst` | no |
 | PART-031 | Particles leave in `direction` (1, 0), to the right, turned at random by up to `spread` (45) degrees to either side. 180 is all around. | `C:CPUParticles2D.direction`, `C:CPUParticles2D.spread`, `S:scene/2d/cpu_particles_2d.cpp:879-881` | no |
@@ -73,7 +73,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## Look
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PART-044 | Without a `texture`, a particle is a white square of 1 × 1 pixel. | `C:GPUParticles2D.texture`, `S:scene/2d/gpu_particles_2d.cpp:608-615` | no |
 | PART-045 | The colour is `color` × a random one from `color_initial_ramp` × the one from `color_ramp` at this point in its life. Fading out is a ramp that ends with alpha 0. | `C:CPUParticles2D.color_ramp`, `C:CPUParticles2D.color_initial_ramp`, `S:scene/2d/cpu_particles_2d.cpp:1098-1109` | no |
@@ -89,7 +89,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## Estella's particles
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PART-055 | `rate` is in particles a second (10), apart from `lifetimeMin` and `lifetimeMax` (both 5 s). `maxParticles` (1000) is the most alive at once. | `E:docs/astro/src/content/docs/world/particles/overview.mdx` | no |
 | PART-056 | Bursts: `burstCount` every `burstInterval` second, or a list of moments with a number for each, on top of the rate. | `E:docs/astro/src/content/docs/world/particles/overview.mdx`, `E:src/esengine/particle/ParticleSystem.cpp:251-271` | no |
@@ -121,7 +121,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## How light works
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | LIGHT-001 | Without lights everything shows at full brightness. A light only adds to that, so first make the scene darker with a `CanvasModulate`. | `M:tutorials/2d/2d_lights_and_shadows.rst` | no |
 | LIGHT-002 | The background colour of the game isn't lit. Use a sprite as background. | `M:tutorials/2d/2d_lights_and_shadows.rst:66` | no |
@@ -137,7 +137,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## What a light reaches
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | LIGHT-011 | A light reaches what shares a layer with it: its `range_item_cull_mask` against the `light_mask` of the item (both 1). | `C:Light2D.range_item_cull_mask`, `C:CanvasItem.light_mask` | no |
 | LIGHT-012 | `light_mask` isn't passed on to nodes below. Each has its own. | `C:CanvasItem.light_mask` | no |
@@ -149,7 +149,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## Shadows
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | LIGHT-017 | Shadows need two things: `shadow_enabled` on the light (default false), and shapes that block light. With only the first, nothing changes. | `C:Light2D.shadow_enabled`, `M:tutorials/2d/2d_lights_and_shadows.rst` | no |
 | LIGHT-018 | A shape is a `LightOccluder2D` with a polygon, or belongs to a tile. Without a polygon the editor warns. | `C:LightOccluder2D.occluder`, `S:scene/2d/light_occluder_2d.cpp:268-276` | no |
@@ -174,7 +174,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## How many lights
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | LIGHT-051 | At most 15 point lights light one item. The code has room for 16 but stops one earlier. Further lights are left out for that item, without a warning. The sun doesn't count. | `S:drivers/gles3/rasterizer_canvas_gles3.cpp:847-872`, `S:drivers/gles3/rasterizer_canvas_gles3.h:95`, `S:drivers/gles3/shaders/canvas.glsl:764-767` | no |
 | LIGHT-052 | Which lights are left out isn't decided by strength or distance, but by the order in Godot's own list. A strong light can be missing while a weak one shows. | `S:drivers/gles3/rasterizer_canvas_gles3.cpp:853-872`, `S:servers/rendering/renderer_viewport.cpp:667-677` | no |
@@ -188,7 +188,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## Surfaces
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | LIGHT-028 | A normal map tells for each pixel which way it faces, so that light gives relief. It is set with a `CanvasTexture`, together with the picture and a map for shine. | `C:CanvasTexture.normal_texture`, `C:CanvasTexture.specular_texture`, `M:tutorials/2d/2d_lights_and_shadows.rst` | no |
 | LIGHT-029 | With normal maps, a light at `height` 0 (default) shines along the surface and is hardly seen. Raise it: pixels for a point light, 0 to 1 for the sun. | `C:PointLight2D.height`, `C:DirectionalLight2D.height` | no |
@@ -198,7 +198,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## Estella's lights
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | LIGHT-033 | A sprite is only lit when its `lit` is on. All others stay at full brightness, so a light needs no dark scene around it. | `E:docs/astro/src/content/docs/graphics/lighting/surfaces.mdx` | no |
 | LIGHT-034 | Point, spot, directional and ambient in one component. Ambient is the light that is everywhere. | `E:docs/astro/src/content/docs/graphics/lighting/lights.mdx` | no |
@@ -222,7 +222,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## Shaders on an item
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SHADE-001 | A shader is a small program that runs on the graphics card for each corner (`vertex`) and each pixel (`fragment`) of an item. In 2D it starts with `shader_type canvas_item`. | `M:tutorials/shaders/shader_reference/canvas_item_shader.rst` | no |
 | SHADE-002 | It goes into a `ShaderMaterial`, set as `material` of an item. Without one, the item is drawn the normal way. | `C:ShaderMaterial.shader`, `C:CanvasItem.material` | no |
@@ -251,7 +251,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## Reading the screen
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SHADE-020 | A shader can read what is already drawn, with a `sampler2D` that has `hint_screen_texture`: glass, water, heat. | `M:tutorials/shaders/screen-reading_shaders.rst` | no |
 | SHADE-021 | The screen is copied just before the first item that reads it. Later items on the same canvas layer get that same copy. Of two lenses that overlap, the second doesn't see the first. Each canvas layer starts afresh with a copy of its own. | `M:tutorials/shaders/screen-reading_shaders.rst`, `S:drivers/gles3/rasterizer_canvas_gles3.cpp:395-435`, `S:drivers/gles3/rasterizer_canvas_gles3.cpp:518-534` | no |
@@ -263,7 +263,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## Effects over the whole screen
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SHADE-025 | An effect over the game is a rectangle that fills the screen, on a `CanvasLayer`, with a shader that reads the screen. | `M:tutorials/shaders/custom_postprocessing.rst` | partly: `cover` lays one plain colour over the screen, for fading |
 | SHADE-026 | It works on everything drawn before it. Menus on a higher layer stay sharp. | `M:tutorials/shaders/custom_postprocessing.rst`, `C:CanvasLayer.layer` | no |
@@ -273,7 +273,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## Estella's shaders and effects
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SHADE-030 | Ready-made materials for sprites: outline, hit flash, dissolve, sway in the wind, pixelate, moving texture, and water seen from the side or from above. | `E:docs/astro/src/content/docs/graphics/materials/overview.mdx` | no |
 | SHADE-031 | An outline (1 wide), glow (2) or drop shadow (3 by 3, blur 2) in one line of code. The widths assume a picture of 512 pixels; for others you pass the size, or they are wrong. | `E:docs/astro/src/content/docs/graphics/sprites/effects.mdx` | no |
@@ -298,7 +298,7 @@ Jacquard has none of these yet, except one plain colour over the screen for fadi
 
 ## Playing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | VIDEO-001 | Godot's `VideoStreamPlayer` plays only Ogg Theora (`.ogv`), and decodes it on the processor. The class reference warns that it runs badly on the web. | `C:VideoStreamPlayer`, `M:tutorials/animation/playing_videos.rst` | no |
 | VIDEO-002 | For web and phones the manual advises at most 720p, at 30 frames a second or fewer. | `M:tutorials/animation/playing_videos.rst` | no |

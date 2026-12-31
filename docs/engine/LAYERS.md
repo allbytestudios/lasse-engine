@@ -1,6 +1,6 @@
 # Layers: a game that a program can see, play and test
 
-**Decided by the owner (2026-12-31):** this is a first-class part of Jacquard, not a tool next to it. A delivered game has hooks through which a program can see it, test it and change it, **without looking at pictures**,
+**Decided by the owner (2026-12-31):** this is a first-class part of Lasse, not a tool next to it. A delivered game has hooks through which a program can see it, test it and change it, **without looking at pictures**,
 and drive it in real time, close to how a person plays. The layers stay separate. None dictates how another one works, and when something fails, it must be possible to say **which layer** failed.
 
 This needs special care. It was expensive to learn in an earlier game, and it goes wrong quietly. Read this page before changing anything that reads or drives a game.
@@ -16,7 +16,7 @@ The rules under "Decided" are the owner's. The rest is a **proposal** of how; no
 | 4 | **Autoplay** | A code layer that stands for a human player. It has its own state machine, goals and play styles. It is **not an AI and not a person** | Only the game interface | The inside of the game, the engine or the page |
 | 5 | **AI or person** | Reads Autoplay's logs and adjusts it, for another result or play style. Can also call the game interface directly | Layers 3 and 4 | |
 
-**The concept is Jacquard's own.** Code from another project isn't copied into it.
+**The concept is Lasse's own.** Code from another project isn't copied into it.
 
 ## 2. Rules that keep them apart
 

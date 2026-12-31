@@ -7,7 +7,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## The scene tree
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ED-001 | A scene has exactly one root node. Everything else is below it. | `M:getting_started/step_by_step/nodes_and_scenes.rst` | yes |
 | ED-002 | An empty scene dock offers buttons for the kind of root: 2D scene (`Node2D`), user interface (`Control`), or any other node through a search dialog. | `M:getting_started/step_by_step/nodes_and_scenes.rst` | differs: you make an "object" or a "room" from a sheet, and the root isn't chosen |
@@ -45,7 +45,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Scenes inside scenes
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ED-034 | A saved scene can be placed in others any number of times. Each place shows as one node with its contents hidden, and gets a name of its own. | `M:getting_started/step_by_step/instancing.rst` | yes |
 | ED-035 | Saving the source scene changes all its places. | `M:getting_started/step_by_step/instancing.rst` | yes |
@@ -65,7 +65,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Several scenes open
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ED-049 | Each open scene has a tab. `Ctrl+Tab` goes to the next, `Ctrl+Shift+W` closes one, `Ctrl+Shift+T` opens the last closed one again. | `M:tutorials/editor/default_key_mapping.rst` | differs: one project with a list; a browser keeps `Ctrl+Tab` and `Ctrl+Shift+T` for itself |
 | ED-050 | With `restore_scenes_on_load` (on), the scenes of last time open again. | `C:EditorSettings.interface/scene_tabs/restore_scenes_on_load`, `S:editor/settings/editor_settings.cpp:631` | partly: the project is opened again, not what was selected |
@@ -75,7 +75,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Selecting
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ED-054 | In select mode (`Q`) a click selects what is drawn on top: children come before their parent, and the last child first. Hidden nodes don't count. | `S:editor/scene/canvas_item_editor_plugin.cpp:5709`, `S:editor/scene/canvas_item_editor_plugin.cpp:655`, `S:editor/scene/canvas_item_editor_plugin.cpp:667`, `S:editor/scene/canvas_item_editor_plugin.cpp:2529` | yes: the topmost object |
 | ED-055 | The `z_index` of nodes isn't looked at by a click, so a click can hit a node that is drawn behind another one. It only sorts the list of ED-063. | `S:editor/scene/canvas_item_editor_plugin.cpp:2529`, `S:editor/scene/canvas_item_editor_plugin.cpp:2418` | differs: the drawing order decides |
@@ -96,7 +96,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Moving, rotating, scaling
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ED-070 | In select mode a drag only starts after 8 pixels on the screen, so a shaky click moves nothing. | `S:editor/scene/canvas_item_editor_plugin.cpp:2571` | yes: 3 pixels |
 | ED-071 | `Shift` while dragging keeps the move on the axis with the larger distance, measured after snapping. It can change its mind during the drag. | `S:editor/scene/canvas_item_editor_plugin.cpp:2275`, `S:editor/scene/canvas_item_editor_plugin.cpp:2277` | no |
@@ -126,7 +126,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Snapping and rulers
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ED-095 | Smart snap (`Shift+S`) stops at the parent, at the node's own anchors, at sides and middles of nodes, at other nodes and at guides. Each can be switched off, and a line shows what it stops at. | `M:tutorials/2d/introduction_to_2d.rst`, `S:editor/scene/canvas_item_editor_plugin.cpp:5797`, `S:editor/scene/canvas_item_editor_plugin.cpp:5829`, `S:editor/scene/canvas_item_editor_plugin.cpp:5834` | no: a new picture is only put beside one with the same size at the start |
 | ED-096 | Holding `Ctrl` turns smart snap round while you drag: on when it was off, and off when it was on. The grid doesn't change. | `S:editor/scene/canvas_item_editor_plugin.cpp:371`, `S:editor/scene/canvas_item_editor_plugin.cpp:469` | no |
@@ -150,7 +150,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Looking around
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ED-114 | The middle mouse button or `Space`+drag moves the view. The wheel zooms. | `M:tutorials/2d/introduction_to_2d.rst` | partly: dragging an empty place moves the view, the wheel zooms; no middle button or `Space` |
 | ED-115 | What the wheel does is a setting: zoom (the default) or move the view (`2d_editor_panning_scheme`). With simple panning (off), `Space` moves the view without a button. | `C:EditorSettings.editors/panning/2d_editor_panning_scheme`, `C:EditorSettings.editors/panning/simple_panning`, `S:editor/settings/editor_settings.cpp:995`, `S:editor/settings/editor_settings.cpp:998` | no |
@@ -166,7 +166,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Copy, undo and shortcuts
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ED-125 | Each scene has its own undo history. There is one more for the whole project (settings and shared files, number 0) and one for changes in a running game (number -9). | `C:EditorUndoRedoManager.GLOBAL_HISTORY`, `C:EditorUndoRedoManager.REMOTE_HISTORY` | differs: one history for the whole project; in the studio each code file has its own |
 | ED-126 | The history of an action is chosen by the first object it changes: a node of the open scene gives that scene's, a built-in resource its scene's, anything else the project's. Adding an object of another history to the same action is an error. | `S:editor/editor_undo_redo_manager.cpp:72`, `S:editor/editor_undo_redo_manager.cpp:81`, `S:editor/editor_undo_redo_manager.cpp:100`, `S:editor/editor_undo_redo_manager.cpp:110` | no: there is one |
@@ -186,7 +186,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Panels and layout
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ED-140 | Docks can be moved, resized and put in tabs. A layout can be saved under a name and brought back, and "Default" restores the first one. | `M:tutorials/editor/customizing_editor.rst` | no: fixed places; the studio has a divider and three views |
 | ED-141 | Docks can float in a window of their own, except where only one window is allowed, such as the web. | `M:tutorials/editor/customizing_editor.rst`, `C:EditorInterface.is_multi_window_enabled` | no |
@@ -218,7 +218,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Showing and finding properties
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INSP-001 | Selecting a node shows its properties, grouped by the class they come from. | `M:tutorials/editor/inspector_dock.rst` | differs: a panel made for each kind of thing, with a few fields |
 | INSP-002 | The filter ignores case. It finds a name that contains the text, or that has its letters in the same order with gaps: "vsb" finds "Visibility". | `S:editor/inspector/editor_inspector.cpp:78`, `S:editor/inspector/editor_inspector.cpp:84` | no |
@@ -234,7 +234,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Changing values
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INSP-012 | A number changes by dragging it sideways or by typing. The dragging speed is a setting, separate for decimal (5) and whole numbers (0.5). | `M:tutorials/editor/inspector_dock.rst`, `S:editor/settings/editor_settings.cpp:560`, `S:editor/settings/editor_settings.cpp:561` | partly: typing only |
 | INSP-013 | A decimal number without a step of its own goes in steps of 0.001 (`default_float_step`). | `S:editor/settings/editor_settings.cpp:567` | partly: fields have fixed steps |
@@ -249,7 +249,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Exported settings
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INSP-022 | A script variable that is exported shows in the inspector. Its value is saved with the scene, so the same script can have other values at each node. | `M:tutorials/scripting/gdscript/gdscript_exports.rst` | partly: scripts have settings in the scene file; the editor only shows those of a door |
 | INSP-023 | An exported variable needs a fixed starting value or a type. The inspector knows from it which field to show. | `M:tutorials/scripting/gdscript/gdscript_exports.rst` | no |
@@ -268,7 +268,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Shared resources
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INSP-036 | A file is loaded once. Everything that uses it has the same copy, so changing it changes it everywhere. | `M:tutorials/scripting/resources.rst` | yes: sheets and animations belong to the project |
 | INSP-037 | A resource without a path of its own is saved inside the scene ("built-in"). "Save" turns it into a file that others can use. | `M:tutorials/scripting/resources.rst` | differs: nothing is built-in, all sheets have names |
@@ -279,7 +279,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Signals
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INSP-042 | The signals dock lists the signals of the selected node. A double click opens a dialog to choose the receiving node and method. | `M:getting_started/step_by_step/signals.rst` | no: by choice, connections are only in code |
 | INSP-043 | The name offered for the method is `_on_<node>_<signal>`, or `_on_<signal>` when a node listens to itself. Both patterns are settings. | `C:ProjectSettings.editor/naming/default_signal_callback_name`, `C:ProjectSettings.editor/naming/default_signal_callback_to_self_name` | no |
@@ -304,7 +304,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Cutting a sheet
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SHEET-001 | A new `SpriteFrames` opens its own panel at the bottom, and starts with one empty animation called "default". | `M:tutorials/2d/2d_sprite_animation.rst`, `C:SpriteFrames` | differs: importing a picture opens the sheet first |
 | SHEET-002 | "Add frames from a sprite sheet" shows the sheet. You set the number of columns and rows, choose frames by clicking, and add them all with one button. | `M:tutorials/2d/2d_sprite_animation.rst` | yes: columns and rows or the size of a frame, and a first guess |
@@ -337,7 +337,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Animations from frames
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SHEET-029 | A frame's length is relative: `duration` is 1.0 by default, and the time in seconds is `duration / (speed of the animation × speed of playing)`. | `C:SpriteFrames.get_frame_duration` | differs: a frame has its own time in milliseconds, or the animation's frames per second |
 | SHEET-030 | A length below 0.01 becomes 0.01. | `S:scene/resources/sprite_frames.cpp:39`, `S:scene/resources/sprite_frames.h:35` | differs: the least is 1 ms in the editor |
@@ -364,7 +364,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Tile sets
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SHEET-051 | The tile size and shape (square, isometric, half-offset, hexagon) belong to the tile set and are set before a picture is added. | `M:tutorials/2d/using_tilesets.rst` | no tiles at all |
 | SHEET-052 | When a sheet is added, the editor offers to make its tiles. Fully see-through cells are skipped. The size of a cell is 16 × 16 by default. | `M:tutorials/2d/using_tilesets.rst`, `C:TileSetAtlasSource.texture_region_size` | no |
@@ -387,7 +387,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Painting maps
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SHEET-069 | The map editor paints on the selected layer. The others can be greyed out. | `M:tutorials/2d/using_tilemaps.rst` | no |
 | SHEET-070 | There are tools to select (`S`), paint (`D`), draw a line (`L`), draw a rectangle (`R`), fill (`B`), pick a tile (`P`) and erase (`E`). The right mouse button erases with any of the drawing tools. | `S:editor/scene/2d/tiles/tile_map_layer_editor.cpp:2194`, `S:editor/scene/2d/tiles/tile_map_layer_editor.cpp:699`, `S:editor/scene/2d/tiles/tiles_editor_plugin.cpp:308`, `S:editor/scene/2d/tiles/tiles_editor_plugin.cpp:309`, `S:editor/scene/2d/tiles/tiles_editor_plugin.cpp:310`, `S:editor/scene/2d/tiles/tiles_editor_plugin.cpp:311`, `S:editor/scene/2d/tiles/tiles_editor_plugin.cpp:312`, `S:editor/scene/2d/tiles/tiles_editor_plugin.cpp:313` | no |
@@ -413,7 +413,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Drawing shapes
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SHEET-090 | A point is grabbed when the pointer is within `point_grab_radius` (8) pixels of the screen. While a point moves, the old outline stays visible in grey (a setting, on). | `S:editor/scene/2d/abstract_polygon_2d_editor.cpp:837`, `S:editor/scene/2d/abstract_polygon_2d_editor.cpp:381`, `S:editor/scene/2d/abstract_polygon_2d_editor.cpp:696`, `S:editor/settings/editor_settings.cpp:1009`, `S:editor/settings/editor_settings.cpp:1010` | partly: corners win from the places between them; no old outline |
 | SHEET-091 | An empty polygon starts in the mode for drawing: each click adds a point. A click on the first point or `Enter` closes it, from 3 points on. | `S:editor/scene/2d/abstract_polygon_2d_editor.cpp:773`, `S:editor/scene/2d/abstract_polygon_2d_editor.cpp:371`, `S:editor/scene/2d/abstract_polygon_2d_editor.cpp:477`, `S:editor/scene/2d/abstract_polygon_2d_editor.cpp:619`, `S:editor/scene/2d/abstract_polygon_2d_editor.cpp:274` | no: a rectangle or circle is turned into an outline, which you then change |
@@ -440,7 +440,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Animating properties
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SHEET-112 | An animation is a list of tracks. A property track has the path to a node and one of its properties, and keys with a time and a value. | `M:tutorials/animation/introduction.rst` | no: only frames of sheets |
 | SHEET-113 | The path of a track can be changed with a double click, for example after a node was moved. | `M:tutorials/animation/animation_track_types.rst` | no |
@@ -474,7 +474,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Curves and gradients
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SHEET-141 | A `Curve` has points from 0 to 1 by default, both across and up. Between points it can go beyond the least and most, because of its slopes. | `C:Curve.min_value`, `C:Curve.max_value`, `C:Curve.set_point_left_tangent` | no |
 | SHEET-142 | A curve is read from a table of 100 values (`bake_resolution`) when `sample_baked` is used. | `C:Curve.bake_resolution` | no |
@@ -514,7 +514,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## The project on disk
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FILES-001 | A folder with a file `project.godot` is a project. The file may be empty, and only settings that differ from the default are written in it. | `M:tutorials/io/data_paths.rst`, `C:ProjectSettings` | differs: one JSON file, or one record in the browser |
 | FILES-002 | Paths start with `res://` and always use `/`. Large and small letters count in an exported game, also when the computer where it was made ignores them, so lower-case names are advised. | `M:tutorials/scripting/filesystem.rst`, `M:tutorials/io/data_paths.rst` | differs: names, not paths; large and small letters always count |
@@ -526,7 +526,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## The file dock
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FILES-008 | Moving or renaming a file in the dock changes all references to it. Moving it outside the editor breaks them. | `S:editor/docks/filesystem_dock.cpp:1640`, `M:tutorials/scripting/filesystem.rst` | partly: renaming sheets, sets, animations and objects changes the references; references inside code aren't known |
 | FILES-009 | The order: open scenes that use the file are saved, the file moves with its `.import` and `.uid`, and the files that use it are rewritten. Then the settings, autoloads, favourites and folder colours follow, and the open scenes are loaded again. | `S:editor/docks/filesystem_dock.cpp:2105`, `S:editor/docks/filesystem_dock.cpp:1514`, `S:editor/docks/filesystem_dock.cpp:1521`, `S:editor/docks/filesystem_dock.cpp:1640`, `S:editor/docks/filesystem_dock.cpp:1666`, `S:editor/docks/filesystem_dock.cpp:1681`, `S:editor/docks/filesystem_dock.cpp:1733`, `S:editor/docks/filesystem_dock.cpp:1691`, `S:editor/docks/filesystem_dock.cpp:1655` | partly: one change of the project; code isn't changed |
@@ -549,7 +549,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Ids that survive a rename
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FILES-026 | Every resource has an id, written as `uid://…`. References with an id keep working after a rename or move. | `C:ResourceUID` | no: references are names, and renaming changes them all |
 | FILES-027 | A saved reference has both the id and the path. The path is used when the id is unknown. | `C:ResourceLoader.get_dependencies` | no |
@@ -558,7 +558,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Importing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FILES-030 | A new file in the project is imported by itself. The original stays as it is, and the result goes to `.godot/imported/`. | `M:tutorials/assets_pipeline/import_process.rst` | differs: a picture is taken into the project as it is |
 | FILES-031 | The settings of an import are in a file `<name>.import` beside the source. It belongs in version control; the folder `.godot` doesn't. | `M:tutorials/assets_pipeline/import_process.rst` | differs: a sheet's settings are in the project |
@@ -574,7 +574,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Import settings of pictures
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FILES-041 | PNG, JPEG, WebP, SVG, BMP, TGA, DDS and KTX can be imported. Text in an SVG only shows when it was turned into paths. | `M:tutorials/assets_pipeline/importing_images.rst` | partly: PNG, JPEG and WebP |
 | FILES-042 | Pictures are kept "lossless" by default (WebP or PNG inside). "Lossy" (quality 0.7) makes the file smaller, not the memory. "VRAM compressed" is advised against for 2D. | `M:tutorials/assets_pipeline/importing_images.rst`, `C:ResourceImporterTexture.compress/lossy_quality` | differs: the file is kept as it is |
@@ -589,7 +589,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Import settings of sounds and fonts
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FILES-051 | WAV is for short sounds that are played often: little processor work, large files. Ogg Vorbis is for music and MP3 for phones and the web, where the processor is slower. | `M:tutorials/assets_pipeline/importing_audio_samples.rst` | no sounds in the editor; `audio` plays samples and files |
 | FILES-052 | A second of sound takes 88 KB as WAV (16 bit, 44 kHz, mono), 17 KB as Quite OK Audio and 12 KB as Ogg Vorbis (96 kb/s, stereo). | `M:tutorials/assets_pipeline/importing_audio_samples.rst` | no |
@@ -600,7 +600,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Version control
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FILES-057 | `.godot/` and `*.translation` stay out of version control. A new project gets a `.gitignore` and a `.gitattributes` with LF line ends. | `M:tutorials/best_practices/version_control_systems.rst` | no: the project is in the browser |
 | FILES-058 | With a plugin for Git, a dock can add files, commit, show changes and change branch. | `C:EditorVCSInterface`, `M:tutorials/best_practices/version_control_systems.rst` | no |
@@ -624,7 +624,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Starting the game
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | RUN-001 | `F5` runs the project, `F6` the open scene, `F8` stops. The first time, `F5` asks which scene is the main one. | `M:getting_started/step_by_step/nodes_and_scenes.rst` | partly: "Play" runs a room; the studio runs the game with `Ctrl+Enter`; there is no main room to set |
 | RUN-002 | A scene must have been saved before it can run. With `save_before_running`, all scenes and scripts are saved first. | `M:getting_started/step_by_step/nodes_and_scenes.rst`, `C:EditorSettings.run/auto_save/save_before_running` | differs: what is on the screen runs, saved or not |
@@ -640,7 +640,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Looking into the running game
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | RUN-012 | While the game runs, the scene dock can switch between the tree in the editor and the one in the game, with the nodes that scripts made. | `M:tutorials/scripting/debug/overview_of_debugging_tools.rst` | no: planned |
 | RUN-013 | The tree of the game is read again every second by default, also when the editor isn't in front, and the values of the chosen node every 0.2 seconds. With thousands of nodes this makes the game stutter. | `C:EditorSettings.debugger/remote_scene_tree_refresh_interval`, `C:EditorSettings.debugger/auto_switch_to_remote_scene_tree`, `S:editor/settings/editor_settings.cpp:1112`, `S:editor/settings/editor_settings.cpp:1113` | no |
@@ -653,7 +653,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Drawing what can't be seen
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | RUN-020 | "Visible collision shapes" draws the shapes while the game runs. There is the same for paths, navigation and redrawn parts. | `M:tutorials/scripting/debug/overview_of_debugging_tools.rst` | yes: the shapes, with a switch; the others don't exist here |
 | RUN-021 | At most 10,000 contact points are drawn. | `C:ProjectSettings.debug/shapes/collision/max_contacts_displayed` | differs: no contact points are drawn |
@@ -661,7 +661,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Breakpoints and stepping
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | RUN-023 | A click beside a line sets a breakpoint. It stays after a restart of the editor. | `M:tutorials/scripting/debug/debugger_panel.rst` | partly: also with `F9`, and it moves along with its line; not kept after a reload |
 | RUN-024 | At a breakpoint the game stops, and the panel shows the call stack and the variables of the chosen function: local, of the object, and global. | `M:tutorials/scripting/debug/debugger_panel.rst` | differs: the game goes on being recorded until the function ends, then freezes and shows the recording, which can also be stepped backward |
@@ -673,7 +673,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Errors and output
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | RUN-030 | Errors and warnings of the game are collected in a tab, with the call stack where there is one. | `M:tutorials/scripting/debug/debugger_panel.rst` | partly: in the console, with a link to file and line |
 | RUN-031 | The output panel has messages, errors, warnings and messages of the editor, each with a switch, and a filter for the text. | `M:tutorials/scripting/debug/output_panel.rst` | partly: one list of text and errors |
@@ -686,7 +686,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Profiler
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | RUN-038 | The profiler only measures after "Start", because measuring makes the game slower. "Autostart" isn't kept until the next session. | `M:tutorials/scripting/debug/the_profiler.rst` | no: speed is measured outside the editor |
 | RUN-039 | It shows the time of each frame, of physics and of each function, as milliseconds, an average or a share. A function counts with or without the functions that it calls. | `M:tutorials/scripting/debug/the_profiler.rst` | no |
@@ -714,7 +714,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Files and tabs
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CODE-001 | Open scripts are in a list on the left. A `*` marks the ones that aren't saved, and typing `*` in the filter shows only those. | `M:tutorials/editor/script_editor.rst` | partly: a tree of files and tabs; nothing is ever unsaved |
 | CODE-002 | Scripts in the list can be dragged into another order. A middle click closes one, and "Reopen closed script" brings it back. | `M:tutorials/editor/script_editor.rst` | no |
@@ -726,7 +726,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Typing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CODE-008 | `Alt`+click adds a cursor, and `Ctrl+D` selects the next place with the same text. | `M:tutorials/editor/script_editor.rst`, `M:tutorials/editor/default_key_mapping.rst` | partly: yes for `Ctrl+D`; more cursors with the editor's standard keys |
 | CODE-009 | `Alt+Up` and `Alt+Down` move the line, `Ctrl+Shift+K` deletes it, `Ctrl+K` makes it a comment. | `M:tutorials/editor/default_key_mapping.rst` | partly: moving and deleting; comment is `Ctrl+/` |
@@ -741,7 +741,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Finding
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CODE-018 | `Ctrl+F` finds and `Ctrl+R` replaces, with switches for capitals and whole words, also only in the selection. | `M:tutorials/editor/script_editor.rst` | partly: the standard search of the editor, with `Ctrl+F` |
 | CODE-019 | `Ctrl+Shift+F` looks in all files with the extensions that you tick. Replacing in all files can't be undone. | `M:tutorials/editor/script_editor.rst` | no |
@@ -751,7 +751,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Help while typing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CODE-023 | Suggestions come after 0.3 seconds, or at once with `Ctrl+Space`. They know the types of variables, the nodes of the scene and the paths of files. | `S:editor/settings/editor_settings.cpp:844`, `S:editor/settings/editor_settings.cpp:846`, `C:EditorSettings.text_editor/completion/code_complete_delay` | partly: after a dot, from the code itself and without types |
 | CODE-024 | The code is checked for mistakes 1.5 seconds after typing. While there is a mistake in it, already after 0.5 seconds. | `S:editor/settings/editor_settings.cpp:840`, `S:editor/settings/editor_settings.cpp:841` | yes: after 0.7 seconds, syntax only |
@@ -764,7 +764,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## New scripts
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CODE-031 | A new script starts from a template. Own templates are in `script_templates/<type of node>/`, and the first lines give a name and description. Words such as `_CLASS_`, `_BASE_` and `_TS_` are filled in. | `M:tutorials/scripting/creating_script_templates.rst`, `C:ProjectSettings.editor/script/templates_search_path` | no: scripts can't be made in the editor yet |
 | CODE-032 | Estella: "New script" makes the file and adds the line that loads it. | `E:docs/astro/src/content/docs/editor/content-browser.mdx` | no |
@@ -780,7 +780,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Code that runs in the editor
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLUG-001 | A script marked `@tool` also runs while editing. `Engine.is_editor_hint()` tells the two apart. | `M:tutorials/plugins/running_code_in_the_editor.rst` | no |
 | PLUG-002 | What a tool script changes in the scene is really changed and saved, and undo doesn't know about it. | `M:tutorials/plugins/running_code_in_the_editor.rst` | no |
@@ -791,7 +791,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Plugins
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLUG-007 | A plugin is a folder `addons/<name>/` with a `plugin.cfg` (name, description, author, version, script) and a tool script based on `EditorPlugin`. | `M:tutorials/plugins/editor/making_plugins.rst` | no |
 | PLUG-008 | A plugin is switched on and off in the project settings, without starting the editor again. Which ones are on belongs to the project. | `M:tutorials/plugins/editor/making_plugins.rst`, `M:tutorials/plugins/editor/installing_plugins.rst` | no |
@@ -803,7 +803,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## What a plugin can add
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLUG-014 | A plugin says for which objects it is meant (`_handles`). When such an object is selected it gets it (`_edit`) and is shown (`_make_visible`). | `C:EditorPlugin._handles`, `C:EditorPlugin._edit`, `C:EditorPlugin._make_visible` | no |
 | PLUG-015 | In the 2D viewport it gets the mouse and keys first. If its function gives `true`, the editor doesn't use them. | `C:EditorPlugin._forward_canvas_gui_input` | no |
@@ -819,7 +819,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Assistants that work in the editor
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLUG-025 | Estella: a program can control the editor over MCP, with more than 180 tools. It can only read, until you allow changes. | `E:docs/astro/src/content/docs/agents/mcp.mdx` | no: planned (`docs/engine/AI.md`) |
 | PLUG-026 | Each call is one step to undo, and a list of operations is done completely or not at all. | `E:docs/astro/src/content/docs/agents/mcp.mdx` | no |
@@ -840,7 +840,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Project settings
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SET-001 | The settings are a list with sections and a filter. Rare ones only show with "Advanced settings", and a changed one has an arrow back to its default. | `M:tutorials/editor/project_settings.rst` | no |
 | SET-002 | Many settings are only read when the game starts. Changing them by script has no effect: there are functions for that in other classes. | `M:tutorials/editor/project_settings.rst`, `C:ProjectSettings` | no |
@@ -858,7 +858,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Projects and templates
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SET-014 | A list shows all projects with their icon, tags and last change. New ones start in an empty folder, with a choice of renderer. | `M:tutorials/editor/project_manager.rst` | no: one project at a time; "New" replaces it, and undo brings it back |
 | SET-015 | A project can be made from a ZIP file. | `M:tutorials/editor/project_manager.rst` | partly: from one JSON file |
@@ -868,7 +868,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## An editor in the browser
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SET-019 | The web editor of Godot keeps projects in IndexedDB. A project outside `/home/web_user/` is lost when the page closes. | `M:tutorials/editor/using_the_web_editor.rst` | yes: IndexedDB; the page says so |
 | SET-020 | It doesn't warn about unsaved changes when the tab closes. | `M:tutorials/editor/using_the_web_editor.rst` | differs: saved after every change; closing during a save isn't guarded |
@@ -879,7 +879,7 @@ Godot's defaults come from the source of its editor; distances in pixels there g
 
 ## Exporting for the web
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SET-025 | A web game always uses the "Compatibility" renderer, which is WebGL 2. WebGPU isn't supported. | `M:tutorials/export/exporting_for_web.rst`, `C:ProjectSettings.rendering/renderer/rendering_method.web` | differs: PixiJS with WebGL |
 | SET-026 | An export takes all resources, the chosen scenes with what they need, the chosen files, or all but the chosen ones. Filters add or leave out other files. | `C:EditorExportPreset.get_export_filter`, `C:EditorExportPreset.get_include_filter` | no |

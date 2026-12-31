@@ -8,7 +8,7 @@ Prefixes: `CAM` the camera, `BACK` backdrops (parallax).
 
 ## Which camera is used
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CAM-001 | One `Camera2D` at a time is current in a viewport. The canvas is moved so that this camera's view fills the screen. | `C:Camera2D`, `S:scene/2d/camera_2d.cpp:47-60` | yes: the first camera in the tree |
 | CAM-002 | A camera that enters the tree becomes current by itself when it is `enabled` (default true) and there is no current camera yet. So the first one wins. | `S:scene/2d/camera_2d.cpp:354-356`, `C:Camera2D.enabled` | yes |
@@ -25,7 +25,7 @@ Prefixes: `CAM` the camera, `BACK` backdrops (parallax).
 
 ## Position, anchor and offset
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CAM-009 | `anchor_mode` is "drag center" by default: the camera's position is in the middle of the screen. With "fixed top left" it is at the top left corner. | `C:Camera2D.anchor_mode`, `S:scene/2d/camera_2d.cpp:158-162` | partly: always the middle |
 | CAM-010 | The camera follows by being a child of what it follows. There is no target to set. | `C:Camera2D`, `S:scene/2d/camera_2d.cpp:126` | differs: `follow` follows the player, whoever has the walking script; as a child it works too |
@@ -38,7 +38,7 @@ Prefixes: `CAM` the camera, `BACK` backdrops (parallax).
 
 ## Zoom and turning
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CAM-017 | `zoom` 2 shows everything twice as large, 0.5 half as large. 1 by default, separately for x and y. | `C:Camera2D.zoom` | yes: one number for both |
 | CAM-018 | A zoom of 0 is an error and the old one stays. A negative one is allowed and mirrors the view. | `S:scene/2d/camera_2d.cpp:102-106` | partly: a file needs at least 0.01; a script can set anything |
@@ -51,15 +51,15 @@ Prefixes: `CAM` the camera, `BACK` backdrops (parallax).
 
 ## Limits
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CAM-025 | `limit_left`, `limit_top`, `limit_right` and `limit_bottom` are the edges of what may be seen, in whole pixels of the world. The edges of the view stop there, not the middle. | `C:Camera2D.limit_left`, `S:scene/2d/camera_2d.cpp:226-250` | yes: `limits` |
 | CAM-026 | Without setting them they are at −10,000,000 and 10,000,000, so there is no limit in practice. `limit_enabled` (default true) turns all four off. | `C:Camera2D.limit_right`, `C:Camera2D.limit_enabled` | yes: no limits unless given |
 | CAM-027 | Limits take the zoom into account: zoomed out, the camera stops earlier, because it sees more. | `S:scene/2d/camera_2d.cpp:224` | yes |
 | CAM-028 | When the area is smaller than the view, it is shown in the middle, for each direction separately. | `S:scene/2d/camera_2d.cpp:229-231`, `S:scene/2d/camera_2d.cpp:241-243` | yes |
 | CAM-029 | With the anchor at the top left and unsmoothed limits, the right and bottom limits stop the corner of the view, not its far edge. The view then goes a whole screen too far. | `S:scene/2d/camera_2d.cpp:227`, `S:scene/2d/camera_2d.cpp:235-237` | no: the anchor is always the middle |
-| CAM-030 | With smoothing on and `limit_smoothed` off (default), the smoothed view is stopped at the limit. The hidden position goes on beyond it, so when the player comes back, the camera starts to move late. | `S:scene/2d/camera_2d.cpp:196-201`, `S:scene/2d/camera_2d.cpp:226-250` | no: Jacquard always limits first |
-| CAM-031 | With `limit_smoothed` the target is limited first and the camera slows down towards the edge. | `C:Camera2D.limit_smoothed`, `S:scene/2d/camera_2d.cpp:165-189` | yes: this is how Jacquard always does it |
+| CAM-030 | With smoothing on and `limit_smoothed` off (default), the smoothed view is stopped at the limit. The hidden position goes on beyond it, so when the player comes back, the camera starts to move late. | `S:scene/2d/camera_2d.cpp:196-201`, `S:scene/2d/camera_2d.cpp:226-250` | no: Lasse always limits first |
+| CAM-031 | With `limit_smoothed` the target is limited first and the camera slows down towards the edge. | `C:Camera2D.limit_smoothed`, `S:scene/2d/camera_2d.cpp:165-189` | yes: this is how Lasse always does it |
 | CAM-032 | Changing limits while playing, with `limit_smoothed`, glides to the new area. Without it the view jumps. | `S:scene/2d/camera_2d.cpp:165-189`, `S:scene/2d/camera_2d.cpp:620-629` | yes: it glides when it follows with `smooth` |
 
 **Easy to get wrong**
@@ -68,7 +68,7 @@ Prefixes: `CAM` the camera, `BACK` backdrops (parallax).
 
 ## Smoothing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CAM-033 | `position_smoothing_enabled` is false by default. On, each step covers a part of the distance that is left: `speed × time` (speed 5.0 by default). It goes fast at first and slower near the end. | `S:scene/2d/camera_2d.cpp:196-201`, `C:Camera2D.position_smoothing_speed` | yes: `smooth`, 0 (off) by default |
 | CAM-034 | The class reference gives this speed in pixels per second. By the code it isn't: at speed 5, a camera 1000 pixels behind starts at 5000 pixels per second. | `C:Camera2D.position_smoothing_speed`, `S:scene/2d/camera_2d.cpp:199-200` | yes: described as calm or quick, without a unit |
@@ -81,7 +81,7 @@ Prefixes: `CAM` the camera, `BACK` backdrops (parallax).
 
 ## Margins: room to move without the camera
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CAM-041 | `drag_horizontal_enabled` and `drag_vertical_enabled` (default false) let the target move inside a box in the middle of the screen before the camera moves. At the edge, the camera moves along exactly. | `C:Camera2D.drag_horizontal_enabled`, `S:scene/2d/camera_2d.cpp:131-133` | no |
 | CAM-042 | Each side has its own margin, 0.2 by default, as a part of the distance from the middle to that edge. With 1 the camera only moves when the target reaches the edge of the screen. | `C:Camera2D.drag_left_margin`, `S:scene/2d/camera_2d.cpp:132-133` | no |
@@ -93,7 +93,7 @@ Prefixes: `CAM` the camera, `BACK` backdrops (parallax).
 
 ## When it updates
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CAM-048 | The camera updates with each drawn frame by default (`CAMERA2D_PROCESS_IDLE`), or in the fixed step. | `C:Camera2D.process_callback`, `S:scene/2d/camera_2d.cpp:78-99` | differs: always in the fixed step |
 | CAM-049 | It updates in tree order together with the scripts. A camera below the player in the tree updates after the player's script of that frame. One above it is a frame behind when it copies the position in a script. | `S:scene/main/scene_tree.cpp:1201-1204`, `S:scene/2d/camera_2d.cpp:296-298` | yes: after all scripts, animations and areas, so the order can't be wrong |
@@ -108,7 +108,7 @@ Prefixes: `CAM` the camera, `BACK` backdrops (parallax).
 
 ## Shaking
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CAM-054 | Godot has no shake. The usual way is to change `offset` at random for a short time. Since CAM-011 comes after the limits and doesn't touch the smoothing, the camera comes back exactly. | `C:Camera2D.offset`, `S:scene/2d/camera_2d.cpp:455-463` | no |
 | CAM-055 | Estella: `shakeCamera` moves only what is drawn, never the camera itself. Default: 12 units, no turning, 22 times per second, gone after 0.4 seconds. | `E:docs/astro/src/content/docs/graphics/camera/shake.mdx` | no |
@@ -119,7 +119,7 @@ Prefixes: `CAM` the camera, `BACK` backdrops (parallax).
 
 ## Estella's camera
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CAM-060 | Of the active cameras that fill the screen, the one with the highest `priority` (default 0) is live. With the same priority, the one that was turned on last. | `E:docs/astro/src/content/docs/graphics/camera/blending.mdx` | no: the first in the tree |
 | CAM-061 | `setViewTarget` glides to another camera: position, zoom and turn over a given time. A time of 0, the default, cuts. | `E:docs/astro/src/content/docs/graphics/camera/blending.mdx` | no |
@@ -144,14 +144,14 @@ Prefixes: `CAM` the camera, `BACK` backdrops (parallax).
 **Godot and Estella differ**
 - Godot follows by the tree (CAM-010); Estella has a target on the camera (CAM-066).
 - Godot switches at once (CAM-003); Estella can glide (CAM-061).
-- Godot's smoothing depends on the frame rate (CAM-035); Estella's and Jacquard's don't (CAM-066).
+- Godot's smoothing depends on the frame rate (CAM-035); Estella's and Lasse's don't (CAM-066).
 - Godot applies the offset for a shake after the limits, so it can show what is beyond them (CAM-011). Estella does the same with its shake (CAM-056).
 
 # BACK: backdrops
 
 ## `Parallax2D`
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | BACK-001 | `scroll_scale` (default 1, 1) says how fast a backdrop moves compared with the world. 1 moves with the world, 0 stays still on the screen, 0.5 seems further away, above 1 seems nearer. | `C:Parallax2D.scroll_scale`, `M:tutorials/2d/2d_parallax.rst` | no: no backdrops |
 | BACK-002 | A backdrop is an ordinary item. Its place in the tree or its z index puts it behind the rest. | `C:Parallax2D`, `C:CanvasItem.z_index` | no |
@@ -182,7 +182,7 @@ Prefixes: `CAM` the camera, `BACK` backdrops (parallax).
 
 ## The older `ParallaxBackground`
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | BACK-020 | `ParallaxBackground` with `ParallaxLayer` below it is the older way, and deprecated. It is a canvas layer at −100, so it is behind everything. | `C:ParallaxBackground.layer`, `C:ParallaxBackground` | no |
 | BACK-021 | A `ParallaxLayer` works only directly below a `ParallaxBackground`; elsewhere it does nothing and the editor warns. | `S:scene/2d/parallax_layer.cpp:135-143` | no |
@@ -193,7 +193,7 @@ Prefixes: `CAM` the camera, `BACK` backdrops (parallax).
 
 ## Estella's backdrops
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | BACK-026 | Every sprite, text and tile layer has a `parallax` of its own (1, 1 by default). It is moved by the camera's middle times (1 − parallax) while drawing. | `E:docs/astro/src/content/docs/graphics/sprites/overview.mdx`, `E:docs/astro/src/content/docs/world/tilemaps/overview.mdx` | no |
 | BACK-027 | The position in the game doesn't change, only where it is drawn. | `E:docs/astro/src/content/docs/graphics/sprites/overview.mdx` | no |

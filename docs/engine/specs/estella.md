@@ -27,7 +27,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Nodes, time and saved entities
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-001 | `Velocity` moves an entity without a script: `linear` in units a second and `angular` in radians a second, both 0 by default. It works in `Update`, only while the game plays, and does nothing when no time has passed. | `E:sdk/src/velocity.ts:25` | no |
 | EST-002 | `Velocity` leaves an entity alone only when it has an enabled body of the dynamic kind. Entities with a static or kinematic body, or a body that is switched off, are moved by it. | `E:sdk/src/velocity.ts:27` | no |
@@ -46,7 +46,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Scripts and errors
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-013 | When a script file is loaded again while playing, it is first run apart, only to see which components it declares. The shape of those components decides whether the change can go in without a restart. | `E:sdk/src/hotReload.ts:35` | no |
 | EST-014 | Problems can be collected with `Diagnostics`. It sends nothing until the game gives it a destination. | `E:docs/astro/src/content/docs/performance/profiling/logging.mdx:69` | no |
@@ -66,7 +66,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Areas, walls and sight
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-026 | `SightTarget` hides a sprite that no `SightViewer` can see. It fades to `hiddenOpacity` (0) in 0.15 seconds. | `E:sdk/src/render/sight.ts:52` | no |
 | EST-027 | A viewer's `radius` is 0 by default, which means that it sees as far as there is no wall. | `E:sdk/src/render/sight.ts:32` | no |
@@ -87,7 +87,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Collision
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-040 | A collider that is switched off counts as missing everywhere, for physics and for characters. | `E:sdk/src/physics/PhysicsComponents.ts:220` | partly: `Solid.active` for walls |
 | EST-041 | A chain has a friction of 0.6, every other shape 0.3. | `E:sdk/src/physics/PhysicsComponents.ts:208`, `E:sdk/src/physics/PhysicsComponents.ts:138` | no friction |
@@ -99,7 +99,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Drawing: sprites and ribbons
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-045 | A sprite made in code is 1 × 1 unit. The editor gives a new one 100 × 100. | `E:src/esengine/ecs/components/Sprite.hpp:62` | differs: the size comes from the sheet |
 | EST-046 | `drawMode` can force a sprite to be plain, repeated or a nine-patch. When the data for that is missing (no tile size, no borders), it is drawn plain. | `E:src/esengine/ecs/components/Sprite.hpp:24`, `E:src/esengine/ecs/components/Sprite.hpp:106` | no |
@@ -124,7 +124,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Drawing: sprite libraries
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-063 | Names of categories and labels are cut to 64 characters, without spaces around them. A label without a name or texture is dropped, and of two with the same name the first stays. | `E:sdk/src/spritelib/spriteLibrary.ts:33` | no |
 | EST-064 | A label can name a part of a larger picture. | `E:sdk/src/spritelib/spriteLibrary.ts:12` | partly: cells of a sheet, by number |
@@ -135,7 +135,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Drawing: ground, meshes and marks
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-069 | `TerrainBand2D` makes ground from a line of points. An open line is filled down to 200 units below its lowest point; a closed one is filled inside. | `E:docs/astro/src/content/docs/graphics/sprites/ground-bands.mdx:26` | no |
 | EST-070 | The ground is made again only when something about it changes, not in each frame. | `E:docs/astro/src/content/docs/graphics/sprites/ground-bands.mdx:30` | no |
@@ -157,7 +157,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Drawing: pictures as recipes
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-084 | A picture can be a text file (`.esimage`) with a list of layers instead of pixels. It is at most 2048 pixels on a side. | `E:sdk/src/image/imageSource.ts:104` | partly: the stock pictures are SVG text |
 | EST-085 | Layers can be mixed in 23 ways and changed with 20 filters. | `E:sdk/src/image/imageSource.ts:9`, `E:sdk/src/image/imageSource.ts:80` | no |
@@ -167,7 +167,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Animation: timelines
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-089 | A timeline has 14 kinds of track. Besides values, sounds, events and other timelines there are tracks for sprite frames, sprite clips, particles and camera shakes. | `E:sdk/src/timeline/TimelineTypes.ts:37`, `E:docs/astro/src/content/docs/animation/timeline/overview.mdx:17` | no |
 | EST-090 | Before the first key and after the last one, the value of that key holds. A line without keys gives 0. | `E:sdk/src/math/keyframes.ts:126` | no |
@@ -198,7 +198,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Animation: state graphs and tweens
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-113 | In the editor's data for a state graph, the first state made becomes the one it starts in. When that one is removed, the first that is left takes over. | `E:sdk/src/stateGraph.ts:69`, `E:sdk/src/stateGraph.ts:83` | no |
 | EST-114 | Renaming a state changes all transitions that name it. An empty name or one that is taken is refused, and nothing changes. | `E:sdk/src/stateGraph.ts:97` | no |
@@ -209,7 +209,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Animation: skeletons
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-119 | A limb whose target is too far away stretches straight towards it. A target that is too near folds it as far as it goes. | `E:sdk/src/rig2d/solve2d.ts:61` | no |
 | EST-120 | Two bones are solved exactly. A longer chain gets up to 12 rounds, until it is within 0.01 units. | `E:sdk/src/rig2d/solve2d.ts:71` | no |
@@ -233,7 +233,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Camera
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-136 | A `Camera` made in code is a perspective one, half 5 units high, and not active. The editor sets a new one to flat, 540 and active. | `E:src/esengine/ecs/components/Camera.hpp:50` | differs: one kind, active from the start |
 | EST-137 | A camera on a path is held at a place, at the point nearest to a target, or at a speed. It gets there with a damping of 0.3. | `E:sdk/src/camera/CameraDolly.ts:44` | no |
@@ -245,7 +245,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Effects: particles
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-141 | The amounts and speeds of one emitter can all be slowed with `simulationSpeed` (1). With 0 it stands still but stays visible. | `E:src/esengine/particle/ParticleSystem.cpp:164`, `E:src/esengine/ecs/components/ParticleEmitter.hpp:90` | no |
 | EST-142 | Switching an emitter off hides its particles and stops them. Switched on again, they go on where they were. | `E:src/esengine/particle/ParticleSystem.cpp:161` | no |
@@ -281,7 +281,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Effects: light
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-168 | The `intensity` of a pulsing light is its brightest moment. A pulse goes down from there by `pulseDepth` (0.5), 2 times a second. | `E:src/esengine/renderer/LightPulse.hpp:38`, `E:src/esengine/ecs/components/Light.hpp:71` | no |
 | EST-169 | A flicker is smooth noise: a slow part (0.65) and one 2.7 times as fast (0.35). Each light starts somewhere else, by the number of its entity. | `E:src/esengine/renderer/LightPulse.hpp:56` | no |
@@ -291,7 +291,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Effects: weather and water
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-173 | `RainShelter` keeps rain away from a rectangle or ellipse. A roof that is seen still gets wet on top. As `CoverFade` makes the roof see-through, the dry room under it appears. | `E:docs/astro/src/content/docs/graphics/sprites/visibility.mdx:44` | no |
 | EST-174 | `Water2D` gives a water picture ripples where things enter it. A picture holds 8 at a time, and the oldest makes room. | `E:sdk/src/render/water2d.ts:59` | no |
@@ -301,7 +301,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Effects: on the whole screen
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-178 | An area for screen effects is 5 units from its middle to each side. When it is round, only the first of its three sizes counts, as the radius. | `E:sdk/src/ecs/component.ts:1334`, `E:sdk/src/ecs/component.ts:1348` | no |
 | EST-179 | From code, each camera can have its own list of effects. | `E:docs/astro/src/content/docs/graphics/post-processing/scripting.mdx:14` | no |
@@ -315,14 +315,14 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Tiles
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-185 | A layer can be square, isometric, shifted in rows or hexagonal. The straight side of a hexagon is half its height unless it is set. | `E:src/esengine/ecs/components/TilemapLayer.hpp:22`, `E:src/esengine/ecs/components/TilemapLayer.hpp:58` | no |
 | EST-186 | New layers aren't lit and throw no shadows. | `E:src/esengine/ecs/components/TilemapLayer.hpp:94`, `E:src/esengine/ecs/components/TilemapLayer.hpp:103` | no |
 
 ## Input and the device
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-187 | A request to the device never throws an error. The answer is `ok`, `unavailable`, `denied` or `failed`, with a reason. | `E:sdk/src/device/types.ts:5` | no |
 | EST-188 | A phone's vibration lasts 15 ms, or 400 ms for `long`. How strong it is can't be chosen in a browser. | `E:sdk/src/device/web.ts:39`, `E:sdk/src/device/web.ts:102` | no |
@@ -339,7 +339,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Audio: playing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-199 | `AudioSource` plays when its `playing` is set, and the engine clears it at the end. It doesn't play by itself (`playOnAwake` false). | `E:sdk/src/audio/AudioComponents.ts:39`, `E:sdk/src/audio/AudioComponents.ts:50` | differs: `play` by name |
 | EST-200 | `loopStart` says from which second a sound repeats. The part before it is heard once, as an introduction. | `E:sdk/src/audio/AudioComponents.ts:61` | no |
@@ -347,7 +347,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Audio: sounds as recipes
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-202 | A sound can be a text file (`.essound`) with layers that are added up: tones, noise, struck things such as bells, a click, or a recording. | `E:sdk/src/sound/soundSource.ts:19` | partly: stock sounds are made from notes in code |
 | EST-203 | The same file gives exactly the same sound on every computer, also with noise, because it has a seed. | `E:sdk/src/sound/soundSource.ts:7` | yes: for stock sounds |
@@ -361,7 +361,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Audio: music as recipes
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-211 | Music can be a text file (`.esmusic`) of at most 240 seconds, with instruments made as above or from recordings. | `E:sdk/src/sound/musicSource.ts:15`, `E:sdk/src/sound/musicSource.ts:67` | partly: stock music from notes in code |
 | EST-212 | Notes are written as steps of the key (1 to 7). A melody only leaves the key where a `#` or `b` is written. There are 14 scales; minor is the default. | `E:sdk/src/sound/musicSource.ts:119`, `E:sdk/src/sound/musicSource.ts:21` | no: notes by name |
@@ -374,7 +374,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Gameplay: around a game
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-219 | An achievement is always recorded in the browser. `available` says whether a platform shows it; when it is false, the game shows its own message. | `E:sdk/src/services/achievements.ts:43`, `E:sdk/src/services/achievements.ts:82` | no |
 | EST-220 | Unlocking an achievement twice does no harm. A name that isn't in the project is refused with an error in the console. | `E:sdk/src/services/achievements.ts:82`, `E:sdk/src/services/achievements.ts:129` | no |
@@ -387,7 +387,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Interface: layout and clicking
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-227 | `pointerEvents` `Receive` lets an element take clicks even when its parent is set to let them through. | `E:src/esengine/ecs/components/UINode.hpp:45` | no |
 | EST-228 | The edges of a mask can be soft (`softness`, 0 by default). A mask can also follow the shape of a picture. | `E:src/esengine/ecs/components/UIMask.hpp:39`, `E:src/esengine/ecs/components/UIMask.hpp:31` | no |
@@ -404,7 +404,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Interface: ready-made parts
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-239 | Toggles under one `UIToggleGroup` switch each other off, like radio buttons. The nearest group above counts. | `E:sdk/src/ui/behavior/toggle.ts:32`, `E:sdk/src/ui/behavior/toggle.ts:45` | no |
 | EST-240 | A click on the one that is on does nothing, unless `allowSwitchOff` is set. | `E:sdk/src/ui/behavior/toggle.ts:78` | no |
@@ -422,7 +422,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Interface: whole pages
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-252 | An interface page is a prefab that is only built when it is first opened. | `E:sdk/src/ui/pages/ui-pages.ts:3` | no |
 | EST-253 | Closing keeps the page built and hidden, so opening it again costs nothing. With `destroy` it is removed and built again. | `E:sdk/src/ui/pages/ui-pages.ts:31` | no |
@@ -432,7 +432,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Interface: text
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-257 | `letterSpacing` counts when lines are broken. | `E:sdk/src/ui/core/text.ts:91` | no |
 | EST-258 | `fontWeight` 0 follows `bold`. A weight of 600 or more counts as bold. | `E:sdk/src/ui/core/text.ts:98` | no |
@@ -444,7 +444,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Editor
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-262 | A window for the interface shows the size that each element really got, beside what was typed. Clicking an element in the game chooses it, and the game doesn't get that click. | `E:docs/astro/src/content/docs/ui/debugger.mdx:17` | no |
 | EST-263 | It lists the last 200 interface events: which element, which parents they passed, and whether they were stopped. | `E:docs/astro/src/content/docs/ui/debugger.mdx:27` | no |
@@ -458,7 +458,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Performance: work beside the game
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-271 | Heavy work can go to workers. The code for them is text inside the game, so there are no extra files. | `E:sdk/src/runtime/jobs.ts:29` | partly: tests of learners' code run this way |
 | EST-272 | When the page forbids workers, the same work runs in the game's own thread, in small parts within the time of a frame. | `E:sdk/src/runtime/jobs.ts:4` | no |
@@ -469,7 +469,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Performance: quality while playing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-275 | With `auto`, a device with at most 2 GB of memory or 2 cores gets the low level, and any other gets medium. Never high. | `E:sdk/src/render/quality.ts:305` | no |
 | EST-276 | Rules in the project can name devices by model, graphics card, memory or cores. All conditions of a rule must hold, and the first that fits counts. | `E:sdk/src/render/quality.ts:202`, `E:sdk/src/render/quality.ts:305` | no |
@@ -479,7 +479,7 @@ Facts only, no advice. "Doesn't" means: not found as a ready-made part in Godot'
 
 ## Performance: starting
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | EST-280 | The bar while loading counts eight parts with fixed shares: 40 of 100 for the engine, 22 for the app, 13 for files, and the rest for small steps. | `E:sdk/src/runtime/bootStages.ts:13` | no |
 | EST-281 | The engine's own opening picture takes 2.8 seconds, and can be set from 1 to 6. | `E:sdk/src/runtime/ident.ts:3` | no |

@@ -10,7 +10,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Showing and hiding
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | DRAW-001 | An item is seen when it is `visible` itself and every item above it is too. `is_visible_in_tree` gives the result. `visible` is true by default. | `S:scene/main/canvas_item.cpp:62-65`, `C:CanvasItem.is_visible_in_tree` | yes |
 | DRAW-002 | Only a direct chain of drawable nodes passes on visibility, position and colour. A plain `Node` in between breaks the chain: what is below it stays visible and stays where it is. | `C:CanvasItem`, `S:scene/main/canvas_item.cpp:306-352` | differs: every node is in the chain |
@@ -31,7 +31,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Colour and transparency
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | DRAW-013 | `modulate` multiplies the colour of an item and of everything below it. White (1, 1, 1, 1) by default, which changes nothing. | `C:CanvasItem.modulate`, `S:scene/main/canvas_item.cpp:494-518` | no: a node has no colour or transparency |
 | DRAW-014 | `self_modulate` multiplies only the item's own picture, not its children. White by default. | `C:CanvasItem.self_modulate`, `S:scene/main/canvas_item.cpp:574-582` | no |
@@ -55,7 +55,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Clipping
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | DRAW-025 | `clip_children` makes an item a mask for what is below it: `CLIP_CHILDREN_ONLY` shows only the children, `CLIP_CHILDREN_AND_DRAW` the item as well. Disabled by default. | `C:CanvasItem.clip_children` | no |
 | DRAW-026 | The mask is the item's own transparency. Where it is half transparent, the children are half visible. | `C:CanvasItem.CLIP_CHILDREN_ONLY` | no |
@@ -70,7 +70,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Drawing in code
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | DRAW-032 | What `_draw` draws is kept and shown each frame, until `queue_redraw` is called. `_draw` doesn't run for each frame by itself. | `C:CanvasItem._draw`, `M:tutorials/2d/custom_drawing_in_2d.rst` | no: nothing can be drawn in code in a room |
 | DRAW-033 | Several calls of `queue_redraw` in one frame give one redraw, at the end of the frame. | `S:scene/main/canvas_item.cpp:472-484` | no |
@@ -105,7 +105,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Lines: `Line2D`
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | DRAW-055 | A `Line2D` goes through a list of points. Width 10, white, sharp corners, no caps and no texture by default. Fewer than two points or a width of 0 draws nothing. | `C:Line2D`, `S:scene/2d/line_2d.cpp:273-277` | partly: the renderer has a line, for the editor; there is no line node |
 | DRAW-056 | Corners are sharp (default), bevelled or round. A sharp corner turns into a bevelled one when its point would be further out than `sharp_limit` (default 2.0) times half the width. | `C:Line2D.sharp_limit`, `S:scene/2d/line_builder.cpp:253-255` | no |
@@ -123,7 +123,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Filled shapes and meshes
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | DRAW-068 | `Polygon2D` fills a shape of at least three points with a colour (white by default) or a texture. | `C:Polygon2D`, `S:scene/2d/polygon_2d.cpp:116-118` | no |
 | DRAW-069 | Texture positions (`uv`) only count when there are as many as points. Otherwise the texture is laid on by position, with its own offset, turn and scale. | `S:scene/2d/polygon_2d.cpp:221-240` | no |
@@ -140,7 +140,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## What is drawn at all, and what is drawn together
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | DRAW-082 | An item is only sent to the graphics card when its rectangle touches the screen. Its children are always looked at too, each by itself, so a parent off screen costs little and hides nothing. | `S:servers/rendering/renderer_canvas_cull.cpp:259`, `S:servers/rendering/renderer_canvas_cull.cpp:478-490` | no: every picture of a room is handed to PixiJS |
 | DRAW-083 | When the transparency of an item, multiplied down the tree, is below 0.007, it and everything below it is skipped. `self_modulate` doesn't count for this. | `S:servers/rendering/renderer_canvas_cull.cpp:326-330`, `S:servers/rendering/renderer_canvas_cull.cpp:268` | no: a node has no transparency |
@@ -159,7 +159,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Order in the tree
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SORT-001 | Items are drawn in the order of the tree: a parent first, then its children from first to last. What is drawn later is in front. | `C:CanvasItem`, `S:scene/main/canvas_item.cpp:453-466` | yes |
 | SORT-002 | A child with everything below it is drawn before its next sibling. | `C:CanvasItem` | yes |
@@ -172,7 +172,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## The z index
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SORT-008 | `z_index` moves an item in front of (higher) or behind (lower) others, whatever the tree says. 0 by default. With the same z, the tree decides. | `C:CanvasItem.z_index` | no |
 | SORT-009 | The z index goes from −4096 to 4096. A value outside gives an error, and the old one stays. | `S:scene/main/canvas_item.cpp:666-673`, `C:RenderingServer.CANVAS_ITEM_Z_MAX` | no |
@@ -183,7 +183,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Sorting by y
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SORT-013 | `y_sort_enabled` (default false) draws the children of an item from low y to high y, so what stands lower on the screen is in front. | `C:CanvasItem.y_sort_enabled`, `C:RenderingServer.canvas_item_set_sort_children_by_y` | yes: `sorted` |
 | SORT-014 | The item takes part with its own picture, at y 0 of its own space. A child with a negative y is therefore drawn behind the picture of its parent, one at 0 or lower on the screen in front. (The class reference only speaks of the children.) | `S:servers/rendering/renderer_canvas_cull.cpp:443-459`, `S:servers/rendering/renderer_canvas_cull.h:115-124` | differs: the parent's own picture is always behind its children |
@@ -198,7 +198,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 | SORT-018 | Sorting by y only happens between items with the same z index. | `C:CanvasItem.y_sort_enabled` | no: there is no z index |
 | SORT-043 | Being in one sorted list doesn't change the z index: each item still adds its own to that of its real parent. So a z on a branch lifts the whole branch out of the sorting. | `S:servers/rendering/renderer_canvas_cull.cpp:143-154`, `S:servers/rendering/renderer_canvas_cull.cpp:430-435` | no: there is no z index |
 | SORT-019 | With the same y, or as good as the same, the order in the tree decides: a parent before its children, siblings from first to last. | `S:servers/rendering/renderer_canvas_cull.h:115-124`, `S:servers/rendering/renderer_canvas_cull.cpp:130-155` | yes: ties keep the order of the tree |
-| SORT-020 | Jacquard and Estella compare the y in the world, so a child that is scaled or moved with its parent sorts at the place where it is seen. | `E:src/esengine/renderer/draw/DrawCommand.hpp:311` | yes |
+| SORT-020 | Lasse and Estella compare the y in the world, so a child that is scaled or moved with its parent sorts at the place where it is seen. | `E:src/esengine/renderer/draw/DrawCommand.hpp:311` | yes |
 
 **Easy to get wrong**
 - SORT-015: a tree with its position in the middle is drawn in front of a player who stands before its trunk.
@@ -208,7 +208,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Canvas layers
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SORT-021 | A `CanvasLayer` draws what is below it on a layer of its own, that doesn't move with the camera. `layer` is 1 by default; the normal scene is 0. Higher is in front, negative is behind. | `C:CanvasLayer.layer`, `M:tutorials/2d/canvas_layers.rst` | no: everything in a room moves with the camera |
 | SORT-022 | The place of a layer in the tree doesn't matter for the order; only its number does. With the same number, its place among its own siblings is used, also when the two layers have different parents. The class reference doesn't promise that. | `M:tutorials/2d/canvas_layers.rst`, `C:CanvasLayer.layer`, `S:scene/main/canvas_layer.cpp:206`, `S:servers/rendering/renderer_viewport.cpp:517`, `S:servers/rendering/renderer_viewport.cpp:1328-1335` | no |
@@ -221,7 +221,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Estella's order
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SORT-028 | The order is decided by layer first, then `order`, then the rule of the layer, and last by the order in the scene. | `E:docs/astro/src/content/docs/graphics/sprites/sorting.mdx`, `E:src/esengine/renderer/draw/DrawCommand.hpp:311-327` | no |
 | SORT-029 | A project has 32 layers with a name, at 0 to 31. A camera can leave out layers (`cullingMask`). A draw outside those is seen by every camera. | `E:docs/astro/src/content/docs/graphics/sprites/sorting.mdx`, `E:src/esengine/renderer/draw/DrawList.hpp:265-274` | no |
@@ -243,12 +243,12 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## The sprite
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SPRITE-001 | A `Sprite2D` shows one texture. Without one it draws nothing. | `C:Sprite2D`, `S:scene/2d/sprite_2d.cpp:158-161` | yes: a cell of a sheet |
 | SPRITE-002 | `centered` (default true) puts the middle of the picture on the position. Off, the top left corner is there. | `C:Sprite2D.centered`, `S:scene/2d/sprite_2d.cpp:113-116` | partly: the point is set per sheet (`feet`), the middle without it |
 | SPRITE-003 | `offset` (default 0, 0) moves the picture, not the node. It turns and scales with the node. | `C:Sprite2D.offset` | partly: only through the sheet |
-| SPRITE-004 | A centred picture with an odd size lies on half pixels and gets blurred or uneven. Use even sizes, turn `centered` off, or turn on snapping. | `C:Sprite2D.centered` | partly: Jacquard doesn't warn or snap |
+| SPRITE-004 | A centred picture with an odd size lies on half pixels and gets blurred or uneven. Use even sizes, turn `centered` off, or turn on snapping. | `C:Sprite2D.centered` | partly: Lasse doesn't warn or snap |
 | SPRITE-005 | `flip_h` and `flip_v` mirror the picture in its own rectangle. The rectangle stays where it is. | `S:scene/2d/sprite_2d.cpp:124-129` | differs: `flipped` mirrors left and right, about the feet |
 | SPRITE-006 | So with an `offset`, a mirrored sprite stays at the same side of the node. Mirror the offset in code as well, or scale the parent by −1. | `S:scene/2d/sprite_2d.cpp:113-129` | differs: the offset is mirrored too |
 | SPRITE-007 | `hframes` and `vframes` (both 1) divide the picture in equal cells. `frame` counts from 0, from left to right and then down. | `C:Sprite2D.hframes`, `S:scene/2d/sprite_2d.cpp:106-111` | yes: columns and rows of the sheet |
@@ -274,7 +274,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Parts of a picture
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SPRITE-023 | An `AtlasTexture` is a rectangle of a larger texture that can be used like a texture of its own. A region with no size means the whole texture. | `C:AtlasTexture.region`, `S:scene/resources/atlas_texture.cpp:33-53` | partly: cells of a sheet, no free rectangles |
 | SPRITE-024 | `margin` adds empty space around the part, so a picture whose empty edges were cut off keeps its old size. | `C:AtlasTexture.margin`, `S:scene/resources/atlas_texture.cpp:158-164` | no |
@@ -289,7 +289,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Sharp or soft
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SPRITE-033 | `texture_filter` says how a picture is enlarged: nearest (sharp pixels) or linear (soft), with or without mipmaps. An item takes over the setting of the item above it; at the top is the project's setting, which is linear. | `C:CanvasItem.texture_filter`, `S:scene/main/canvas_item.cpp:1625-1640` | differs: set for the game (`pixelArt`) or per sheet (`smooth`) |
 | SPRITE-034 | A change goes down to all items that follow their parent. It stops at an item with its own setting, and at `top_level` items. | `S:scene/main/canvas_item.cpp:1647-1662` | no |
@@ -310,7 +310,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Pictures made while playing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SPRITE-044 | A gradient can be a texture: 256 pixels wide (`GradientTexture1D`), or 64 × 64 and linear, round or square (`GradientTexture2D`). | `C:GradientTexture1D.width`, `C:GradientTexture2D` | no |
 | SPRITE-045 | `AnimatedTexture` (at most 256 frames) plays wherever it is used, all copies in step. It is deprecated, because it no longer works well. | `C:AnimatedTexture` | differs: frames belong to an animated sprite |
@@ -323,7 +323,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Fitting the game on the screen
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SCREEN-001 | A game has a base size, 1152 × 648 by default. Everything is placed for that size, and the stretch mode says what happens on another one. | `C:ProjectSettings.display/window/size/viewport_width`, `C:ProjectSettings.display/window/size/viewport_height` | yes: width and height of the game |
 | SCREEN-002 | Stretch mode `disabled` (default): one unit is one pixel. A larger window shows more of the world. | `C:ProjectSettings.display/window/stretch/mode`, `S:scene/main/window.cpp:1230-1232` | no |
@@ -348,7 +348,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Pixel density and smoothness
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SCREEN-016 | A screen can have several pixels for one unit of the page. A game that ignores this looks blurred on phones. | `C:DisplayServer.screen_get_scale`, `M:tutorials/rendering/multiple_resolutions.rst` | yes: drawn with at least 2 pixels per unit |
 | SCREEN-017 | On the web, Godot's 2D has no multisampling (MSAA). Only its soft lines work there. | `M:tutorials/rendering/renderers.rst:295`, `M:tutorials/rendering/renderers.rst:158` | differs: antialiasing is on |
@@ -360,7 +360,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Viewports and several views
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SCREEN-023 | A `SubViewport` is a second screen inside the game, 512 × 512 by default and at least 2 × 2. It draws only what is below it in the tree. | `C:SubViewport.size`, `S:scene/main/viewport.cpp:1120`, `M:tutorials/rendering/viewports.rst` | no |
 | SCREEN-024 | Each viewport has its own 2D world. For a split screen, give the second one the `world_2d` of the first. | `C:Viewport.world_2d`, `M:tutorials/rendering/viewports.rst` | no |
@@ -371,7 +371,7 @@ Where a spec tells how Godot's drawing server works, that is the code for browse
 
 ## Estella's screen
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SCREEN-029 | One unit is one pixel of the design size, 1920 × 1080 by default. Y goes up. | `E:docs/astro/src/content/docs/core-concepts/screen/overview.mdx`, `E:docs/astro/src/content/docs/graphics/sprites/overview.mdx` | differs: y goes down |
 | SCREEN-030 | The camera's height in units is fitted to the screen: fixed height (default), fixed width, expand (the largest of both), shrink (the smallest), or a mix. | `E:docs/astro/src/content/docs/core-concepts/screen/overview.mdx` | no |

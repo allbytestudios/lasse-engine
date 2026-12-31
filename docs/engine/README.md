@@ -1,4 +1,4 @@
-# Jacquard Engine: start here
+# Lasse Engine: start here
 
 For whoever works on the engine and its editor. The Academy (lessons, studio, website) has its own documents: `../CURRICULUM.md` and `../LESSONS.md`.
 

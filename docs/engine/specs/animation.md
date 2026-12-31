@@ -8,7 +8,7 @@ Prefixes: `FRAME` animated sprites, `ANIM` tracks and players, `TREE` mixing and
 
 ## Time
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FRAME-001 | A frame shows for `duration / (speed in frames per second × abs(speed_scale × custom_speed))` seconds. `duration` is relative: 2.0 shows twice as long as 1.0. | `C:SpriteFrames.get_frame_duration`, `S:scene/2d/animated_sprite_2d.cpp:201` | differs: a frame's own time is in seconds, not relative |
 | FRAME-002 | A new animation in `SpriteFrames` has 5 frames per second, repeats, and gives each frame a duration of 1.0. | `S:scene/resources/sprite_frames.h:46`, `S:scene/resources/sprite_frames.h:42` | differs: 10 frames per second; it also repeats |
@@ -24,7 +24,7 @@ Prefixes: `FRAME` animated sprites, `ANIM` tracks and players, `TREE` mixing and
 
 ## Speed and direction
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FRAME-012 | `speed_scale` is 1.0 by default and multiplies the speed of every animation on this sprite. It stays when another animation is played. | `C:AnimatedSprite2D.speed_scale` | yes |
 | FRAME-013 | `custom_speed` is given to `play` (default 1.0) and multiplies `speed_scale`. Each `play` sets it again, so `play()` without it goes back to 1.0. | `S:scene/2d/animated_sprite_2d.cpp:492` | no |
@@ -35,7 +35,7 @@ Prefixes: `FRAME` animated sprites, `ANIM` tracks and players, `TREE` mixing and
 
 ## Play, pause and stop
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FRAME-018 | `play(name)` with another animation starts it at frame 0 with progress 0.0. With `from_end` it starts at the last frame with progress 1.0. | `S:scene/2d/animated_sprite_2d.cpp:494` | partly: no start from the end |
 | FRAME-019 | `play(name)` with the animation that is already playing goes on where it is, so it can be called in every update. | `S:scene/2d/animated_sprite_2d.cpp:504` | yes |
@@ -50,7 +50,7 @@ Prefixes: `FRAME` animated sprites, `ANIM` tracks and players, `TREE` mixing and
 
 ## Going to a frame, and changing halfway
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FRAME-028 | Setting `frame` also sets the progress to the start of that frame: 0.0, or 1.0 when playing backward. Playing or paused stays as it was. | `S:scene/2d/animated_sprite_2d.cpp:343` | yes |
 | FRAME-029 | A frame below 0 becomes 0, and one after the last becomes the last. | `S:scene/2d/animated_sprite_2d.cpp:368` | yes |
@@ -63,7 +63,7 @@ Prefixes: `FRAME` animated sprites, `ANIM` tracks and players, `TREE` mixing and
 
 ## Signals and their order
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FRAME-036 | `frame_changed` comes each time another frame shows: from playing, from setting `frame`, and from `play` and `stop` when they change the frame. Setting the same frame again gives nothing. | `S:scene/2d/animated_sprite_2d.cpp:379`, `S:scene/2d/animated_sprite_2d.cpp:231` | no |
 | FRAME-037 | When an animation repeats, `animation_looped` comes first, with `frame` already at the new frame, and then `frame_changed`. | `S:scene/2d/animated_sprite_2d.cpp:217` | no |
@@ -78,7 +78,7 @@ Prefixes: `FRAME` animated sprites, `ANIM` tracks and players, `TREE` mixing and
 
 ## The set of animations
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FRAME-046 | A new `SpriteFrames` has one empty animation called `default`. `clear_all()` brings it back to that. | `S:scene/resources/sprite_frames.cpp:94`, `C:SpriteFrames.clear_all` | no: a set starts empty |
 | FRAME-047 | Adding, renaming or copying to a name that exists is an error, and changes nothing. | `S:scene/resources/sprite_frames.cpp:99`, `S:scene/resources/sprite_frames.cpp:109` | partly: the editor refuses it when renaming |
@@ -90,7 +90,7 @@ Prefixes: `FRAME` animated sprites, `ANIM` tracks and players, `TREE` mixing and
 
 ## Drawing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FRAME-053 | `centered` is true by default: the middle of the picture is at the node. Otherwise its top left corner is. | `C:AnimatedSprite2D.centered`, `S:scene/2d/animated_sprite_2d.cpp:283` | differs: the sheet says where the feet are, and those are at the node |
 | FRAME-054 | `offset` moves the picture without moving the node, in pixels, (0, 0) by default. | `C:AnimatedSprite2D.offset` | differs: `feet` of the sheet |
@@ -100,7 +100,7 @@ Prefixes: `FRAME` animated sprites, `ANIM` tracks and players, `TREE` mixing and
 
 ## Estella's sprite animation
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | FRAME-058 | A clip has 12 frames per second by default. A frame may have its own duration in seconds, which replaces the clip's; a duration that isn't above 0 is ignored. | `E:sdk/src/animation/SpriteAnimator.ts:373`, `E:sdk/src/animation/spriteFrameTiming.ts:9` | partly: the same in seconds, but 10 per second and a wrong duration is an error |
 | FRAME-059 | `speed` divides every frame's duration, also one with its own time. 0 or less counts as 0.0001, so it never stands still or plays backward. | `E:sdk/src/animation/SpriteAnimator.ts:372` | differs: 0 stands still, below 0 is an error |
@@ -129,18 +129,18 @@ Prefixes: `FRAME` animated sprites, `ANIM` tracks and players, `TREE` mixing and
 - After a very long update an animation in Godot can be behind the clock (FRAME-007). For music or a cutscene that matters.
 
 **Godot and Estella differ**
-- The time of a frame is relative in Godot (FRAME-001) and in seconds in Estella (FRAME-058). Changing the frames per second in Godot changes all frames; in Estella (and Jacquard) frames with their own time keep it.
+- The time of a frame is relative in Godot (FRAME-001) and in seconds in Estella (FRAME-058). Changing the frames per second in Godot changes all frames; in Estella (and Lasse) frames with their own time keep it.
 - Godot can play backward (FRAME-014); Estella can't.
 - Estella has named events at frames (FRAME-064). In Godot's animated sprite you compare `frame` in `frame_changed`, or use an `AnimationPlayer` with a method track.
 - Godot tells of repeating and ending with signals; Estella keeps a `finished` that a script reads (FRAME-060).
 # ANIM: tracks with keys, and the player
 
-An `Animation` is a list of tracks. Each track has keys at times and changes one property of one node, or calls something. An `AnimationPlayer` plays it. Jacquard has nothing like this yet: only sprite
+An `Animation` is a list of tracks. Each track has keys at times and changes one property of one node, or calls something. An `AnimationPlayer` plays it. Lasse has nothing like this yet: only sprite
 animations, whose timing is under FRAME.
 
 ## Animations and tracks
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ANIM-001 | An `Animation` is 1.0 second long by default and can't be shorter than 0.001 seconds. | `S:scene/resources/animation.h:281`, `S:scene/resources/animation.h:36` | no: a sprite animation is as long as its frames |
 | ANIM-002 | The length is set by hand and doesn't follow the last key. Keys may lie after the end. | `C:Animation.length` | no |
@@ -156,7 +156,7 @@ animations, whose timing is under FRAME.
 
 ## Values between keys
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ANIM-012 | A new value track interpolates linearly. The other ways are nearest (hold the key's value), cubic, and linear or cubic for angles. | `S:scene/resources/animation.h:109`, `C:Animation.INTERPOLATION_CUBIC` | no |
 | ANIM-013 | The angle kinds turn the shortest way. Plain linear goes from 10° to 350° the long way, through 180°. | `C:Animation.INTERPOLATION_LINEAR_ANGLE`, `S:scene/resources/animation.cpp:2681` | no |
@@ -173,7 +173,7 @@ animations, whose timing is under FRAME.
 
 ## Tracks that do something
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ANIM-024 | A method track calls a method on its node, with fixed arguments, when playback passes the key. | `C:Animation.TYPE_METHOD`, `S:scene/animation/animation_mixer.cpp:1670` | no |
 | ANIM-025 | A key counts as passed when its time is after the previous position and at or before the new one. So a key is never called twice in one pass and none is skipped by a long update. | `S:scene/resources/animation.cpp:2778`, `S:scene/resources/animation.cpp:2784` | no |
@@ -192,7 +192,7 @@ animations, whose timing is under FRAME.
 
 ## Playing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ANIM-038 | `play(name, custom_blend = -1, custom_speed = 1.0, from_end = false)` starts an animation. The nodes change in the next update, not right away; `advance(0)` applies it at once. | `C:AnimationPlayer.play`, `S:scene/animation/animation_player.cpp:415` | no |
 | ANIM-039 | The first update after `play` shows the starting position and doesn't add time. The animation moves from the second update on. | `S:scene/animation/animation_player.cpp:162` | differs: a sprite shows its first frame at once and the next update adds time |
@@ -214,7 +214,7 @@ animations, whose timing is under FRAME.
 
 ## Jumping to a time
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ANIM-055 | `seek(seconds, update = false, update_only = false)` changes the position. The nodes follow in the next update, or at once with `update`. | `C:AnimationPlayer.seek`, `S:scene/animation/animation_player.cpp:680` | partly: only to the start of a frame of a sprite |
 | ANIM-056 | Keys between the old and the new place are skipped. | `C:AnimationPlayer.seek` | no |
@@ -224,7 +224,7 @@ animations, whose timing is under FRAME.
 
 ## Queue, next and signals
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ANIM-060 | `queue(name)` plays an animation after the current one and those already waiting. If nothing plays, it starts right away. | `S:scene/animation/animation_player.cpp:370` | no |
 | ANIM-061 | While a repeating animation plays, the queue never gets its turn. | `C:AnimationPlayer.queue` | no |
@@ -240,7 +240,7 @@ animations, whose timing is under FRAME.
 
 ## Blending between animations
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ANIM-071 | With a blend time, the old animation keeps playing while its share falls evenly to 0, and the new one gets the rest. The default blend time is 0: a direct change. | `S:scene/animation/animation_player.cpp:288`, `S:scene/animation/animation_player.cpp:254`, `C:AnimationPlayer.playback_default_blend_time` | no |
 | ANIM-072 | Which blend time counts, in this order: the one given to `play`; the one set for this pair; from any (`*`) to this; from this to any; the default. | `S:scene/animation/animation_player.cpp:465` | no |
@@ -254,7 +254,7 @@ animations, whose timing is under FRAME.
 
 ## RESET, libraries and the editor
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ANIM-080 | An animation called `RESET` (capitals count) holds the normal values, one key at 0 for each track. Blending measures from it. | `M:tutorials/animation/introduction.rst:361`, `S:scene/animation/animation_mixer.cpp:753` | no |
 | ANIM-081 | With `reset_on_save` (on by default) the scene is saved with the `RESET` values, so an animation that is open in the editor doesn't change the saved scene. | `C:AnimationMixer.reset_on_save` | no |
@@ -268,7 +268,7 @@ animations, whose timing is under FRAME.
 
 ## Estella's timelines
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | ANIM-089 | A `TimelinePlayer` plays a timeline while `playing` is true (false by default). Setting it on a finished timeline plays it from the start. | `E:docs/astro/src/content/docs/animation/timeline/playback.mdx:18` | no |
 | ANIM-090 | Each number has its own keys. Between two keys the first key decides: a curve with tangents (default), a straight line, a step, or easing in, out or both. | `E:docs/astro/src/content/docs/animation/timeline/tracks.mdx:17` | no |
@@ -303,11 +303,11 @@ animations, whose timing is under FRAME.
 - Estella finds other objects through named bindings (ANIM-099); Godot through paths from `root_node` (ANIM-006).
 # TREE: states and blending
 
-A state machine decides which animation plays: each state is an animation, and transitions with conditions lead from one to another. Jacquard has none; `Walk` picks `walk-<direction>` or `stand-<direction>` itself.
+A state machine decides which animation plays: each state is an animation, and transitions with conditions lead from one to another. Lasse has none; `Walk` picks `walk-<direction>` or `stand-<direction>` itself.
 
 ## The tree
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TREE-001 | An `AnimationTree` has no animations of its own. It plays those of the `AnimationPlayer` in `anim_player`, which should then not be played directly. | `M:tutorials/animation/animation_tree.rst:20`, `C:AnimationTree` | no |
 | TREE-002 | Its `tree_root` is one of these: a single animation, a state machine, a blend tree, or a blend space with one or two axes. They can be put inside each other. | `C:AnimationRootNode`, `M:tutorials/animation/animation_tree.rst:47` | no |
@@ -316,7 +316,7 @@ A state machine decides which animation plays: each state is an animation, and t
 
 ## State machines
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TREE-005 | A state machine has states, and one-way transitions between them. Every machine also has the states `Start` and `End`. | `M:tutorials/animation/animation_tree.rst:203`, `M:tutorials/animation/animation_tree.rst:212` | no |
 | TREE-006 | It only runs after `start(state)`, or when a transition leads on from `Start`. | `M:tutorials/animation/animation_tree.rst:313` | no |
@@ -341,7 +341,7 @@ A state machine decides which animation plays: each state is an animation, and t
 
 ## Blend spaces and blend trees
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TREE-025 | A `AnimationNodeBlendSpace1D` places animations along a line (−1 to 1 by default) and mixes the two on either side of `blend_position`. | `C:AnimationNodeBlendSpace1D` | no |
 | TREE-026 | A `AnimationNodeBlendSpace2D` places them in a plane, joined into triangles, and mixes the three around the position. Outside the triangles the nearest edge counts. | `C:AnimationNodeBlendSpace2D`, `S:scene/animation/animation_blend_space_2d.cpp:482` | no |
@@ -358,7 +358,7 @@ A state machine decides which animation plays: each state is an animation, and t
 
 ## Estella's Animator
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TREE-037 | A game sets parameters and never names an animation: `setFloat(entity, 'speed', 1)`. The states and conditions are in a file that is made in an editor. | `E:docs/astro/src/content/docs/animation/animator.mdx:6` | no |
 | TREE-038 | Parameters are numbers, yes/no values, and triggers. Numbers are compared with greater, less, equal and not equal. All conditions of a transition must hold. | `E:docs/astro/src/content/docs/animation/animator.mdx:106`, `E:docs/astro/src/content/docs/animation/animator.mdx:52` | no |
@@ -389,11 +389,11 @@ A state machine decides which animation plays: each state is an animation, and t
 
 # TWEEN: values that move by themselves
 
-A tween changes a value from one to another in a given time. Jacquard has no tweens. The closest are the camera that follows smoothly and the 0.25 second fades between rooms.
+A tween changes a value from one to another in a given time. Lasse has no tweens. The closest are the camera that follows smoothly and the 0.25 second fades between rooms.
 
 ## Making and ending
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TWEEN-001 | `create_tween()` makes a tween, and it starts by itself in the same frame, after the scripts have run. `Tween.new()` gives an invalid one. | `C:Tween`, `S:scene/main/scene_tree.cpp:719` | no |
 | TWEEN-002 | A tween made with a node's `create_tween()` is bound to that node: it ends when the node is freed, and stands still while the node isn't in the tree. | `S:scene/main/node.cpp:2648`, `S:scene/animation/tween.cpp:326` | no |
@@ -409,7 +409,7 @@ A tween changes a value from one to another in a given time. Jacquard has no twe
 
 ## Steps
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TWEEN-012 | `tween_property(object, "position", value, seconds)` changes a property, or one part of it: `position:x`. It ends exactly on the given value. | `C:Tween.tween_property`, `S:scene/animation/tween.cpp:664` | no |
 | TWEEN-013 | An unknown property is an error (in debug builds). A value of another type is one too, except that whole and decimal numbers are converted. | `S:scene/animation/tween.cpp:106`, `S:scene/resources/animation.cpp:5710` | no |
@@ -425,7 +425,7 @@ A tween changes a value from one to another in a given time. Jacquard has no twe
 
 ## Order, together, and again
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TWEEN-023 | Steps run one after another. `parallel()` before a step makes it run together with the one before. | `C:Tween.parallel`, `S:scene/animation/tween.cpp:172` | no |
 | TWEEN-024 | `set_parallel(true)` makes that the rule for all steps that follow; `chain()` then makes the next one wait. | `C:Tween.set_parallel`, `C:Tween.chain` | no |
@@ -439,7 +439,7 @@ A tween changes a value from one to another in a given time. Jacquard has no twe
 
 ## Easing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TWEEN-032 | The curve has two parts. `set_trans`: linear (default), sine, quad, cubic, quart, quint, expo, circ, elastic, back, bounce or spring. `set_ease`: in, out, in and out (default), or out and in. | `S:scene/animation/tween.h:109`, `S:scene/animation/tween.h:110`, `S:scene/animation/tween.cpp:41` | no |
 | TWEEN-033 | "In" starts slowly, "out" ends slowly. For linear it makes no difference. | `C:Tween.EASE_IN`, `S:scene/animation/tween.cpp:42` | no |
@@ -450,7 +450,7 @@ A tween changes a value from one to another in a given time. Jacquard has no twe
 
 ## Time and pausing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TWEEN-038 | Tweens run after `_process` of all nodes; with `set_process_mode` physics, after `_physics_process`. | `S:scene/main/scene_tree.cpp:650`, `C:Tween.set_process_mode` | no |
 | TWEEN-039 | A tween made by another tween's callback begins in the next frame. | `S:scene/main/scene_tree.cpp:837` | no |
@@ -461,7 +461,7 @@ A tween changes a value from one to another in a given time. Jacquard has no twe
 
 ## Estella's tweens
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TWEEN-044 | `to(entity, target, from, to, seconds, options)` always gets its beginning value, and sets it at once when the tween is made, also when there is a delay. | `E:docs/astro/src/content/docs/animation/tweens.mdx:84`, `E:src/esengine/animation/TweenSystem.cpp:140`, `E:src/esengine/animation/TweenSystem.cpp:49` | no |
 | TWEEN-045 | Only a fixed list of numbers can be changed this way: position, size, scale, turn, each colour, and the camera's zoom. For others, `value(from, to, seconds, function)`. | `E:docs/astro/src/content/docs/animation/tweens.mdx:31`, `E:docs/astro/src/content/docs/animation/tweens.mdx:42` | no |
@@ -485,9 +485,9 @@ A tween changes a value from one to another in a given time. Jacquard has no twe
 
 # BONE: figures made of parts
 
-Short, because it is only needed for figures that aren't drawn frame by frame. Jacquard has none of it, except that nodes can be put under each other.
+Short, because it is only needed for figures that aren't drawn frame by frame. Lasse has none of it, except that nodes can be put under each other.
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | BONE-001 | Cut-out animation needs no bones: the parts are sprites under each other (hip, torso, arm, hand), and turning a parent turns what hangs from it. | `M:tutorials/animation/cutout_animation.rst:80`, `M:tutorials/animation/cutout_animation.rst:113` | partly: nodes follow their parent; nothing animates them |
 | BONE-002 | Each part turns around its own origin, so the picture's `offset` puts the shoulder or elbow there. | `M:tutorials/animation/cutout_animation.rst:101` | no |

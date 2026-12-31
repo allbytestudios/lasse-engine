@@ -10,7 +10,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## Moving from above
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-001 | Moving in eight directions: the direction from the keys has a length of at most 1, times a speed (400 px a second in Godot's example). So a diagonal isn't faster. | `M:tutorials/2d/2d_movement.rst` | yes: the script `Walk` |
 | PLAY-002 | Turning and driving: left and right turn someone (1.5 radians a second in the example), up and down move along where they look. | `M:tutorials/2d/2d_movement.rst` | no |
@@ -20,7 +20,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## Moving from the side (Estella)
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-006 | `PlatformerController2D` runs, jumps and falls without any code. It sits next to a `CharacterController2D`, which does the collisions. | `E:docs/astro/src/content/docs/gameplay/physics-2d/characters.mdx` | no |
 | PLAY-007 | Running reaches 260 px a second. It speeds up with 2400 px/s² on the ground and 1500 in the air, and slows down with 3000 and 900. | `E:docs/astro/src/content/docs/gameplay/physics-2d/characters.mdx` | no |
@@ -39,7 +39,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## State machines (Estella)
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-020 | A `StateMachineAgent` runs a machine from a file or from code. Each state can have an action when it begins, in every update, and when it ends. | `E:docs/astro/src/content/docs/gameplay/ai/state-machines.mdx` | no |
 | PLAY-021 | After a change of state, `onEnter` of the new state runs in the next update, not at once. | `E:sdk/src/ai/fsm/FsmRunner.ts:48` | no |
@@ -53,7 +53,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## What a character remembers: the blackboard
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-029 | Each character has a blackboard: values by name, for its machine or tree and for the game's code. | `E:docs/astro/src/content/docs/gameplay/ai/blackboard.mdx` | partly: only `world.memory`, for the whole game |
 | PLAY-030 | A trigger stays set until a transition uses it up. If nothing uses it, it goes off much later. | `E:sdk/src/ai/fsm/Blackboard.ts:32` | no |
@@ -62,7 +62,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## Behaviour trees (Estella)
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-033 | A tree is asked from its root in every update. Each part answers success, failure or still running. | `E:docs/astro/src/content/docs/gameplay/ai/behavior-trees.mdx`, `E:sdk/src/ai/bt/BtRunner.ts:29` | no |
 | PLAY-034 | A sequence or a choice begins again with its first child each time, also when a later child was still running. So conditions at the front are always checked again. | `E:sdk/src/ai/bt/BtRunner.ts:108` | no |
@@ -78,7 +78,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## Seeing and hearing (Estella)
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-044 | A `Perceiver` sees what has a `PerceptionTarget`: within 220 units and all around by default. `fovDegrees` makes it a cone, along `facingAxis`. | `E:docs/astro/src/content/docs/gameplay/ai/perception.mdx` | partly: an area notices who is in it, without a cone or walls |
 | PLAY-045 | Something exactly at the edge of the range is seen, and something at the same place always is. | `E:sdk/src/ai/perception/sense.ts:56`, `E:sdk/src/ai/perception/sense.ts:59` | no |
@@ -91,7 +91,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## Health and stamina (Estella)
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-052 | Damage is an event, and only one place takes it from `Health` (100 of 100 by default). Health never goes below 0, and a blow on someone who has 0 is ignored. | `E:sdk/src/gameplay/Health.ts:102` | no |
 | PLAY-053 | After a blow, `graceTime` seconds go by in which others don't land. It is 0 by default. | `E:sdk/src/gameplay/Health.ts:112` | no |
@@ -102,7 +102,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## Graphs instead of scripts (Estella)
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-058 | A script graph is a script made of boxes and wires. One kind of wire says what comes next; the other carries values. | `E:docs/astro/src/content/docs/gameplay/script-graphs.mdx` | no |
 | PLAY-059 | A graph begins at an event: the start, every frame, the end, or a named event such as someone entering an area. | `E:docs/astro/src/content/docs/gameplay/script-graphs.mdx` | no |
@@ -116,7 +116,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## Saving
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-067 | Godot has no ready-made saving. Its manual puts what must be kept in a group `Persist`, asks each node for its values with `save()`, and writes them as a line of JSON each. | `M:tutorials/io/saving_games.rst` | partly: `world.memory` lasts between rooms, not after the page closes |
 | PLAY-068 | Loading first removes the nodes that are kept, or else they are there twice. Then it makes them again from their scenes. | `M:tutorials/io/saving_games.rst` | no |
@@ -131,7 +131,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## Paths and following them (Godot)
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-077 | A `Path2D` holds a `Curve2D`: points with a handle on each side. Without handles, which is the default, the line between points is straight. | `C:Path2D.curve`, `C:Curve2D.add_point` | no |
 | PLAY-078 | Going along a curve from 0 to 1 between two points isn't at an even speed. For that, Godot divides the curve in equal pieces first and measures in pixels. | `M:tutorials/math/beziers_and_curves.rst` | no |
@@ -153,7 +153,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## Paths and following them (Estella)
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-094 | A `Spline` goes through its points in a smooth line by itself. A point can also have its own handles, begin a straight part, or hold its place until the next (`constant`). | `E:sdk/src/spline/curve.ts:13` | no |
 | PLAY-095 | `closed` joins the end to the start, and needs three points. With fewer it stays open. | `E:sdk/src/spline/curve.ts:65` | no |
@@ -164,7 +164,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## Copying a place, named places, on screen or not
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-100 | `RemoteTransform2D` makes another node follow it: place, angle and size, each of which can be left out. For a camera that follows without being a child. | `C:RemoteTransform2D`, `C:RemoteTransform2D.update_position` | partly: a camera can follow the player |
 | PLAY-101 | It copies when it moves itself. If the other node is moved, that stays until then. | `S:scene/2d/remote_transform_2d.cpp:128` | no |
@@ -182,7 +182,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## Trails
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-113 | Estella's `TrailRenderer` draws a ribbon behind something that moves. Each point lasts 0.5 s. The ribbon goes from 20 units wide to 0, and from white to clear. | `E:docs/astro/src/content/docs/graphics/sprites/effects.mdx` | no |
 | PLAY-114 | A new point comes after 5 units of movement. With 0 there is one every frame. | `E:docs/astro/src/content/docs/graphics/sprites/effects.mdx` | no |
@@ -192,7 +192,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## Chance
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-118 | Godot chooses a new seed each time a game starts. `seed()` with a fixed number gives the same row of numbers every time. | `C:@GlobalScope.randomize`, `C:@GlobalScope.seed` | no: only the browser's own |
 | PLAY-119 | A `RandomNumberGenerator` has a seed and a row of its own, so other parts of the game can't disturb it. | `C:RandomNumberGenerator.seed`, `M:tutorials/math/random_number_generation.rst` | no |
@@ -222,7 +222,7 @@ Estella has many of these as ready-made components. Godot mostly has the buildin
 
 ## Generated worlds (Estella)
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | PLAY-143 | The same rules, seed and name always make the same world, in whichever order its parts are made. | `E:docs/astro/src/content/docs/world/generation.mdx` | no |
 | PLAY-144 | Rules are data: kinds of land (biomes), groups of things (recipes) and layers. They can be a file, which is checked when it loads; a mistake is reported with its place. | `E:docs/astro/src/content/docs/world/generation.mdx` | no |

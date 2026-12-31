@@ -4,11 +4,11 @@ Levels painted on a grid from a set of small pictures, with walls, walkable grou
 
 Prefix: `TILE`.
 
-Jacquard has no tilemaps yet. "no" below means just that. Where something that exists already comes close, it is named.
+Lasse has no tilemaps yet. "no" below means just that. Where something that exists already comes close, it is named.
 
 ## The map
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-001 | A `TileMapLayer` is one grid of tiles. A cell holds one tile or nothing. For ground, walls and decoration on top of each other you use several layers. | `C:TileMapLayer`, `M:tutorials/2d/using_tilemaps.rst` | no |
 | TILE-002 | The older `TileMap` with several layers in one node still works, and is deprecated. The editor can turn it into separate layers. | `C:TileMap` | no |
@@ -34,7 +34,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## Asking the map
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-017 | `get_used_cells` lists the filled cells, in no promised order. `get_used_cells_by_id` lists only those of a source, a tile or a variant. | `C:TileMapLayer.get_used_cells`, `S:scene/2d/tile_map_layer.cpp:2896-2925` | no |
 | TILE-018 | `get_used_rect` is the smallest rectangle around all filled cells, in cells. Use it for the limits of the camera, times the size of a tile. | `S:scene/2d/tile_map_layer.cpp:2928-2954` | partly: a room has a size of its own |
@@ -53,7 +53,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## The shape of the grid
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-027 | Tiles can be rectangles (default), diamonds (isometric), rectangles with every other row shifted by half, or hexagons. | `C:TileSet.tile_shape` | no |
 | TILE-028 | `tile_size` is 16 × 16 by default. For other shapes it is the rectangle around the tile. | `C:TileSet.tile_size` | no |
@@ -63,7 +63,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## The set: pictures
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-032 | A `TileSetAtlasSource` divides a picture in cells of `texture_region_size` (16 × 16), with `margins` around and `separation` between them (0). | `C:TileSetAtlasSource.texture_region_size`, `C:TileSetAtlasSource.margins`, `C:TileSetAtlasSource.separation` | partly: sheets have a grid with margin and gap |
 | TILE-033 | The region of a tile must be at least the tile size of the set. It may be larger, for a tree that sticks out of its cell. | `C:TileSetAtlasSource.texture_region_size`, `M:tutorials/2d/using_tilesets.rst` | no |
@@ -82,7 +82,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## Variants and turning
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-046 | An alternative tile uses the same picture with other settings: colour, walls, data. Number 0 is the tile itself and can't be removed. | `C:TileSetAtlasSource.create_alternative_tile`, `C:TileSetAtlasSource.remove_alternative_tile` | no |
 | TILE-047 | A new variant starts with nothing set. It doesn't take over the walls or data of the tile. | `M:tutorials/2d/using_tilesets.rst` | no |
@@ -94,7 +94,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## Drawing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-053 | Tiles are drawn in blocks of 16 × 16 cells (`rendering_quadrant_size`), each block as one item. Changing one cell draws its whole block again. Smaller blocks suit maps that change much, larger ones maps that don't. | `C:TileMapLayer.rendering_quadrant_size`, `S:scene/2d/tile_map_layer.cpp:549-554`, `S:scene/2d/tile_map_layer.cpp:297-304` | no |
 | TILE-054 | A block of less than 1 is an error. | `S:scene/2d/tile_map_layer.cpp:3373` | no |
@@ -105,7 +105,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## Sorting by y
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-059 | With `y_sort_enabled` on the layer, each row of tiles is an item of its own at its own y, so a character can walk behind one wall and in front of the next. The size of blocks doesn't count then. | `S:scene/2d/tile_map_layer.cpp:546-548`, `C:TileMapLayer.rendering_quadrant_size` | no: this has to work together with `sorted` |
 | TILE-060 | The y of a tile is the middle of its cell, plus its own `y_sort_origin`, plus that of the layer (both 0). | `S:scene/2d/tile_map_layer.cpp:547`, `C:TileData.y_sort_origin`, `C:TileMapLayer.y_sort_origin` | no |
@@ -123,7 +123,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## Moving tiles
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-066 | A tile can have several frames, next to each other in the picture. Each has a duration (1.0) and the tile a speed (1.0): a frame shows for duration ÷ speed seconds. | `C:TileSetAtlasSource.set_tile_animation_frame_duration`, `S:scene/2d/tile_map_layer.cpp:2704-2720`, `S:scene/resources/2d/tile_set.cpp:4990` | no |
 | TILE-067 | Frames go to the right in one row, or wrap after a number of columns, with a gap in whole tiles if wanted. The places must be free: an error otherwise. | `C:TileSetAtlasSource.set_tile_animation_columns`, `C:TileSetAtlasSource.set_tile_animation_separation`, `S:scene/resources/2d/tile_set.cpp:5042-5057` | no |
@@ -134,7 +134,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## Walls
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-072 | Collision needs two steps: a physics layer in the set, and shapes (polygons) on each tile for that layer. Without them everything walks through. | `C:TileSet.add_physics_layer`, `C:TileData.add_collision_polygon`, `M:tutorials/2d/using_tilesets.rst` | no: walls are drawn as `Solid` in a room |
 | TILE-073 | A set can have several physics layers, each with its own collision layer and mask, for example one for walls and one for water that only stops walkers. | `C:TileSet.set_physics_layer_collision_layer`, `C:TileSet.set_physics_layer_collision_mask` | no: layers with a name exist for solids |
@@ -156,7 +156,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## Paths and shadows
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-085 | A navigation layer in the set gives each tile an area where one can walk. Areas of neighbouring tiles connect at their edges. | `C:TileSet.add_navigation_layer`, `C:TileData.set_navigation_polygon`, `S:scene/2d/tile_map_layer.cpp:1385-1441` | no: no path finding |
 | TILE-086 | The area goes to the edge of the tile, without room for the size of the character, which then cuts corners. The manual advises one area for the whole level, made from the tiles, instead. | `M:tutorials/2d/using_tilemaps.rst` | no |
@@ -165,7 +165,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## Terrains: tiles that fit together
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-089 | A tile can belong to a terrain (grass) and say for each side and corner which terrain it expects there. Painting with the terrain then picks fitting tiles by itself. | `C:TileData.terrain`, `C:TileData.set_terrain_peering_bit`, `M:tutorials/2d/using_tilesets.rst` | no |
 | TILE-090 | A set of terrains looks at corners and sides (default, 47 tiles for a full set by Estella's count), only corners, or only sides (16). | `C:TileSet.TERRAIN_MODE_MATCH_CORNERS_AND_SIDES`, `C:TileSet.set_terrain_set_mode`, `E:docs/astro/src/content/docs/world/tilemaps/tilesets.mdx` | no |
@@ -184,7 +184,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## Tiles that are scenes
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-099 | A `TileSetScenesCollectionSource` holds scenes instead of pictures. Placing such a tile makes the scene there: a chest, a torch. | `C:TileSetScenesCollectionSource` | no: objects are placed freely in a room |
 | TILE-100 | The scenes are made at the end of the frame, as children of the layer. In `_ready` of a parent they aren't there yet. | `C:TileSetScenesCollectionSource`, `C:TileMapLayer` | no |
@@ -195,7 +195,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## Changing tiles while playing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-105 | A script can change a tile's data for one cell just before it is used, with `_use_tile_data_runtime_update` (which cells) and `_tile_data_runtime_update` (what changes). The set itself doesn't change. | `C:TileMapLayer._tile_data_runtime_update`, `S:scene/2d/tile_map_layer.cpp:1786-1794` | no |
 | TILE-106 | Shapes and materials in that data are shared with the set. Copy them first, or all tiles change. | `C:TileMapLayer._tile_data_runtime_update` | no |
@@ -203,7 +203,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## Patterns
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-108 | A `TileMapPattern` is a piece of map to place again and again. `get_pattern` makes one from cells, `set_pattern` places it. | `C:TileMapLayer.get_pattern`, `C:TileMapLayer.set_pattern` | no |
 | TILE-109 | It starts at (0, 0) and can't have negative cells. The top left of the cells becomes (0, 0). | `C:TileMapPattern`, `S:scene/2d/tile_map_layer.cpp:2978-2988` | no |
@@ -213,7 +213,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## Painting in Godot's editor
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-113 | Tools: paint, line, rectangle, fill, pick and select. The right mouse button erases with each of them. | `M:tutorials/2d/using_tilemaps.rst` | no: a room editor for objects and walls |
 | TILE-114 | While painting: Shift draws a line, Ctrl+Shift a rectangle, and Ctrl picks the tile under the mouse. | `M:tutorials/2d/using_tilemaps.rst` | no |
@@ -227,7 +227,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## Estella's tilemaps
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-122 | A layer has a size of cell (32 × 32 units by default), a colour, a transparency, a parallax factor and a place in the drawing order. These can be animated, without making the map again. | `E:docs/astro/src/content/docs/world/tilemaps/overview.mdx` | no |
 | TILE-157 | A tile layer isn't sorted per row or tile. In a drawing layer that sorts by y, all its tiles count as y 0 of the world: characters above that line are behind the whole layer, characters below it in front. In very large worlds, y 0 is that of the moving point the picture is drawn from. | `E:src/esengine/renderer/plugins/TilemapRenderPlugin.cpp:334-346`, `E:src/esengine/renderer/draw/BatchBuilder.hpp:95-97`, `E:src/esengine/renderer/draw/BatchBuilder.cpp:88-90`, `E:src/esengine/renderer/RenderOrigin.hpp:5-6` | no: there are no tiles |
@@ -260,7 +260,7 @@ Jacquard has no tilemaps yet. "no" below means just that. Where something that e
 
 ## Maps from Tiled
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TILE-147 | Estella loads maps made with the free editor Tiled, saved as `.tmj` (JSON). Each layer of the map becomes a normal layer. | `E:docs/astro/src/content/docs/world/tilemaps/tiled.mdx` | no |
 | TILE-148 | Sets in the map and in separate `.tsj` files both work, with their margin and spacing. A set with one file per tile is packed into one picture; each file must have the size of the map's tiles, or loading fails with a message. | `E:docs/astro/src/content/docs/world/tilemaps/tiled.mdx` | no |

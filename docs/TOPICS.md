@@ -100,7 +100,7 @@ their molds, up to the entire system (above); writing down decisions. Final proj
 
 | Class | Topics |
 |---|---|
-| **208 Game Programming** | The loop, input, scenes, collisions, animation, sound, with Jacquard Engine |
+| **208 Game Programming** | The loop, input, scenes, collisions, animation, sound, with Lasse Engine |
 | **218 Game Design** | Rules; goals; levels; difficulty; feedback to the player; watching people play |
 | **308 Game Systems** | Dialogue; inventory; quests; combat; saving; balancing the numbers, with a notebook |
 | **318 Graphics and Simulation** | Cameras; shaders; particles; physics; finding a path; characters that decide for themselves |
@@ -437,7 +437,7 @@ Taught in a notebook, as noted in `CURRICULUM.md`, 3.0. Projects: balance a game
 
 ### 208 Game Development
 
-The Academy uses Jacquard Engine here, so every chapter is also something that the engine must support (`docs/engine/`).
+The Academy uses Lasse Engine here, so every chapter is also something that the engine must support (`docs/engine/`).
 
 | Chapter | Key | Then |
 |---|---|---|

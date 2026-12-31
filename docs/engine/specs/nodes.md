@@ -7,7 +7,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## The node tree: adding and removing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NODE-001 | `add_child` puts a node last among the children of its parent. A parent that is in the tree brings the new node into the tree at once, during the call. | `C:Node.add_child`, `S:scene/main/node.cpp:1699` | yes: a node is made inside its parent |
 | NODE-002 | A node can't be added to itself, and a node that already has a parent can't be added to another one. Both print an error and change nothing. | `S:scene/main/node.cpp:1704`, `S:scene/main/node.cpp:1705` | differs: `add` moves a node that has a parent; itself is refused |
@@ -43,7 +43,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Names and finding nodes
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NODE-025 | Names are unique among siblings. A second node with the same name gets a number: `Coin` becomes `Coin2`, then `Coin3`. | `C:Node.name`, `S:scene/main/node.cpp:1593` | partly: a clash is refused in scene files, not checked in code |
 | NODE-026 | A node without a name gets a generated one that starts with `@`. With `force_readable_name` (default false) it is named after its type instead. | `C:Node.add_child`, `S:scene/main/node.cpp:1515` | differs: a node may stay without a name |
@@ -64,7 +64,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Lifecycle: entering, ready, leaving, freeing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NODE-037 | Entering the tree goes from parent to children. For each node: it joins its groups, then `_enter_tree` runs, then `tree_entered` is emitted, then the tree emits `node_added`, then the parent emits `child_entered_tree`, and only then come its children. | `S:scene/main/node.cpp:335`, `S:scene/main/node.cpp:356`, `S:scene/main/node.cpp:358`, `S:scene/main/node.cpp:360`, `S:scene/main/node.cpp:365` | no: scripts only have `ready` |
 | NODE-038 | `_ready` goes from children to parent. A node can rely on all its children being ready. | `C:Node._ready`, `S:scene/main/node.cpp:317` | yes |
@@ -106,7 +106,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Updating: order, priority and pausing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NODE-065 | `_process(delta)` runs every frame, `_physics_process(delta)` every fixed tick. `delta` is in seconds. Writing one of these functions turns it on just before `_ready`. | `C:Node._process`, `C:Node._physics_process`, `S:scene/main/node.cpp:250` | partly: only a fixed `update` |
 | NODE-066 | `set_process(false)` turns off `_process` for this node only, not for its children. `set_physics_process` does the same for the other one. | `C:Node.set_process`, `C:Node.set_physics_process` | no |
@@ -138,7 +138,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Position, rotation and scale
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NODE-087 | A `Node2D` has a position (default 0, 0), rotation (default 0, in radians), scale (default 1, 1) and skew (default 0). They are relative to its parent. `y` goes down. | `C:Node2D.position`, `C:Node2D.rotation`, `C:Node2D.scale`, `C:Node2D.skew` | partly: position, and one number for scale |
 | NODE-088 | `global_position`, `global_rotation` and `global_scale` give the place in the world, and can be set too. The local values are then worked out from the parent. | `C:Node2D.global_position`, `S:scene/2d/node_2d.cpp:294` | partly: `worldPosition` can be set, `worldScale` only read |
@@ -166,7 +166,7 @@ What we couldn't find in the sources is listed at the end.
 - `y` points down in Godot and up in Estella (NODE-087, NODE-101).
 ## Scenes from files, and scenes inside scenes
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SCENE-001 | A `PackedScene` is a tree saved as a file. `instantiate` makes new nodes from it each time. They are not in the tree until they are added. | `C:PackedScene`, `C:PackedScene.instantiate` | yes: `world.add`, straight into a parent |
 | SCENE-002 | A scene has exactly one top node. | `C:PackedScene`, `M:getting_started/step_by_step/instancing.rst` | yes |
@@ -206,11 +206,11 @@ What we couldn't find in the sources is listed at the end.
 - Changing a property on an instance once cuts it loose from later changes in the scene, also when the value is changed back by hand instead of reverted (SCENE-004).
 
 **Godot and Estella differ**
-- Both try to load as much as possible of a damaged scene (SCENE-011, SCENE-012, SCENE-029). Jacquard refuses instead. For a file in an editor, losing work is worse than an error; a player is better off with a scene that mostly works.
+- Both try to load as much as possible of a damaged scene (SCENE-011, SCENE-012, SCENE-029). Lasse refuses instead. For a file in an editor, losing work is worse than an error; a player is better off with a scene that mostly works.
 
 ## Changing scenes
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SCENE-033 | `change_scene_to_file` and `change_scene_to_packed` replace the current scene. The old one leaves the tree during the call. The new one is added at the end of the frame, after which the old one has been freed. | `C:SceneTree.change_scene_to_packed`, `C:SceneTree.change_scene_to_file`, `S:scene/main/scene_tree.cpp:1713`, `S:scene/main/scene_tree.cpp:1647` | differs: the old one stays until the screen is dark, and both exist for a moment |
 | SCENE-034 | Between those moments `current_scene` is null and `get_tree()` gives null inside the old scene. | `C:SceneTree.current_scene`, `C:SceneTree.change_scene_to_packed` | yes: there is always a room |
@@ -221,13 +221,13 @@ What we couldn't find in the sources is listed at the end.
 | SCENE-039 | `reload_current_scene` starts the current scene again from its file. Without a current scene it gives `ERR_UNCONFIGURED`. | `C:SceneTree.reload_current_scene`, `S:scene/main/scene_tree.cpp:1721` | partly: `go` to the same room, with the fade |
 | SCENE-040 | Loading a scene stops the game until it is done. Loading in the background avoids that (see RES-015). | `M:tutorials/scripting/scene_tree.rst` | differs: everything is already loaded |
 | SCENE-041 | Instead of deleting the old scene it can be hidden, or taken out of the tree and kept. Hidden keeps running and uses time and memory. Taken out only uses memory. | `M:tutorials/scripting/change_scenes_manually.rst` | no |
-| SCENE-042 | Godot has no fade between scenes of its own. | `C:SceneTree.change_scene_to_packed` | yes: Jacquard fades, 0.25 s each way |
+| SCENE-042 | Godot has no fade between scenes of its own. | `C:SceneTree.change_scene_to_packed` | yes: Lasse fades, 0.25 s each way |
 | SCENE-043 | In Estella, the old scene keeps running while the files of the new one are loaded and checked. Only then is the old one cleaned up and the new one made. | `E:docs/world/scenes.mdx`, `E:sdk/src/scene/sceneManager.ts:534` | partly: the check comes first, but the game stands still |
 | SCENE-044 | When loading fails before that moment, the old scene goes on as if nothing happened. After it, there is no way back. | `E:docs/world/scenes.mdx`, `E:sdk/src/scene/sceneManager.ts:784` | partly: also in the old room, but after the screen went dark |
 | SCENE-045 | A second `switchTo` while one is busy is ignored, with a warning. | `E:sdk/src/scene/sceneManager.ts:507` | yes: ignored, without a warning |
 | SCENE-046 | `switchTo` with the scene that is already active does nothing. `reload` is for starting over. | `E:docs/world/scenes.mdx` | differs: `go` to the same room makes it again |
 | SCENE-047 | A fade takes 0.3 s by default: half to go dark, half to come back. While loading takes longer, the screen stays dark. | `E:sdk/src/defaults.ts:132`, `E:sdk/src/scene/SceneTransitionController.ts:85` | yes: 0.25 s for each half |
-| SCENE-048 | While the screen fades, the game goes on running. In Jacquard it stands still. | `E:sdk/src/scene/scenePlugin.ts:79` | differs: the game stands still |
+| SCENE-048 | While the screen fades, the game goes on running. In Lasse it stands still. | `E:sdk/src/scene/scenePlugin.ts:79` | differs: the game stands still |
 | SCENE-049 | Estella's fade counts scaled game time. In a paused game `delta` is 0, so a fade that starts from a pause menu never ends. | `E:sdk/src/scene/scenePlugin.ts:26`, `E:sdk/src/app/app.ts:1997` | yes: there is no pause to get stuck in; keep in mind when there is |
 | SCENE-050 | `loadAdditive` puts a scene on top of the others, such as a pause menu. Each scene can be unloaded by itself. | `E:docs/world/scenes.mdx` | partly: `add` a scene as a node and remove it |
 | SCENE-051 | A scene can be paused (its own systems stop) or asleep (also hidden). Waking gives everything the state it had, so a picture that was hidden stays hidden. | `E:sdk/src/scene/sceneManager.ts:1172`, `E:sdk/src/scene/sceneManager.ts:1188`, `E:sdk/src/scene/sceneManager.ts:1236` | no |
@@ -245,7 +245,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Unique names, groups and autoloads
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SCENE-056 | A node can be marked as unique in its scene. `%Name` then finds it from anywhere in the same scene, wherever it is moved. | `C:Node.unique_name_in_owner`, `M:tutorials/scripting/scene_unique_nodes.rst` | no |
 | SCENE-057 | `%Name` doesn't look inside other scenes or up into the scene around it. A path can go through: `Hand/Sword/%Hilt`. | `M:tutorials/scripting/scene_unique_nodes.rst`, `S:scene/main/node.cpp:1930` | no |
@@ -269,7 +269,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Large worlds in pieces (Estella)
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SCENE-072 | `SceneStreaming` loads scenes around a point and unloads them further away. The distance to unload is at least the distance to load, so walking along a border doesn't load and unload all the time. | `E:sdk/src/scene/sceneStreaming.ts:35`, `E:sdk/src/scene/sceneStreaming.ts:108` | no |
 | SCENE-073 | The distance is measured to the edge of a piece, not to its middle. | `E:sdk/src/scene/sceneStreaming.ts:52` | no |
@@ -285,7 +285,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Signals: listening and telling
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SIG-001 | `connect` adds a listener to a signal of one object. Listener and sender don't need to know each other beyond that. | `C:Signal.connect`, `M:getting_started/step_by_step/signals.rst` | yes: `on` |
 | SIG-002 | Connecting the same function of the same object twice is an error (`ERR_INVALID_PARAMETER`). It stays connected once, with the flags of the first time. | `C:Object.connect`, `S:core/object/object.cpp:1650` | differs: ignored silently, also once |
@@ -332,7 +332,7 @@ What we couldn't find in the sources is listed at the end.
 
 **Easy to get wrong**
 - A listener runs in the middle of the function that emits (SIG-014). Changing the tree there can surprise that function, which is why Godot has deferred calls (SIG-054).
-- A script that listens to a node outside its own scene, and is then removed, is still called in Jacquard (SIG-006).
+- A script that listens to a node outside its own scene, and is then removed, is still called in Lasse (SIG-006).
 
 **Godot and Estella differ**
 - Connecting twice is an error in Godot (SIG-002) and harmless in Estella (SIG-029).
@@ -340,7 +340,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Signals: what happens during `emit`
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SIG-043 | The listeners of a signal are called one by one, in the order in which they were connected. There are no priorities. Deferred ones are only put in the queue at their turn. | `S:core/object/object.cpp:1309`, `S:core/object/object.cpp:1346`, `S:core/object/object.cpp:1383`, `S:core/object/object.h:638`, `S:core/templates/hash_map.h:48` | yes: the same |
 | SIG-044 | `emit` first copies the list of listeners and then calls that copy. A listener that is connected during `emit` is not called until the next time. | `S:core/object/object.cpp:1307`, `S:core/object/object.cpp:1310`, `S:core/object/object.cpp:1346` | yes |
@@ -364,7 +364,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Signals: deferred calls
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SIG-054 | `call_deferred` puts a call in a queue, to be made when the frame is idle. Calls are made in the order in which they were added. | `C:Object.call_deferred`, `S:core/object/object.cpp:753`, `S:core/object/message_queue.cpp:245` | no |
 | SIG-055 | `call_deferred`, `set_deferred` and deferred connections share one queue, and so keep their order among each other. | `S:core/object/message_queue.cpp:112`, `S:core/object/message_queue.cpp:163`, `S:core/object/object.cpp:1384`, `S:core/object/object.cpp:2084` | no |
@@ -386,7 +386,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Time: the game loop
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TIME-001 | Physics runs at a fixed rate, 60 times per second by default (`physics_ticks_per_second`), whatever the frame rate is. | `C:Engine.physics_ticks_per_second` | yes: 60 |
 | TIME-002 | `_process` runs once per drawn frame. Its `delta` differs from frame to frame. | `C:Node._process`, `M:tutorials/scripting/idle_and_physics_processing.rst` | no: only fixed steps, then one drawing |
@@ -446,7 +446,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Time: timers
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TIME-044 | `Timer` is a node that counts down and emits `timeout`. `wait_time` is in seconds, default 1. By default it starts over each time (`one_shot` false) and doesn't start by itself (`autostart` false). | `C:Timer.wait_time`, `C:Timer.one_shot`, `C:Timer.autostart`, `C:Timer.timeout` | no: count `dt` in a script |
 | TIME-045 | `start` begins again from the full time, also when it was already counting. `start(3)` changes `wait_time` to 3 for good. | `C:Timer.start`, `S:scene/main/timer.cpp:119` | no |
@@ -480,7 +480,7 @@ What we couldn't find in the sources is listed at the end.
 - Godot has a timer that is a node, and so stops with its node; Estella's timers never belong to an entity (TIME-044, TIME-066).
 ## Resources and loading
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | RES-001 | A `Resource` (picture, sound, animation, own data) is loaded once per path. Everyone who loads it gets the same object. | `C:Resource`, `M:tutorials/scripting/resources.rst` | yes: pictures and sounds by name |
 | RES-002 | Because it is shared, changing a resource changes it for everybody who uses it. | `M:tutorials/scripting/resources.rst`, `M:getting_started/step_by_step/instancing.rst` | yes: sheets and animations can't be changed while playing |
@@ -530,7 +530,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Saving
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SAVE-001 | Godot has no saved games of its own. The manual shows a way: put the nodes to save in a group, and let each give its values as a dictionary, which becomes one line of JSON. | `M:tutorials/io/saving_games.rst` | no: only `world.memory`, which is lost when the page closes |
 | SAVE-002 | To load, that way first deletes the saved kind of nodes from the scene, then makes each again from its scene file, gives it its parent, and sets the values. Without the deletion, everything is there twice. | `M:tutorials/io/saving_games.rst` | no |
@@ -573,7 +573,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Scripts on nodes
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SCRIPT-001 | An object has at most one script. More behaviour comes from more nodes, or from extending. | `C:Object.set_script` | differs: any number of scripts on a node, each kind once |
 | SCRIPT-002 | Giving a node another script while it runs loses the variables of the old script. Properties of the node itself stay. | `C:Object.set_script` | no: scripts can't be changed while running |
@@ -588,7 +588,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Settings of a script in the editor
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SCRIPT-008 | A variable can be exported. The editor then shows it, and its value is saved with the scene, separately for each node. | `M:tutorials/scripting/gdscript/gdscript_exports.rst` | yes: every field with a number, text, yes/no or list is a setting |
 | SCRIPT-009 | While the object is being made (`_init`) an exported variable still has its default. In `_ready` it has the value from the scene. | `M:tutorials/best_practices/godot_notifications.rst` | yes: the same for the constructor and `ready` |
@@ -609,12 +609,12 @@ What we couldn't find in the sources is listed at the end.
 | SCRIPT-024 | A component can be marked so that it is never saved, for values that only matter while playing. | `E:docs/core-concepts/components.mdx` | no: every simple field counts as a setting, also one that is only for the script itself |
 
 **Easy to get wrong**
-- Renaming a behaviour in Estella loses its data, because data is kept by name (SCRIPT-038). Renaming a setting in Jacquard makes every scene that uses it refuse to open.
-- A list as a setting in Jacquard is shared by all copies of the scene (SCENE-014).
+- Renaming a behaviour in Estella loses its data, because data is kept by name (SCRIPT-038). Renaming a setting in Lasse makes every scene that uses it refuse to open.
+- A list as a setting in Lasse is shared by all copies of the scene (SCENE-014).
 
 ## Scripts in the editor, reloading and errors
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SCRIPT-025 | Scripts don't run in the editor unless they are marked with `@tool`. `Engine.is_editor_hint()` tells such a script where it is. | `M:tutorials/plugins/running_code_in_the_editor.rst`, `C:Engine.is_editor_hint` | no: scripts never run in the editor |
 | SCRIPT-026 | A tool script can't call functions or read variables of a script that isn't one. | `M:tutorials/plugins/running_code_in_the_editor.rst` | no |
@@ -639,7 +639,7 @@ What we couldn't find in the sources is listed at the end.
 
 ## Scripts and the page around the game
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SCRIPT-041 | `JavaScriptBridge.get_interface("name")` gives an object of the page, such as `console`. Its functions and properties can be used as if it were an object of Godot. `create_object` makes a new one. | `C:JavaScriptBridge.get_interface`, `C:JavaScriptBridge.create_object`, `M:tutorials/platform/web/javascript_bridge.rst:21`, `M:tutorials/platform/web/javascript_bridge.rst:34` | yes: scripts are JavaScript themselves |
 | SCRIPT-042 | Numbers, text and yes/no are converted. Everything else, also lists and functions, stays an object of JavaScript. | `M:tutorials/platform/web/javascript_bridge.rst:57` | yes: nothing to convert |
@@ -657,4 +657,4 @@ What we couldn't find in the sources is listed at the end.
 - The browser calls the main loop once for each of its frames (`S:platform/web/web_main.cpp:172`), and `max_fps` only skips calls that come too early (`S:platform/web/web_main.cpp:93`). That a hidden tab stands still comes from the manual (TIME-025); what happens after it is read from the main loop, not tried (TIME-027, TIME-028).
 - Godot's own page on GDScript wasn't downloaded, so errors in GDScript while running, and `await` on a node that is freed, are missing.
 - Estella was read from its guides and the main files. Its WASM core, and how its editor stores prefabs, were not read.
-- Nothing was run: all of this comes from reading. The Jacquard column comes from reading `packages/`, with changes that weren't committed yet.
+- Nothing was run: all of this comes from reading. The Lasse column comes from reading `packages/`, with changes that weren't committed yet.

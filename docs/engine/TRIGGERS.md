@@ -39,7 +39,7 @@ A trigger is an **area** that notices someone, and a **script** that decides wha
 | Which of its shapes was touched | Signals for each shape | **no**; use two areas |
 | Stop everything except the menu | Pause for a part of the tree | **no** |
 
-**So:** no trigger that we looked at needs something Jacquard can't get. What is missing comes from other parts: text, sound, saving, line of sight, story commands and pause.
+**So:** no trigger that we looked at needs something Lasse can't get. What is missing comes from other parts: text, sound, saving, line of sight, story commands and pause.
 
 ## To do
 

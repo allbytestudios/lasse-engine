@@ -1,6 +1,6 @@
 # Working with AI: requirements for the engine and the editor
 
-**Decided by the owner (2026-12-30):** Jacquard has to work with AI throughout. AI writes most of the code, so it needs proper support, built in from the start: tools over MCP, and a game that an AI can read and play.
+**Decided by the owner (2026-12-30):** Lasse has to work with AI throughout. AI writes most of the code, so it needs proper support, built in from the start: tools over MCP, and a game that an AI can read and play.
 People need a visual editor for what has to be judged by eye. The rest of this page is a **proposal** of how; nothing is built.
 
 It is based on what a larger web game learned from being built with AI, with its own MCP server and an automatic player. The lessons come from its written notes.
@@ -66,7 +66,7 @@ What an AI needs instead of eyes. The core has all of this in its memory, so it 
 - **Prepare a situation, but don't fake an action:** start in a room with a saved state is fine; setting the result of an action isn't a test of it.
 - **The same every time:** fixed steps, and chance from a seed. The same input gives the same game, so a bug can be played back. Our debugger already works with recordings.
 - **Without pictures and as fast as it can**, for tests and automatic players.
-- **An automatic player (Autoplay) is a layer of its own** that only uses these commands. The concept belongs to Jacquard (`LAYERS.md`), but no other layer depends on it. If it needs something they can't do, that is a gap to close here, not a reason to reach around them.
+- **An automatic player (Autoplay) is a layer of its own** that only uses these commands. The concept belongs to Lasse (`LAYERS.md`), but no other layer depends on it. If it needs something they can't do, that is a gap to close here, not a reason to reach around them.
 - **One at a time has the controls:** a person, an AI or a script. It can be seen who, and a person can take over at any moment.
 
 ## 5. Small answers

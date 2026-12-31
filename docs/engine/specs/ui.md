@@ -5,13 +5,13 @@ Screens, menus, buttons and text on top of a game, and text in several languages
 Prefixes: `UI` placing, input, focus and looks, `WIDGET` ready-made parts, `TEXT` text and fonts, `LANG` translations.
 
 Godot calls every part of a screen a `Control`. The order of clicks, focus and dragging comes from the source code of the viewport, and the order of signals inside the widgets from the source code of each widget.
-Jacquard has no user interface inside a game yet: only a label of one line that code can draw, and a way to cover the screen with one colour. Its own editor and studio are web pages.
+Lasse has no user interface inside a game yet: only a label of one line that code can draw, and a way to cover the screen with one colour. Its own editor and studio are web pages.
 
 # UI: placing, input, focus and looks
 
 ## Anchors and offsets
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-001 | Each side of a control has an anchor from 0.0 to 1.0: a place in its parent, where 0 is the left or top edge and 1 the right or bottom. All four are 0.0 by default. | `C:Control.anchor_left`, `C:Control.anchor_right`, `M:tutorials/ui/size_and_anchors.rst` | no |
 | UI-002 | Each side also has an offset in pixels from its anchor, 0.0 by default. The side is at `anchor × parent size + offset`. | `C:Control.offset_left`, `M:tutorials/ui/size_and_anchors.rst` | no |
@@ -28,7 +28,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Smallest size
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-013 | A control is never smaller than the larger of `custom_minimum_size` (default 0, 0) and the smallest size of its contents, for width and height apart. Setting `size` below that gives that smallest size. | `C:Control.size`, `C:Control.custom_minimum_size`, `C:Control.get_combined_minimum_size` | no |
 | UI-014 | A script can give its own control a smallest size with `_get_minimum_size`. It isn't called for kinds that work out their own, such as `Label`, `Button` and `PanelContainer`. | `C:Control._get_minimum_size` | no |
@@ -38,7 +38,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Containers
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-018 | A container places its children itself. A position, size or anchor that is set by hand on a child is overwritten the next time it sorts them. | `M:tutorials/ui/gui_containers.rst`, `C:Container` | no |
 | UI-019 | A container sorts by itself when something changes. `queue_sort` asks for it, and it then happens later, not at once. Before it comes `pre_sort_children`, after it `sort_children`. | `C:Container.queue_sort`, `C:Container.pre_sort_children`, `C:Container.sort_children` | no |
@@ -58,7 +58,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Flex layout (Estella)
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-033 | Estella places its interface as CSS flexbox does. An element is `Relative` (in the flow) or `Absolute`, with sizes in design pixels, in percent of the parent's same direction, or `auto`. | `E:docs/astro/src/content/docs/ui/layout.mdx` | no |
 | UI-034 | Defaults of an element: relative, shown, width and height `auto`, no smallest or largest size, grow 0, shrink 1, margins 0. | `E:docs/astro/src/content/docs/ui/layout.mdx` | no |
@@ -71,7 +71,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## The screen it is made for
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-041 | A `CanvasLayer` draws its contents on a layer of its own, which stays still when the camera moves. Its `layer` is 1 by default; the game world is 0. Setting `follow_viewport_enabled` makes it move along. | `C:CanvasLayer.layer`, `C:CanvasLayer.follow_viewport_enabled` | partly: only a cover of one colour stays still |
 | UI-042 | A higher `z_index` never gets something above a higher canvas layer. Two layers with the same number have no fixed order. | `C:CanvasLayer.layer` | no |
@@ -82,7 +82,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Drawing order, hiding and clipping
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-047 | Later children are drawn on top of earlier ones, and all children on top of their parent. | `E:docs/astro/src/content/docs/ui/canvas.mdx`, `S:scene/main/viewport.cpp:1833` | partly: only for things in the world |
 | UI-048 | `z_index` changes what is drawn on top, but not what gets the click: that keeps going by the order in the tree. | `C:Control` | no |
@@ -93,7 +93,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Which control gets the click
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-053 | `mouse_filter` has three settings. `STOP` (the default) takes the event and ends it. `PASS` takes it and gives it to the parent if it isn't handled. `IGNORE` doesn't take it at all. | `C:Control.mouse_filter` | no |
 | UI-054 | The search starts with what is on top: the last control first, and children before their parent. The first one found under the pointer gets the event. | `S:scene/main/viewport.cpp:1796`, `S:scene/main/viewport.cpp:1833` | no |
@@ -119,7 +119,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Hovering
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-074 | `mouse_entered` and `mouse_exited` also count the children: going from a control to its own child isn't leaving. | `C:Control.mouse_entered`, `C:Control.mouse_exited` | no |
 | UI-075 | When the pointer moves, the ones it left hear so first, from the deepest up; then the new ones, from the top down. | `S:scene/main/viewport.cpp:2642` | no |
@@ -129,7 +129,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Tooltips
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-079 | A tooltip shows when the pointer has been still for `gui/timers/tooltip_delay_sec`, 0.5 seconds, with no button pressed. Slowing the game down doesn't change that. | `C:ProjectSettings.gui/timers/tooltip_delay_sec`, `S:scene/main/viewport.cpp:2092`, `S:scene/main/viewport.cpp:2119` | no |
 | UI-080 | Moving more than 5 px, or to another control, starts the waiting again. | `S:scene/main/viewport.cpp:2110` | no |
@@ -141,7 +141,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Focus: keys and gamepads
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-086 | `focus_mode` says how a control can get the focus: not at all (the default for a plain control), by a click, or by clicks, keys and gamepad (`FOCUS_ALL`). Buttons and fields have `FOCUS_ALL`. | `C:Control.focus_mode`, `C:BaseButton.focus_mode` | no |
 | UI-087 | One control in a viewport has the focus. The old one loses it before the new one gets it; then the viewport sends `gui_focus_changed` and the control `focus_entered`. | `S:scene/main/viewport.cpp:2709`, `S:scene/main/viewport.cpp:2715` | no |
@@ -166,7 +166,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Dragging and dropping
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-106 | A drag begins when the pointer has moved more than `gui/common/drag_threshold` (10 px) from where it was pressed. | `C:ProjectSettings.gui/common/drag_threshold`, `S:scene/main/viewport.cpp:2027` | no |
 | UI-107 | Then `_get_drag_data` is asked of the pressed control and its parents, with the place where the press began. The first that returns something decides what is dragged. | `C:Control._get_drag_data`, `S:scene/main/viewport.cpp:2034` | no |
@@ -184,7 +184,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Theme
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-119 | A `Theme` holds six kinds of values for each kind of control: colours, whole numbers, fonts, font sizes, icons and style boxes. | `M:tutorials/ui/gui_skinning.rst`, `C:Theme` | no |
 | UI-120 | A value is looked for in this order: an override on the control itself, the themes of the control and its parents from near to far, the project's theme, and Godot's default theme. | `S:scene/gui/control.cpp:3130`, `S:scene/theme/theme_owner.cpp:234`, `S:scene/theme/theme_db.cpp:276` | no |
@@ -204,7 +204,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Style boxes and pictures
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-134 | `StyleBoxFlat` draws a box with a background, a border, round corners and a shadow, without a picture. | `C:StyleBoxFlat` | no |
 | UI-135 | A style box also decides the room around the contents. A `content_margin` of −1, the default, takes it from the box itself, such as the width of the border. | `C:StyleBox.content_margin_left` | no |
@@ -221,7 +221,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Pages, states and values (Estella)
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-146 | A `UIController` is a named choice of pages, such as "normal" and "selected". A `UIGear` gives one property a value for each page, and can go there gradually. | `E:docs/astro/src/content/docs/ui/controllers.mdx` | no |
 | UI-147 | Every element has the built-in states disabled, pressed, hover, focused and normal. If several are true, the first in that order counts. | `E:docs/astro/src/content/docs/ui/controllers.mdx` | no |
@@ -232,7 +232,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## What a browser does, and what differs
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | UI-152 | Estella's text field is drawn in the canvas, but an invisible `<textarea>` of the page takes the typing. The browser then provides the cursor, selection, clipboard, and typing of Chinese or Japanese. | `E:docs/astro/src/content/docs/ui/widgets.mdx`, `E:sdk/src/ui/text/text-input-plugin.ts` | no |
 | UI-153 | The list of suggestions for Chinese or Japanese appears at the cursor, because the hidden field is moved there. `change` comes only when a word is finished. | `E:docs/astro/src/content/docs/ui/widgets.mdx` | no |
@@ -271,7 +271,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Buttons
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | WIDGET-001 | A button tells `pressed` when it is let go (`ACTION_MODE_BUTTON_RELEASE`, the default). With `ACTION_MODE_BUTTON_PRESS` it does so when it goes down. | `C:BaseButton.action_mode`, `C:BaseButton.pressed` | no |
 | WIDGET-002 | The order of a click is `button_down`, then on release `pressed`, then `button_up`. So `pressed` comes before `button_up`. | `S:scene/gui/base_button.cpp:212`, `S:scene/gui/base_button.cpp:235`, `S:scene/gui/base_button.cpp:245` | no |
@@ -304,7 +304,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Sliders, bars and numbers
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | WIDGET-029 | Everything with a value between two limits is a `Range`: `min_value` 0, `max_value` 100, `step` 0.01 and `value` 0 by default. Values outside are brought back to the limit. | `C:Range.min_value`, `C:Range.max_value`, `C:Range.step` | no |
 | WIDGET-030 | `allow_greater` and `allow_lesser` (both false) let the value go past the limits. | `C:Range.allow_greater`, `C:Range.allow_lesser` | no |
@@ -333,7 +333,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Typing
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | WIDGET-053 | A `LineEdit` that has the focus isn't always being typed in. Focus by a click, Tab or code begins editing. Focus by an arrow key doesn't, so a menu can pass over it. | `S:scene/gui/line_edit.cpp:1667` | no |
 | WIDGET-054 | Enter on a field that isn't being edited begins editing, and submits nothing. | `S:scene/gui/line_edit.cpp:668` | no |
@@ -357,7 +357,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Scrolling
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | WIDGET-072 | `ScrollContainer` shows a part of a large child. For each direction, the bar appears when needed (the default), always, or never, or scrolling is off. | `C:ScrollContainer.horizontal_scroll_mode`, `C:ScrollContainer.vertical_scroll_mode` | no |
 | WIDGET-073 | `follow_focus` scrolls to a control that gets the focus. It is off by default. Then Tab can move the focus out of sight, and arrow keys can't reach what is out of sight. | `C:ScrollContainer.follow_focus`, `S:scene/gui/control.cpp:2692` | no |
@@ -377,7 +377,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Lists and trees
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | WIDGET-087 | `ItemList` lets one item be chosen by default, or several, or lets each click switch an item. | `C:ItemList.select_mode` | no |
 | WIDGET-088 | Choosing an item from code with `select` sends no signal. | `C:ItemList.select` | no |
@@ -398,7 +398,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Tabs
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | WIDGET-103 | `TabContainer` shows one child at a time, with the name of the child as the title. −1 means that no tab is chosen. | `C:TabContainer.current_tab`, `C:TabContainer.set_tab_title` | no |
 | WIDGET-104 | Clicking another tab sends `tab_selected`, `tab_changed` and `tab_clicked`, in this order. Clicking the open tab sends only `tab_selected` and `tab_clicked`. | `S:scene/gui/tab_bar.cpp:815`, `S:scene/gui/tab_bar.cpp:824`, `S:scene/gui/tab_bar.cpp:302`, `S:scene/gui/tab_bar.cpp:810` | no |
@@ -415,7 +415,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Menus and choices
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | WIDGET-115 | `OptionButton` opens on the press. Its first item that can be chosen is chosen by itself, without a signal. | `C:OptionButton.action_mode`, `S:scene/gui/option_button.cpp:213` | no |
 | WIDGET-116 | `item_selected` is sent only when the player chooses, not when code calls `select`. Choosing the same item again sends nothing, unless `allow_reselect`. | `S:scene/gui/option_button.cpp:427`, `S:scene/gui/option_button.cpp:442`, `S:scene/gui/option_button.cpp:403` | no |
@@ -432,7 +432,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Dialogs
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | WIDGET-127 | A `Popup` is hidden until `popup()`. `about_to_popup` is sent just before it appears. | `C:Popup`, `C:Window.about_to_popup` | no |
 | WIDGET-128 | A click outside closes a popup, unless it is `exclusive`. So does Escape, and the game's window losing the focus. | `C:Window.exclusive`, `S:scene/gui/popup.cpp:121`, `S:scene/gui/popup.cpp:41`, `S:scene/gui/popup.cpp:110` | no |
@@ -450,7 +450,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Others
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | WIDGET-140 | `ColorPicker` sends `color_changed` while the pointer moves; with `deferred_mode` only when it is let go. | `C:ColorPicker.color_changed`, `C:ColorPicker.deferred_mode` | no |
 | WIDGET-141 | `ColorRect` fills its box with one colour, white by default. | `C:ColorRect.color` | partly: over the whole screen only |
@@ -477,7 +477,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## A label
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TEXT-001 | `Label` shows plain text: left, centre, right or filled out, and at the top, middle, bottom or filled out. | `C:Label.horizontal_alignment`, `C:Label.vertical_alignment` | partly: always centred on its place |
 | TEXT-002 | A label lets clicks through (`IGNORE`), so text on a button doesn't block it. | `C:Label.mouse_filter` | yes: it takes no input |
@@ -494,7 +494,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Wrapping and cutting off
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TEXT-013 | `autowrap_mode` is off for a `Label`. It can wrap anywhere, between words, or between words and inside a word that is too long for a line (`AUTOWRAP_WORD_SMART`). | `C:Label.autowrap_mode`, `C:TextServer.AUTOWRAP_WORD_SMART` | no |
 | TEXT-014 | A label that wraps changes its height by itself when its width changes, so that all text shows. | `C:Label.autowrap_mode` | no |
@@ -507,7 +507,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Text that appears letter by letter
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TEXT-021 | `visible_characters` shows only the first so many characters; −1 shows all. `visible_ratio` is the same from 0.0 to 1.0. Changing one changes the other. | `C:Label.visible_characters`, `C:Label.visible_ratio`, `C:RichTextLabel.visible_characters` | no |
 | TEXT-022 | By default the text is cut off before it is laid out, so a word can jump to the next line while it appears. `VC_CHARS_AFTER_SHAPING` lays out everything first. | `C:Label.visible_characters_behavior`, `C:TextServer.VC_CHARS_BEFORE_SHAPING`, `C:TextServer.VC_CHARS_AFTER_SHAPING` | no |
@@ -518,7 +518,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Text with several looks
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TEXT-027 | `RichTextLabel` reads tags in square brackets, but only with `bbcode_enabled`, which is off by default. It wraps by itself. | `C:RichTextLabel.bbcode_enabled`, `C:RichTextLabel.autowrap_mode` | no |
 | TEXT-028 | Tags have to be closed in the opposite order. `[b][i]text[/b][/i]` isn't supported. | `M:tutorials/ui/bbcode_in_richtextlabel.rst` | no |
@@ -541,7 +541,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Fonts
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TEXT-045 | Without a font of your own, text uses Open Sans SemiBold at 16 px. | `M:tutorials/ui/gui_using_fonts.rst` | differs: the font of the system, bold |
 | TEXT-046 | Fonts can be TTF, OTF, WOFF, WOFF2, or pictures of letters: BMFont, or a picture with letters in a grid. | `M:tutorials/ui/gui_using_fonts.rst` | no |
@@ -562,7 +562,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Right to left
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | TEXT-061 | `text_direction` sets which way text runs: automatic, from left to right, from right to left, or as its parent. | `C:Label.text_direction`, `C:Control.TEXT_DIRECTION_AUTO` | no |
 | TEXT-062 | The whole interface is mirrored for a language that is written from right to left: anchors and containers go the other way. That happens by itself only if a translation for that language is loaded. | `C:Control.layout_direction`, `C:Control.LAYOUT_DIRECTION_APPLICATION_LOCALE` | no |
@@ -587,7 +587,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Finding a text
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | LANG-001 | `tr(key)` gives the text in the current language. If there is none, the key itself comes back. | `C:Object.tr`, `C:TranslationServer.translate` | no |
 | LANG-002 | Controls translate their text themselves: a `Label` with a key as its text shows the translation. | `C:Node.auto_translate_mode`, `C:ProjectSettings.internationalization/rendering/root_node_auto_translate` | no |
@@ -610,7 +610,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Plurals
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | LANG-019 | `tr_n(one, many, n)` chooses the form for a number. The rules come from the language, because some have more than two forms. | `C:Object.tr_n`, `S:core/string/translation.cpp:215` | no |
 | LANG-020 | Without a translation, `tr_n` gives the first text for exactly 1 and the second for everything else. | `S:core/string/translation_domain.cpp:384` | no |
@@ -627,7 +627,7 @@ Jacquard has no user interface inside a game yet: only a label of one line that 
 
 ## Files and tools
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | LANG-031 | In a CSV table the first column holds the keys and the first row the languages. Columns that start with `_` are ignored, for notes. | `C:ResourceImporterCSVTranslation` | no |
 | LANG-032 | A CSV table must be UTF-8 without a byte order mark. Keys are different if their capitals are. | `M:tutorials/i18n/localization_using_spreadsheets.rst` | no |

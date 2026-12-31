@@ -8,7 +8,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Kinds of shapes
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SHAPE-001 | A `CollisionShape2D` or `CollisionPolygon2D` counts only as a **direct** child of a body or area. Deeper down it does nothing; the editor warns. | `S:scene/2d/physics/collision_shape_2d.cpp:55`, `S:scene/2d/physics/collision_shape_2d.cpp:171` | differs: a `Shape` anywhere else is an error |
 | SHAPE-002 | One object can have many shapes. They act as one: they never collide with each other. | `M:tutorials/physics/collision_shapes_2d.rst` | yes for solids and areas; a character has one circle |
@@ -34,7 +34,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Changing and sharing shapes
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SHAPE-022 | A shape is a resource. Two nodes with the same one change together: making one circle larger makes all larger. `duplicate()` or `resource_local_to_scene` separates them. | `M:tutorials/physics/troubleshooting_physics_issues.rst`, `C:Resource.resource_local_to_scene` | yes: each `Shape` has its own size |
 | SHAPE-023 | `disabled` (default false) takes one shape out of collision. Its outline is drawn grey. | `C:CollisionShape2D.disabled`, `S:scene/2d/physics/collision_shape_2d.cpp:99` | no: only a whole solid (`active`) |
@@ -48,7 +48,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## One-way collision
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | SHAPE-031 | `one_way_collision` (default false): the shape blocks only what comes from its own top. From below and from the side things pass. The direction turns with the node. | `C:CollisionShape2D.one_way_collision`, `S:modules/godot_physics_2d/godot_space_2d.cpp:640`, `S:modules/godot_physics_2d/godot_space_2d.cpp:806` | no |
 | SHAPE-032 | `one_way_collision_margin` (default 1 pixel) is how deep something may be in the shape and still be put on top. Faster things need more. | `C:CollisionShape2D.one_way_collision_margin`, `S:modules/godot_physics_2d/godot_space_2d.cpp:642` | no |
@@ -73,7 +73,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Who meets whom
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | LAYER-001 | A layer says where something is, a mask says what it looks for. Both have 32 bits and are 1 by default. | `C:CollisionObject2D.collision_layer`, `C:CollisionObject2D.collision_mask`, `M:tutorials/physics/physics_introduction.rst` | differs: names; a solid is in "walls", a character in "people" and is blocked by "walls" |
 | LAYER-002 | A moving character is stopped by what **its own mask** has. Whether the other one looks for it doesn't matter. | `S:modules/godot_physics_2d/godot_space_2d.cpp:516`, `S:modules/godot_physics_2d/godot_collision_object_2d.h:186` | yes: `blockedBy` |
@@ -96,7 +96,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Static bodies
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | BODY-001 | `StaticBody2D` is never moved by others. Setting its position puts it there at once, without pushing what is in the way. | `C:StaticBody2D`, `S:modules/godot_physics_2d/godot_body_2d.cpp:313` | yes: `Solid` |
 | BODY-002 | `constant_linear_velocity` (pixels per second) and `constant_angular_velocity` move what touches it, while the body stays: a conveyor belt. Default 0. | `C:StaticBody2D.constant_linear_velocity`, `S:scene/2d/physics/static_body_2d.cpp:47` | no |
@@ -107,7 +107,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Moving platforms
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | BODY-007 | `AnimatableBody2D` is moved by code or an animation, isn't pushed, and moves others. The physics works out its speed from how far it went, so that passengers go along. | `C:AnimatableBody2D`, `S:modules/godot_physics_2d/godot_body_2d.cpp:304` | no: a moved `Solid` doesn't take anyone along |
 | BODY-008 | `sync_to_physics` (default true): the node's place is changed together with the physics step. For animations use the physics update of `AnimationPlayer`. | `C:AnimatableBody2D.sync_to_physics`, `S:scene/2d/physics/animatable_body_2d.cpp:88` | no |
@@ -117,7 +117,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Rigid bodies
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | BODY-012 | `RigidBody2D` is moved by the simulation: gravity, forces, collisions. Setting its position or velocity every frame works against it; use forces, impulses or `_integrate_forces`. | `C:RigidBody2D`, `M:tutorials/physics/rigid_body.rst` | no: rigid bodies aren't there |
 | BODY-013 | `mass` 1 (above 0, else an error), `inertia` 0 = worked out from the shapes, `gravity_scale` 1. | `C:RigidBody2D.mass`, `S:scene/2d/physics/rigid_body_2d.cpp:318`, `C:RigidBody2D.gravity_scale` | no |
@@ -138,7 +138,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Steps
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | BODY-028 | Physics runs 60 steps a second (`physics_ticks_per_second`). Reading and moving belongs in `_physics_process`. | `M:tutorials/physics/physics_introduction.rst`, `C:ProjectSettings.physics/common/physics_ticks_per_second` | yes: 60 steps |
 | BODY-029 | A slow frame does at most 8 steps (`max_physics_steps_per_frame`); after that the game runs slower instead of falling further behind. | `C:ProjectSettings.physics/common/max_physics_steps_per_frame` | yes: at most 0.25 s, 15 steps |
@@ -161,7 +161,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## move_and_slide
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CHAR-001 | `move_and_slide()` moves a `CharacterBody2D` by its `velocity` (pixels per second) for one step and slides along what is in the way. **Don't** multiply the velocity by delta. | `C:CharacterBody2D.move_and_slide`, `S:scene/2d/physics/character_body_2d.cpp:117` | differs: `move(x, y)` takes a distance |
 | CHAR-002 | It returns whether something was hit. `velocity` is changed: into a wall it loses that part. | `C:CharacterBody2D.move_and_slide`, `S:scene/2d/physics/character_body_2d.cpp:113`, `S:scene/2d/physics/character_body_2d.cpp:270` | differs: gives how far it moved |
@@ -175,7 +175,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Floor, wall and ceiling
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CHAR-010 | `motion_mode` `MOTION_MODE_GROUNDED` (default) has a floor, walls and a ceiling, for platformers. `MOTION_MODE_FLOATING` calls everything a wall, for games seen from above. | `C:CharacterBody2D.motion_mode`, `S:scene/2d/physics/character_body_2d.cpp:406` | partly: only as seen from above |
 | CHAR-011 | `up_direction` (default (0, −1)) says where up is. It is made length 1. Zero is an error. | `C:CharacterBody2D.up_direction`, `S:scene/2d/physics/character_body_2d.cpp:648` | no |
@@ -189,7 +189,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Slopes, steps and ceilings
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CHAR-019 | `floor_stop_on_slope` (default true): someone who stands still on a slope doesn't slide down. | `C:CharacterBody2D.floor_stop_on_slope`, `S:scene/2d/physics/character_body_2d.cpp:166` | no |
 | CHAR-020 | `floor_constant_speed` (default false): the same speed up and down slopes. Off, it is slower up and faster down. | `C:CharacterBody2D.floor_constant_speed`, `S:scene/2d/physics/character_body_2d.cpp:210` | no |
@@ -205,7 +205,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Moving platforms
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CHAR-030 | A character on a moving floor goes along with it: the speed of the platform is added **before** its own movement, and collides too. | `S:scene/2d/physics/character_body_2d.cpp:79`, `C:CharacterBody2D` | no |
 | CHAR-031 | `platform_floor_layers` (default all) are the layers of floors that carry it. `platform_wall_layers` (default none) the same for walls. | `C:CharacterBody2D.platform_floor_layers`, `C:CharacterBody2D.platform_wall_layers`, `S:scene/2d/physics/character_body_2d.cpp:51` | no |
@@ -216,7 +216,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## What was hit
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CHAR-036 | After `move_and_slide`, `get_slide_collision(i)` gives each hit, from 0 to `get_slide_collision_count() − 1`. The same body can be in it more than once. | `C:CharacterBody2D.get_slide_collision`, `C:CharacterBody2D.get_slide_collision_count` | no: `move` doesn't tell what was hit |
 | CHAR-037 | Each has the body, its speed, the point, the normal, the way travelled, the rest, and the depth. | `C:KinematicCollision2D.get_collider`, `C:KinematicCollision2D.get_normal`, `C:KinematicCollision2D.get_travel`, `C:KinematicCollision2D.get_remainder` | no |
@@ -224,7 +224,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## move_and_collide
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CHAR-039 | `move_and_collide(motion)` moves by a **distance** (multiply by delta) and stops at the first hit. It gives that hit, or nothing (`null`). | `C:PhysicsBody2D.move_and_collide`, `S:scene/2d/physics/physics_body_2d.cpp:49` | differs: `move` always slides |
 | CHAR-040 | With `test_only` nothing moves, but the answer is the same: "could I go there?" | `C:PhysicsBody2D.move_and_collide`, `S:scene/2d/physics/physics_body_2d.cpp:114` | no |
@@ -233,7 +233,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Margin and getting stuck
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CHAR-043 | `safe_margin` (default 0.08 pixels) is the gap that is kept to walls. It isn't seen, but two shapes that fit exactly don't fit. Large values make it shake or stop early. | `C:CharacterBody2D.safe_margin`, `S:scene/2d/physics/character_body_2d.h:115` | no: it goes until it touches |
 | CHAR-044 | A margin below 0.0001 counts as 0.0001. | `S:modules/godot_physics_2d/godot_space_2d.cpp:574` | no |
@@ -244,7 +244,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Estella's characters
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | CHAR-049 | `CharacterController2D` moves by `velocity` in pixels per second in each physics step by itself; no call is needed. It has results such as `isOnFloor`, `floorEntity` and `realVelocity`. | `E:docs/gameplay/physics-2d/characters.mdx` | differs: the script calls `move` |
 | CHAR-050 | Defaults: `floorMaxAngle` 0.785 (45°), `skinWidth` 1 pixel, `maxSlides` 4, `snapLength` 0. | `E:docs/gameplay/physics-2d/characters.mdx` | no |
@@ -273,7 +273,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Rays
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | QUERY-001 | `RayCast2D` looks along a line in every physics step: from its place to `target_position` (default (0, 50)). `is_colliding()`, `get_collider()`, `get_collision_point()` and `get_collision_normal()` give the nearest hit. | `C:RayCast2D.target_position`, `C:RayCast2D.get_collider`, `S:scene/2d/physics/ray_cast_2d.cpp:172` | no |
 | QUERY-002 | The answer is from the last step. After moving it, `force_raycast_update()` asks again now, also when `enabled` is off. | `C:RayCast2D.force_raycast_update`, `S:scene/2d/physics/ray_cast_2d.cpp:262` | no |
@@ -286,7 +286,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Casting a shape
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | QUERY-009 | `ShapeCast2D` is a ray with a thickness: it moves a `shape` to `target_position` and gives everything it touches at the first place of contact, up to `max_results` (32). | `C:ShapeCast2D.shape`, `C:ShapeCast2D.max_results`, `S:scene/2d/physics/shape_cast_2d.cpp:326` | no |
 | QUERY-010 | With a target of (0, 0) it gives everything that overlaps now. | `C:ShapeCast2D.target_position`, `S:scene/2d/physics/shape_cast_2d.cpp:308` | no |
@@ -296,7 +296,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Direct questions
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | QUERY-014 | `get_world_2d().direct_space_state` answers at once, without nodes. Use it in `_physics_process`; at other times it can be locked and give an error. | `M:tutorials/physics/ray-casting.rst`, `S:modules/godot_physics_2d/godot_physics_server_2d.cpp:279`, `C:PhysicsDirectSpaceState2D` | no |
 | QUERY-015 | `intersect_ray` gives the nearest hit, with `position`, `normal`, `collider`, `rid` and `shape`, or an empty dictionary. | `C:PhysicsDirectSpaceState2D.intersect_ray` | no |
@@ -311,7 +311,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Estella's questions
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | QUERY-024 | `raycast` gives **all** hits, nearest first, at most 64, each with entity, point, normal and part of the way. | `E:docs/gameplay/physics-2d/queries.mdx`, `E:src/esengine/bindings/modules/physics/PhysicsContext.hpp:23`, `E:sdk/src/physics/Physics2D.ts:173` | no |
 | QUERY-025 | `overlapCircle` and `overlapAABB` give each entity once, at most 64. | `E:docs/gameplay/physics-2d/queries.mdx`, `E:src/esengine/bindings/modules/physics/PhysicsContext.hpp:24`, `E:sdk/src/physics/Physics2D.ts:207` | no |
@@ -330,7 +330,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Godot
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | JOINT-001 | A joint holds two bodies together: `node_a` and `node_b`. Both must be physics bodies and not the same one, else it does nothing and the editor warns. | `C:Joint2D.node_a`, `C:Joint2D.node_b`, `S:scene/2d/physics/joints/joint_2d.cpp:78`, `S:scene/2d/physics/joints/joint_2d.cpp:87` | no: no joints |
 | JOINT-002 | `disable_collision` (default true): the two don't collide with each other. | `C:Joint2D.disable_collision`, `S:scene/2d/physics/joints/joint_2d.h:47` | no |
@@ -343,7 +343,7 @@ Prefixes: `SHAPE` shapes, `LAYER` layers and masks, `BODY` kinds of bodies, `CHA
 
 ## Estella
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | JOINT-009 | There are six: hinge, distance (rod or spring), slider, fixed, wheel and motor. The joint is a component on body B; `connectedEntity` is A. | `E:docs/gameplay/physics-2d/joints.mdx` | no |
 | JOINT-010 | `collideConnected` is false by default, `enabled` true. Hinge, distance, slider and wheel can have limits and a motor, all off. | `E:docs/gameplay/physics-2d/joints.mdx` | no |

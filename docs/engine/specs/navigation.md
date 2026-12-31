@@ -4,11 +4,11 @@ Finding a way around walls and walking it: areas to walk in, paths, characters t
 
 Prefix: `NAV`.
 
-Jacquard has nothing for finding a way yet. Characters slide along walls when they walk straight at something, and that is all. So the last column says `no` nearly everywhere, and names what exists where there is something.
+Lasse has nothing for finding a way yet. Characters slide along walls when they walk straight at something, and that is all. So the last column says `no` nearly everywhere, and names what exists where there is something.
 
 ## Which kind to use
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NAV-001 | Godot has two separate systems: a **mesh** of areas to walk in (`NavigationRegion2D`, `NavigationAgent2D`), where any place can be a goal, and **points or cells** (`AStar2D`, `AStarGrid2D`), for games on a grid. | `M:tutorials/navigation/navigation_introduction_2d.rst` | no |
 | NAV-002 | A mesh is good for large open places, because one polygon can cover what would be thousands of cells. | `M:tutorials/navigation/navigation_introduction_2d.rst` | no |
@@ -18,7 +18,7 @@ Jacquard has nothing for finding a way yet. Characters slide along walls when th
 
 ## Grids: AStarGrid2D
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NAV-006 | `region` says which cells exist (default none), `cell_size` (default (1, 1)) and `offset` how cells become places. | `C:AStarGrid2D.region`, `C:AStarGrid2D.cell_size`, `C:AStarGrid2D.offset` | no |
 | NAV-007 | After changing one of these, `update()` must be called before asking for a path. `is_dirty()` tells whether it is needed. | `C:AStarGrid2D.update`, `C:AStarGrid2D.is_dirty` | no |
@@ -37,7 +37,7 @@ Jacquard has nothing for finding a way yet. Characters slide along walls when th
 
 ## Loose points: AStar2D
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NAV-020 | `AStar2D` has points with a number (0 or higher), a place and a weight, connected by hand with `connect_points`. For world maps, turn-based boards and waypoints. | `C:AStar2D.add_point`, `C:AStar2D.connect_points` | no |
 | NAV-021 | A connection goes both ways unless `bidirectional` is false. | `C:AStar2D.connect_points` | no |
@@ -51,7 +51,7 @@ Jacquard has nothing for finding a way yet. Characters slide along walls when th
 
 ## Areas to walk in
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NAV-025 | `NavigationRegion2D` holds a `NavigationPolygon`: the area where a **center** may walk. The size of the character has to be cut off when the area is made. | `C:NavigationRegion2D.navigation_polygon`, `M:tutorials/navigation/navigation_using_navigationmeshes.rst` | no |
 | NAV-026 | `enabled` (default true) takes the area out, for example for a broken bridge. | `C:NavigationRegion2D.enabled` | no |
@@ -68,7 +68,7 @@ Jacquard has nothing for finding a way yet. Characters slide along walls when th
 
 ## Making areas from shapes (baking)
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NAV-037 | An outline is drawn around the whole area; baking cuts out everything that is in the way and makes polygons from the rest. Without an outline there is nothing. | `C:NavigationPolygon`, `C:NavigationPolygon.add_outline` | no |
 | NAV-038 | `bake_navigation_polygon()` does it in the game, in the background by default. `bake_finished` tells when it is done, `is_baking()` whether it is busy. | `C:NavigationRegion2D.bake_navigation_polygon`, `C:NavigationRegion2D.bake_finished`, `C:NavigationRegion2D.is_baking` | no |
@@ -91,7 +91,7 @@ Jacquard has nothing for finding a way yet. Characters slide along walls when th
 
 ## Paths
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NAV-049 | `NavigationServer2D.map_get_path(map, from, to, optimize, navigation_layers)` gives a list of places at once, without a node. | `C:NavigationServer2D.map_get_path`, `M:tutorials/navigation/navigation_using_navigationpaths.rst` | no |
 | NAV-050 | The first is the walkable place nearest to the start, the last the one nearest to the goal. | `M:tutorials/navigation/navigation_using_navigationpaths.rst` | no |
@@ -105,7 +105,7 @@ Jacquard has nothing for finding a way yet. Characters slide along walls when th
 
 ## Layers
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NAV-058 | A region or link is used in a path when one of its `navigation_layers` (default layer 1) is among those of the question or the agent. There are 32, with names in the project settings. | `C:NavigationRegion2D.navigation_layers`, `C:NavigationAgent2D.navigation_layers`, `M:tutorials/navigation/navigation_using_navigationlayers.rst` | no |
 | NAV-059 | For doors, keys and animals that may swim: change the layers of the **agent**. That is cheaper than switching regions, and counts from the next path. | `M:tutorials/navigation/navigation_using_navigationlayers.rst` | no |
@@ -114,7 +114,7 @@ Jacquard has nothing for finding a way yet. Characters slide along walls when th
 
 ## Links
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NAV-062 | `NavigationLink2D` joins two places over a gap: a jump, a ladder, a teleporter. Each end joins the nearest polygon within 4 pixels (`default_link_connection_radius`); without one, the link does nothing. | `C:NavigationLink2D`, `C:ProjectSettings.navigation/2d/default_link_connection_radius`, `M:tutorials/navigation/navigation_using_navigationlinks.rst` | no |
 | NAV-063 | It goes both ways unless `bidirectional` is false; then only from `start_position` to `end_position`. | `C:NavigationLink2D.bidirectional` | no |
@@ -124,7 +124,7 @@ Jacquard has nothing for finding a way yet. Characters slide along walls when th
 
 ## Following a path: NavigationAgent2D
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NAV-067 | It is a child of the character. Setting `target_position` starts. Then, in each physics step: stop if `is_navigation_finished()`, else ask `get_next_path_position()` and move there. | `C:NavigationAgent2D.target_position`, `C:NavigationAgent2D.get_next_path_position`, `M:tutorials/navigation/navigation_using_navigationagents.rst` | no |
 | NAV-068 | `get_next_path_position()` isn't only a question: it is what moves on to the next point, finds new paths and gives the signals. Call it once in each step, and not after the end. | `C:NavigationAgent2D.get_next_path_position`, `S:scene/2d/navigation/navigation_agent_2d.cpp:732` | no |
@@ -151,7 +151,7 @@ Jacquard has nothing for finding a way yet. Characters slide along walls when th
 
 ## Keeping apart (avoidance)
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NAV-084 | With `avoidance_enabled` (default false) the agent gets the wanted `velocity` and answers with a safe one in `velocity_computed`; the script moves with that. | `C:NavigationAgent2D.avoidance_enabled`, `C:NavigationAgent2D.velocity_computed` | no |
 | NAV-085 | It only knows other agents and obstacles that take part, as circles. It knows no walls and no areas, so it can push someone into a wall. | `M:tutorials/navigation/navigation_using_navigationagents.rst` | no; characters pass through each other |
@@ -167,7 +167,7 @@ Jacquard has nothing for finding a way yet. Characters slide along walls when th
 
 ## Obstacles
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NAV-095 | `NavigationObstacle2D` does two separate things: it changes how agents keep apart (`avoidance_enabled`, default true) and, if switched on, it cuts a hole when baking (`affect_navigation_mesh`, default false). | `C:NavigationObstacle2D.avoidance_enabled`, `C:NavigationObstacle2D.affect_navigation_mesh` | no |
 | NAV-096 | By itself it doesn't change any path: paths still go straight through it. | `M:tutorials/navigation/navigation_introduction_2d.rst` | no |
@@ -183,7 +183,7 @@ Jacquard has nothing for finding a way yet. Characters slide along walls when th
 
 ## Estella: grids
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NAV-102 | `NavGrid` has `width`, `height`, `cellSize` and `origin`, which is the **center** of cell (0, 0). All cells are open unless a `walkable` list is given. | `E:docs/gameplay/ai/navigation/overview.mdx`, `E:sdk/src/ai/nav/NavGrid.ts:84` | no |
 | NAV-103 | `navGridFromTilemapLayer` makes one from a tile map: with the numbers of the tiles that block, or a function. With neither, every tile that isn't empty blocks. | `E:docs/gameplay/ai/advanced.mdx` | no |
@@ -198,7 +198,7 @@ Jacquard has nothing for finding a way yet. Characters slide along walls when th
 
 ## Estella: agents and questions
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NAV-112 | `NavAgent` **moves the entity itself**. `setNavDestination` starts it and may be called in each frame; `stopNavAgent` stops it. `speed` 120, `arriveRadius` 6. | `E:docs/gameplay/ai/navigation/agents.mdx`, `E:sdk/src/ai/nav/NavAgent.ts:35`, `E:sdk/src/ai/nav/NavAgent.ts:64` | no |
 | NAV-113 | It isn't stopped by 2D colliders on the way: it moves along the path by changing its place. Only with a 3D character does it steer one. | `E:docs/gameplay/ai/navigation/agents.mdx` | no |
@@ -217,7 +217,7 @@ Jacquard has nothing for finding a way yet. Characters slide along walls when th
 
 Godot has nothing for this. There it is made from an area for the distance and a ray for walls (`areas.md`, and `QUERY` in `collision.md`).
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | NAV-124 | A `Perceiver` sees the nearest `PerceptionTarget` that is within `range` (220), in its field of view (`fovDegrees`, 360 = all around) and not behind a wall. | `E:docs/gameplay/ai/perception.mdx`, `E:sdk/src/ai/perception/PerceptionPlugin.ts:71` | no: an area around the enemy gives only the distance |
 | NAV-125 | The answer is written to `Perception` on the same entity in each frame, before the game's own systems run: `visible`, `distance`, place and direction. | `E:docs/gameplay/ai/perception.mdx`, `E:sdk/src/ai/perception/PerceptionPlugin.ts:96` | no |

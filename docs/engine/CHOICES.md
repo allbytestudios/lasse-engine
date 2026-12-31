@@ -1,6 +1,6 @@
 # How we choose
 
-**Decided by the owner (2026-12-30):** Jacquard is its own engine and doesn't copy Godot or Estella. They are references: we know what they do, and then choose.
+**Decided by the owner (2026-12-30):** Lasse is its own engine and doesn't copy Godot or Estella. They are references: we know what they do, and then choose.
 
 1. **Highest priority: performance and efficiency, with the work done in WASM.**
 2. **Second: quick and convenient to build with,** in TypeScript and in the editor. Nobody has to write HTML to make a game.

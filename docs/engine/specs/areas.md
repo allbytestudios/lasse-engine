@@ -8,7 +8,7 @@ In Godot's text below, a **step** is one physics step (60 a second unless change
 
 ## What is noticed
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AREA-001 | An `Area2D` notices physics bodies (`body_entered`, `body_exited`) and other areas (`area_entered`, `area_exited`), as two separate families of signals and lists. | `C:Area2D.body_entered`, `C:Area2D.area_entered` | partly: characters (`enter`, `leave`); other areas are started (`areaEnter`, `areaLeave`) |
 | AREA-002 | Static bodies, such as walls, count as bodies. A mask that has the wall's layer makes the area report walls as well. | `S:modules/godot_physics_2d/godot_area_pair_2d.cpp:36`, `C:Area2D.body_entered` | no: an area never notices a `Solid` |
@@ -30,7 +30,7 @@ In Godot's text below, a **step** is one physics step (60 a second unless change
 
 ## Layers and masks
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AREA-013 | `collision_layer` (where it is) and `collision_mask` (what it looks for) are both 1 by default: layer 1 only. | `C:CollisionObject2D.collision_layer`, `C:CollisionObject2D.collision_mask`, `S:scene/2d/physics/collision_object_2d.h:51` | differs: an area notices "people" by default, and is in no layer |
 | AREA-014 | An area reports a body when `body layer & area mask` isn't 0. The body's own mask and the area's own layer don't matter. | `S:modules/godot_physics_2d/godot_area_pair_2d.cpp:36`, `S:modules/godot_physics_2d/godot_collision_object_2d.h:186` | yes |
@@ -53,7 +53,7 @@ In Godot's text below, a **step** is one physics step (60 a second unless change
 
 ## Entering and leaving
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AREA-024 | `body_entered` comes when the first pair of a body starts to overlap, `body_exited` when its last pair ends. Moving around inside gives nothing. | `S:scene/2d/physics/area_2d.cpp:196`, `S:scene/2d/physics/area_2d.cpp:226` | yes |
 | AREA-025 | There is no signal for being inside. Whoever wants "every second in the fire" keeps a timer or reads the list in each step. | `C:Area2D` | yes: the same; there is the set `visitors` |
@@ -77,7 +77,7 @@ In Godot's text below, a **step** is one physics step (60 a second unless change
 
 ## When it is reported
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AREA-038 | A step first finds pairs, then moves bodies. What it found is kept, and handed over in the flush. No signal comes in the middle of a step. | `S:modules/godot_physics_2d/godot_step_2d.cpp:158`, `S:modules/godot_physics_2d/godot_step_2d.cpp:256`, `S:modules/godot_physics_2d/godot_step_2d.cpp:275`, `S:modules/godot_physics_2d/godot_physics_server_2d.cpp:1312` | yes: collected first, then told |
 | AREA-039 | A `CharacterBody2D` that walks in during step N is still tested at its old place in step N, because its new transform is applied at the end of it. It is found in step N+1. A moved **area** is tested at its new place in the same step. | `S:modules/godot_physics_2d/godot_body_2d.cpp:305`, `S:modules/godot_physics_2d/godot_body_2d.cpp:627`, `S:modules/godot_physics_2d/godot_area_2d.cpp:55` | differs: noticed in the same update |
@@ -97,12 +97,12 @@ In Godot's text below, a **step** is one physics step (60 a second unless change
 
 **Easy to get wrong**
 - Placing an area and reading its list in the same function gives an empty list (AREA-041). This is the most common mistake with areas.
-- "The area I am in" kept in one variable goes wrong when the enter of the new one comes before the exit of the old one (AREA-045). Compare on exit: only clear it when it is still that one. Jacquard's order prevents this.
+- "The area I am in" kept in one variable goes wrong when the enter of the new one comes before the exit of the old one (AREA-045). Compare on exit: only clear it when it is still that one. Lasse's order prevents this.
 - A character is noticed one step late (AREA-039): about 17 ms, which matters for exact timing and for replays.
 
 ## Signals per shape
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AREA-051 | `body_shape_entered` and `area_shape_entered` come for every pair, with four things: the other's id, the other's node, the index of its shape, and the index of this area's shape. | `C:Area2D.body_shape_entered`, `C:Area2D.area_shape_entered` | no |
 | AREA-052 | On entering, `body_entered` comes first and then the first `body_shape_entered`. | `S:scene/2d/physics/area_2d.cpp:205`, `S:scene/2d/physics/area_2d.cpp:215` | no |
@@ -120,7 +120,7 @@ In Godot's text below, a **step** is one physics step (60 a second unless change
 
 ## Switching on and off
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AREA-060 | `monitoring` (default true) decides whether this area reports anything. `monitorable` (default true) decides whether **other areas** can notice it. They are separate, and all four combinations work. | `C:Area2D.monitoring`, `C:Area2D.monitorable` | partly: `active` is like `monitoring`; others decide by its `layer`, which is started |
 | AREA-061 | `monitorable` has no effect on bodies: they never notice areas anyway. | `C:Area2D.monitorable` | yes: characters notice nothing |
@@ -136,7 +136,7 @@ In Godot's text below, a **step** is one physics step (60 a second unless change
 
 ## Shapes that change
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AREA-071 | A disabled shape doesn't take part. Its pairs end, so someone who was only in that shape is reported as leaving. | `S:modules/godot_physics_2d/godot_collision_object_2d.cpp:75`, `S:modules/godot_physics_2d/godot_area_pair_2d.cpp:106` | no: shapes can't be disabled, only the whole area |
 | AREA-072 | Disabling a shape inside a signal of the physics flush is refused with an error. Defer it: `set_deferred("disabled", true)`. | `S:modules/godot_physics_2d/godot_physics_server_2d.cpp:355`, `S:modules/godot_physics_2d/godot_physics_server_2d.cpp:654` | no |
@@ -149,7 +149,7 @@ In Godot's text below, a **step** is one physics step (60 a second unless change
 
 ## Nodes that come and go
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AREA-079 | A body that leaves the scene while inside is reported as leaving at once, while it is still there and can be read (it comes with `tree_exiting`). | `S:scene/2d/physics/area_2d.cpp:203`, `S:scene/2d/physics/area_2d.cpp:158` | yes: `leave` comes at once; the node is already marked as removed |
 | AREA-080 | When that body is also freed, its shapes are reported a second time after the next step, with `null` as node: only `body_shape_exited`. | `S:scene/2d/physics/area_2d.cpp:236`, `S:modules/godot_physics_2d/godot_area_pair_2d.cpp:113` | no: said only once |
@@ -171,7 +171,7 @@ In Godot's text below, a **step** is one physics step (60 a second unless change
 
 ## Disabled nodes and pause
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AREA-091 | `disable_mode` says what happens when the node's `process_mode` becomes `PROCESS_MODE_DISABLED`. The default, `DISABLE_MODE_REMOVE`, takes it out of the physics: everyone inside is reported as leaving. | `C:CollisionObject2D.disable_mode`, `S:scene/2d/physics/collision_object_2d.cpp:241` | differs: no process modes; `active` for areas and solids |
 | AREA-092 | After it is enabled again, everyone inside is reported as entering after the next step. | `S:scene/2d/physics/collision_object_2d.cpp:270` | no |
@@ -185,7 +185,7 @@ In Godot's text below, a **step** is one physics step (60 a second unless change
 
 ## Edges, margins and sizes
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AREA-100 | Touching exactly counts as overlapping: a gap of 0 is inside. | `S:modules/godot_physics_2d/godot_collision_solver_2d_sat.cpp:264` | differs: touching isn't enough; it needs an overlap of a millionth |
 | AREA-101 | There is no margin for areas. A character is kept 0.08 pixels away from walls by its safe margin, so an area with exactly the form of a wall never notices someone who stands against it. | `S:modules/godot_physics_2d/godot_area_pair_2d.cpp:36`, `S:scene/2d/physics/character_body_2d.h:41` | yes: the same; make the area a little larger than the wall |
@@ -200,7 +200,7 @@ In Godot's text below, a **step** is one physics step (60 a second unless change
 
 ## Gravity, damping and sound
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AREA-110 | An area changes gravity or damping only when the matching `*_space_override` isn't `SPACE_OVERRIDE_DISABLED`, which is the default. | `C:Area2D.gravity_space_override`, `S:scene/2d/physics/area_2d.h:51` | no: there is no gravity |
 | AREA-111 | A body in several areas goes through them from the highest `priority` to the lowest, and then the world's own values. The default is 0. | `S:modules/godot_physics_2d/godot_body_2d.cpp:446`, `C:Area2D.priority` | no |
@@ -219,7 +219,7 @@ In Godot's text below, a **step** is one physics step (60 a second unless change
 
 ## Mouse and touch
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AREA-124 | Areas are `input_pickable` by default, physics bodies aren't. It also needs at least one layer and a visible node. | `C:CollisionObject2D.input_pickable`, `S:scene/2d/physics/physics_body_2d.cpp:46`, `S:scene/2d/physics/collision_object_2d.cpp:576` | no: nothing can be clicked |
 | AREA-125 | A hidden area gets no mouse signals, but goes on noticing bodies (AREA-011). | `S:scene/2d/physics/collision_object_2d.cpp:576` | no |
@@ -250,7 +250,7 @@ In Godot's text below, a **step** is one physics step (60 a second unless change
 
 ## Estella's sensors
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | AREA-145 | Any collider becomes a trigger with `isSensor: true` (default false). It blocks nothing, also not characters. It needs a `RigidBody2D` on the same entity. | `E:sdk/src/physics/PhysicsComponents.ts:140`, `E:src/esengine/bindings/modules/physics/PhysicsQueries.cpp:116`, `E:docs/gameplay/physics-2d/overview.mdx` | differs: `Area` is its own kind of node |
 | AREA-146 | One body can have solid and sensor colliders of different kinds together, such as a solid box and a sensor circle. | `E:sdk/src/physics/PhysicsSystem.ts:79` | differs: an `Area` as child of the character |
@@ -283,12 +283,12 @@ These aren't extra behaviour. They are the promises that a trigger needs, and wh
 
 - **For every enter exactly one leave.** Godot: yes (AREA-079, AREA-062, AREA-081). Estella: no (AREA-155).
 - **One enter per visitor, however many shapes.** Godot: yes (AREA-026). Estella: no (AREA-154).
-- **Leaves before enters.** Godot: no (AREA-045). Estella: the opposite. Jacquard: yes.
+- **Leaves before enters.** Godot: no (AREA-045). Estella: the opposite. Lasse: yes.
 - **Known in the same update in which it moved.** Godot: only for a moved area (AREA-039).
 - **No difference between things that move and things that stand still.** Godot: no (AREA-019, AREA-035).
 - **A script may remove or switch off anything in a signal.** Godot: refused or to be deferred (AREA-066, AREA-072, AREA-083, AREA-068).
 - **Nothing passes through unseen.** None of the three (AREA-029).
-- **Someone who was already there can be told from someone who walked in.** Only Jacquard (AREA-032), and that is started.
+- **Someone who was already there can be told from someone who walked in.** Only Lasse (AREA-032), and that is started.
 
 ## Covered
 

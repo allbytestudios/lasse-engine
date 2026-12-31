@@ -4,7 +4,7 @@ How a game learns what the player does: named actions first, then the way an eve
 
 ## Actions
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INPUT-001 | An action is a name with any number of keys, mouse buttons, gamepad buttons and stick directions behind it. Scripts ask for `jump`, never for a key. | `M:tutorials/inputs/inputevent.rst:208`, `C:InputMap` | partly: keys only |
 | INPUT-002 | Actions are made in the project settings (Input Map) or in code with `InputMap.add_action` and `action_add_event`. | `C:InputMap.add_action`, `C:InputMap.action_add_event`, `M:tutorials/inputs/input_examples.rst:157` | partly: in code, when the game starts; no screen in the editor |
@@ -44,7 +44,7 @@ How a game learns what the player does: named actions first, then the way an eve
 
 ## The way of an event
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INPUT-029 | An event goes through these, in this order: `_input`; the interface (`_gui_input`); `_shortcut_input`; `_unhandled_key_input`; `_unhandled_input`; objects in the world under the pointer. | `S:scene/main/viewport.cpp:3512`, `S:scene/main/viewport.cpp:3517`, `S:scene/main/viewport.cpp:3562`, `S:scene/main/viewport.cpp:3568`, `S:scene/main/viewport.cpp:3574`, `S:scene/main/viewport.cpp:3585` | no: only a `press` event for keys and a `tap` for the pointer |
 | INPUT-030 | In a browser, Godot collects keys and hands them out at the start of the next frame. Clicks and touches go through at once, while the browser's own event is still running. | `S:platform/web/display_server_web.cpp:214`, `S:platform/web/display_server_web.cpp:1463`, `S:platform/web/display_server_web.cpp:302`, `S:platform/web/display_server_web.cpp:770` | differs: `press` and `tap` both come at once |
@@ -66,7 +66,7 @@ How a game learns what the player does: named actions first, then the way an eve
 
 ## Clicking on things in the world
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INPUT-046 | An `Area2D` or a body with `input_pickable` (on by default) and at least one layer gets `mouse_entered`, `mouse_exited` and `input_event`. | `C:CollisionObject2D.input_pickable`, `C:CollisionObject2D.input_event` | no |
 | INPUT-047 | `physics_object_picking` must be on for the view. It is on for the main view and off for others. | `C:ProjectSettings.physics/common/enable_object_picking`, `C:Viewport.physics_object_picking` | no |
@@ -80,7 +80,7 @@ How a game learns what the player does: named actions first, then the way an eve
 
 ## Keyboard
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INPUT-055 | A key has a place (`physical_keycode`), a letter in the current layout (`keycode`), and what is printed on it (`key_label`). Games use the place, so WASD stays together on every keyboard. | `C:InputEventKey.physical_keycode`, `C:InputEventKey.keycode`, `C:InputEventKey.key_label` | yes: `KeyboardEvent.code` |
 | INPUT-056 | On screen ("press W") the label belongs, not the place. | `C:InputEventKey.key_label` | no |
@@ -98,7 +98,7 @@ How a game learns what the player does: named actions first, then the way an eve
 
 ## Losing the focus
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INPUT-068 | When the page loses the focus, all keys count as let go. Otherwise a character keeps walking: the browser never sends the release. Estella does this for mouse buttons and for a hidden tab too. | `S:platform/web/display_server_web.cpp:837`, `S:core/input/input.cpp:1316`, `E:sdk/src/platform/web.ts:252`, `E:sdk/src/platform/web.ts:261` | yes: for `blur`; a hidden tab isn't looked at separately |
 | INPUT-069 | Godot lets go of gamepad buttons, sticks and actions as well. No event is sent, but `is_action_just_released` becomes true. | `S:core/input/input.cpp:1319`, `S:core/input/input.cpp:1324`, `S:core/input/input.cpp:1151` | differs: nothing tells of it |
@@ -109,7 +109,7 @@ How a game learns what the player does: named actions first, then the way an eve
 
 ## Mouse
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INPUT-074 | `InputEventMouseButton` comes when a button goes down and when it goes up, with `position`, `button_index` and `double_click`. | `C:InputEventMouseButton.double_click`, `C:InputEventMouseButton.button_index` | partly: `tap`, for a whole click with the main button |
 | INPUT-075 | In a browser Godot counts a second click as double within 400 ms and 5 pixels of the first, with the same button. A third click starts anew. | `S:platform/web/display_server_web.cpp:268`, `S:platform/web/display_server_web.cpp:267`, `S:platform/web/display_server_web.cpp:270` | no |
@@ -131,7 +131,7 @@ How a game learns what the player does: named actions first, then the way an eve
 
 ## Places on the screen
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INPUT-091 | The `position` of an event in `_input` is in the view's own pixels, whatever size the game is shown at. | `C:InputEventMouse.position`, `M:tutorials/inputs/mouse_and_input_coordinates.rst:23` | yes: `tap` |
 | INPUT-092 | That isn't yet a place in the world: the camera is not counted in. `get_global_mouse_position()` does count it in. | `C:CanvasItem.get_global_mouse_position`, `C:InputEventMouse.position` | no: `tap` doesn't know the camera |
@@ -141,7 +141,7 @@ How a game learns what the player does: named actions first, then the way an eve
 
 ## Touch
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INPUT-096 | `InputEventScreenTouch` comes when a finger goes down and up, `InputEventScreenDrag` when it moves. `index` tells the fingers apart. | `C:InputEventScreenTouch.index`, `C:InputEventScreenDrag.index` | no: only a tap |
 | INPUT-097 | Touch also gives mouse events by default (`emulate_mouse_from_touch`), so a game made for the mouse works on a phone. Only one finger does this: the first one, until it is lifted. | `S:core/input/input.cpp:849`, `S:core/input/input.cpp:852`, `C:ProjectSettings.input_devices/pointing/emulate_mouse_from_touch` | yes: `tap` covers both |
@@ -159,7 +159,7 @@ How a game learns what the player does: named actions first, then the way an eve
 
 ## Gamepads
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INPUT-109 | In a browser, gamepads work less well than elsewhere, and differently in each browser. | `M:tutorials/inputs/controllers_gamepads_joysticks.rst:380` | no |
 | INPUT-110 | A browser doesn't show a gamepad to the page until one of its buttons is pressed. | `M:tutorials/export/exporting_for_web.rst:335` | no |
@@ -184,7 +184,7 @@ How a game learns what the player does: named actions first, then the way an eve
 
 ## Changing the keys
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INPUT-129 | While playing, `InputMap.action_erase_events` and `action_add_event` change what an action listens to. Changes aren't saved: the game does that itself. | `C:InputMap.action_erase_events`, `M:tutorials/inputs/inputevent.rst:259` | no: the keys are fixed when the game starts |
 | INPUT-130 | Taking away the events of an action that is held lets go of it first. | `S:core/input/input_map.cpp:232` | no |
@@ -198,7 +198,7 @@ How a game learns what the player does: named actions first, then the way an eve
 
 ## Estella's actions and steps
 
-| # | Spec | Source | Jacquard |
+| # | Spec | Source | Lasse |
 |---|---|---|---|
 | INPUT-138 | An action is a button (the strongest of its keys counts), an axis (they are added up, −1 to 1) or a direction (added up, length at most 1). | `E:docs/astro/src/content/docs/scripting/input/input-map.mdx:44` | partly: buttons, by `isDown` |
 | INPUT-139 | An action is "down" from a strength of 0.5. | `E:docs/astro/src/content/docs/scripting/input/input-map.mdx:37`, `E:sdk/src/input/inputMap.ts:156` | no |
@@ -225,7 +225,7 @@ How a game learns what the player does: named actions first, then the way an eve
 - Losing the focus with a key held: Godot's action counts as just released (INPUT-069), Estella's doesn't (INPUT-071).
 - Keys on a web page: Godot needs its canvas to have the focus, Estella doesn't (INPUT-073).
 - Godot's stick to the right and key D are two events of `move_right`. In Estella one action holds the whole direction (INPUT-138).
-- In Estella up is +y, also for sticks (E:docs/scripting/input/input-map.mdx, line 60). In Godot, as in Jacquard, y grows downward.
+- In Estella up is +y, also for sticks (E:docs/scripting/input/input-map.mdx, line 60). In Godot, as in Lasse, y grows downward.
 
 ## Covered
 
