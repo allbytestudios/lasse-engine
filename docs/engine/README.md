@@ -22,6 +22,7 @@ A 2D engine for games that are **made and played in the browser**. The core is W
 | `AI.md` | What AI needs: commands, a game that can be read and played, handing over by scene |
 | `LAYERS.md` | **Engine, game, game interface, Autoplay:** how they stay apart, how input is confirmed, and how to tell which one is at fault. Read it before anything that reads or drives a game |
 | `NOTEBOOK.md` | The Jupyter-style notebook: what it's for, what it does and doesn't do, and the contract with projects that use it. The engine has no notebooks of its own, except dummy ones for tests |
+| `DIALOGUE.md` | What people say and when, as data: conditions, choices, answers, small talk |
 | `STORIES.md` | Things that happen one after the other, people who walk by themselves, saving and loading |
 | `WORKSPACE.md` | One frame for a project: its files, tabs and breadcrumbs, what a project looks like, and how to show one on a page |
 | `LOOKS.md` | How things look, move over time and sound: turning, see-through, tints, backdrops, tweens, sounds, and pictures that load for each room |

@@ -12,6 +12,20 @@
     "person": { "image": "person", "columns": 6, "rows": 6, "feet": [20, 50] }
   },
   "sounds": { "water": { "file": "water", "group": "surroundings", "volume": 0.4 } },
+  "people": { "robin": { "name": "Robin", "portraits": { "usual": "neighbour", "happy": "neighbourHappy" } } },
+  "dialogues": {
+    "robin": {
+      "who": "robin",
+      "says": [{
+        "lines": ["Good morning! I'm watering the plants while everyone is away.", "Would you like a cup of tea?"],
+        "choices": [{ "text": "Yes, please", "to": "tea", "does": "yes" }, { "text": "No, thank you", "to": "later", "does": "no" }]
+      }],
+      "answers": {
+        "tea": { "lines": [{ "text": "I'll put the kettle on.", "mood": "happy" }] },
+        "later": { "lines": ["Maybe later, then."] }
+      }
+    }
+  },
   "talk": {
     "color": "#2b2118", "frame": { "image": "frame", "edge": 12 },
     "name": { "background": "#d8b98a" },

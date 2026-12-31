@@ -1,5 +1,6 @@
 // The files of a project, as plain JSON. They come from people and from the editor, so everything is checked when it is read.
 import type { Point } from "@lasse-engine/core";
+import type { DialogueFile, PersonFile } from "./dialogue";
 import type { TalkFile } from "./talk";
 
 /** A picture with one cell or a grid of them. */
@@ -60,6 +61,9 @@ export interface ProjectFile {
   sounds?: Record<string, SoundFile>;
   /** How conversations look and sound. */
   talk?: TalkFile;
+  /** Who speaks, and what they say. A script starts a dialogue by its name, with `Script.speak`. */
+  people?: Record<string, PersonFile>;
+  dialogues?: Record<string, DialogueFile>;
   scenes: Record<string, NodeFile>;
 }
 

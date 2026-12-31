@@ -23,14 +23,8 @@ export class Neighbour extends Script<Node, { answered: string }> {
 
   private ask(visitor: Character): void {
     this.lookAt(visitor);
-    const beside = [visitor, this.node], who = "Robin", choices = ["Yes, please", "No, thank you"];
-    this.talk({
-      who, portrait: "neighbour", beside, choices, lines: ["Good morning! I'm watering the plants while everyone is away.", "Would you like a cup of tea?"],
-      then: (choice) => {
-        this.talk({ who, portrait: choice === 0 ? "neighbourHappy" : "neighbour", beside, lines: [choice === 0 ? "I'll put the kettle on." : "Maybe later, then."], then: () => this.show(18) });
-        this.emit("answered", choices[choice!]!);
-      },
-    });
+    // What Robin says is in the project file.
+    this.speak("robin", { beside: [visitor, this.node], does: (what) => this.emit("answered", what), then: () => this.show(18) });
   }
 
   private lookAt({ worldPosition: { x, y } }: Node): void {

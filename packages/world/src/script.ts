@@ -1,4 +1,5 @@
 import { Emitter } from "@lasse-engine/core";
+import type { SpeakOptions } from "./dialogue";
 import type { AnyNode, Character, Node } from "./nodes";
 import type { Numbers, TweenOptions } from "./tweens";
 import type { Steps, StoryOptions } from "./stories";
@@ -45,6 +46,14 @@ export abstract class Script<On extends AnyNode = Node, Signals extends object =
    */
   talk(options: TalkOptions): () => void {
     return this.world.talk.start(this, options);
+  }
+
+  /**
+   * Starts a dialogue of the project by its name: `this.speak("ben", { beside: [player, this.node] })`. It takes something that fits now and wasn't said last.
+   * Gives a function that cancels it, or undefined when there is nothing to say.
+   */
+  speak(dialogue: string, options?: SpeakOptions): (() => void) | undefined {
+    return this.world.dialogues.start(this, dialogue, options);
   }
 
   /**

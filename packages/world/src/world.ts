@@ -2,6 +2,7 @@ import { Emitter, Random, Timers } from "@lasse-engine/core";
 import { Core, Happened } from "@lasse-engine/wasm";
 import { buildNode, buildScene, changeNode } from "./build";
 import { Controls, type Keys } from "./controls";
+import { checkDialogues, Dialogues } from "./dialogue";
 import { FileError, list, named, number, object, only, text, wholeNumber, yesNo, type AnimationFile, type ProjectFile, type SheetFile } from "./files";
 import { AnimatedSprite, Area, Camera, Character, Node, Sound, type AnyNode } from "./nodes";
 import type { AnyScript, Scripts } from "./script";
@@ -65,6 +66,8 @@ export class World extends Emitter<{ room: string; differs: number }> {
   readonly talk: Talk;
   /** What is happening step by step. A script starts it with `Script.story`. */
   readonly stories = new Stories((seconds, call) => this.timers.after(seconds, call));
+  /** What people say, from the files of the project. */
+  readonly dialogues: Dialogues;
   private count = 0;
   private readonly controls: Controls;
   private readonly begun: Pick<Recording, "start" | "seed" | "memory" | "place">;
@@ -106,6 +109,8 @@ export class World extends Emitter<{ room: string; differs: number }> {
     this.sound = new Sounds(this);
     checkTalk(this.project);
     this.talk = new Talk(this.project.talk ?? {}, (sound) => this.sound.play(sound));
+    checkDialogues(this.project);
+    this.dialogues = new Dialogues(this.project, this.memory, this.random, this.talk);
     this.current = start;
     this.top = buildScene(this, start, this);
     if (place) this.put(place, this.top);

@@ -17,7 +17,7 @@ this.talk({
 - **All keys belong to the conversation while it is open.** Nobody walks away or opens a chest, and scripts don't hear the keys. The rest of the game goes on. A game that wants clicks too adds `MouseLeft` to the keys of `use`.
 - `then` comes when it is over, with the number of the answer, and can start the next one. It doesn't come when the conversation is cancelled: its node is removed, or the room changes.
 - There is one at a time. Starting a second one is an error; `world.talk.open` says whether there is one.
-- Who talks to whom, what they say at which point of a story and who turns to whom is up to the game. The engine has no table of texts.
+- What people say at which point of a story can be data in the project (`DIALOGUE.md`). Who turns to whom is up to the game.
 
 ## 2. How it looks
 
@@ -42,7 +42,7 @@ Without any box a frame took 0.3 and 1.2 ms. The time of the graphics card isn't
 
 ## 5. Not there yet
 
-- Colors or bold words inside a line.
+- Colors or bold words inside a line. No game has needed them yet.
 - Choosing an answer by pointing at it. A click takes the one that is chosen.
 - A box next to the one who speaks, or without a frame around it.
 - Fields for `talk` in the editor.

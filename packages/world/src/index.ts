@@ -1,3 +1,4 @@
+export { Dialogues, isSo, type AnswerFile, type ChoiceFile, type DialogueFile, type DialogueLine, type PersonFile, type Remember, type RemarkFile, type SpeakOptions, type Test, type When } from "./dialogue";
 export { FileError, type AnimationFile, type NodeFile, type ProjectFile, type SheetFile, type SoundFile } from "./files";
 export { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode, type Limits, type Way } from "./nodes";
 export { browserSaves, readSaved, type Place, type Saved, type Saves } from "./saves";
