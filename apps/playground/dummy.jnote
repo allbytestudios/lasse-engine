@@ -16,6 +16,20 @@ Some **bold**, some *italic*, `Map<string, number>` as code, and <b>HTML</b> tha
 |---|---|---|
 | Value | 12 | `a|b` |
 
+A [strange word]{later 205} that a later book explains, and [another one]{later}.
+
+::: A dummy topic {later 205}
+Text with **bold**, `code`, a [link](other.jnote#two) and a list:
+- One
+- Two
+
+A second paragraph.
+:::
+
+::: A topic without a book {later}
+It isn't decided where this comes.
+:::
+
 ## Programs
 
 ```ts

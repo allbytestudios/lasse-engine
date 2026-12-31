@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fileTestsOf, outlineOf, programsOf, readNotebook, writeNotebook, type Notebook } from "./index";
+import { fileTestsOf, outlineOf, programsOf, readNotebook, writeNotebook, withoutBooks, type Notebook } from "./index";
 
 // Dummy notebooks: they only exist for these tests.
 const top = (more = "") => `---\njnote: 1\nid: dummy\ntitle: A dummy\n${more}---\n`;
@@ -108,6 +108,15 @@ describe("reading a notebook", () => {
     expect(parts[3]).toMatchObject({ code: "const a = 1;\n\nconsole.log(a);" });
   });
 
+  it("reads what a later book explains, and writes it as it was", () => {
+    const source = `${top()}A [strange \`word\`]{later 205} and [one more]{later}.\n\n::: A topic {later 205}\nText\n- with [a word]{later 1.2}\n:::\n\n::: Other {later}\nText\n:::\n`;
+    const notebook = read(source);
+    expect(notebook.parts.slice(1)).toMatchObject([{ title: "A topic", later: "205" }, { title: "Other", later: "" }]);
+    expect(writeNotebook(notebook)).toBe(source);
+    expect(withoutBooks(notebook, { 205: "Two" })).toEqual([{ line: 10, message: "There is no book `1.2` in the list." }]);
+    expect(withoutBooks(notebook, {}).map(({ line }) => line)).toEqual([6, 8, 10]);
+  });
+
   it("reads every line of a test", () => {
     const test = read(every).parts.find((part) => part.kind === "test")!;
     expect(test.kind === "test" && test.cases.map(({ name, steps }) => [name, steps.map(({ line: _, ...step }) => step)])).toEqual([
@@ -208,6 +217,10 @@ describe("mistakes in a notebook", () => {
     expect(mistakes("```js\n1\n```\n\n```ts\n1\n")).toEqual(["6: Blocks are marked `ts`, `ts closed`, `ts solution` or `test`, and this one has `js`.", "10: This block has no end. Close it with a line of its own: ```"]);
     expect(mistakes("::: A\ntext\n::: B\n:::\n:::\n")).toEqual(["8: The fold from line 6 is still open. A fold can't have another one inside.", "10: This ends a fold, but none is open."]);
     expect(mistakes("::: A\ntext\n## B\n")).toEqual(["8: The fold from line 6 is still open. A fold can't have titles inside."]);
+    expect(mistakes("::: A {latr 205}\ntext\n:::\n")).toEqual(["6: In `{ }`, a fold can have `later`, or `later` and the number of a book, such as `{later 205}`. This is something else: `{latr 205}`."]);
+    expect(mistakes("::: {later}\ntext\n:::\n")).toEqual(["6: This needs a title in front of `{ }`."]);
+    expect(mistakes("::: A {later}\n```ts\n1;\n```\n:::\n")).toEqual(["7: What is about a later book only has text, and no programs or tests."]);
+    expect(mistakes("fine: `[a]{b}`\n- [a word]{later two books}\n")).toEqual(["7: After `[ ]`, `{ }` can have `later`, or `later` and the number of a book, such as `{later 205}`. This is something else: `{later two books}`."]);
     expect(mistakes("text\n::: A\n")).toEqual(["7: This fold has no end. Close it with a line of its own: :::"]);
   });
 

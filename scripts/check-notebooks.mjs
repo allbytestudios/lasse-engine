@@ -1,5 +1,6 @@
 // Checks notebook files without a page: their form, that every solution passes, and that the first code doesn't.
 // `npm run check:notebooks -- lessons/a.jnote lessons/b.jnote`. With `--words words.json` it also names the words and signs that have no explanation.
+// With `--books books.json` it also names the books in `{later 205}` that aren't in that list.
 // With `--project project.json` it checks all notebooks of a project, and that their ids and titles are the ones in its list.
 // It runs the programs in them, so only use it for files that you trust.
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -10,22 +11,24 @@ import { build } from "esbuild";
 
 const files = process.argv.slice(2);
 const option = files.indexOf("--words"), wordsFile = option < 0 ? undefined : files.splice(option, 2)[1];
+const booksAt = files.indexOf("--books"), booksFile = booksAt < 0 ? undefined : files.splice(booksAt, 2)[1];
 const projectAt = files.indexOf("--project"), projectFile = projectAt < 0 ? undefined : files.splice(projectAt, 2)[1];
 if (files.length === 0 && !projectFile) {
   console.error("Which files? npm run check:notebooks -- one.jnote two.jnote");
   process.exit(2);
 }
 const { outputFiles } = await build({
-  stdin: { contents: 'export { checkNotebook, withoutWords, wordsFrom } from "./packages/notebook/src/index"; export { nodeRunner } from "./packages/notebook/src/node"; export { placesIn, readProject } from "./packages/workspace/src/project";', resolveDir: process.cwd() },
+  stdin: { contents: 'export { checkNotebook, withoutBooks, withoutWords, wordsFrom } from "./packages/notebook/src/index"; export { nodeRunner } from "./packages/notebook/src/node"; export { placesIn, readProject } from "./packages/workspace/src/project";', resolveDir: process.cwd() },
   bundle: true, platform: "node", format: "esm", target: "node22", write: false, logLevel: "error",
   banner: { js: 'import { createRequire } from "node:module"; import { fileURLToPath as __path } from "node:url"; const require = createRequire(import.meta.url), __filename = __path(import.meta.url), __dirname = __path(new URL(".", import.meta.url));' },
 });
 const folder = await mkdtemp(join(tmpdir(), "notebooks-"));
 try {
   await writeFile(join(folder, "check.mjs"), outputFiles[0].text);
-  const { checkNotebook, nodeRunner, placesIn, readProject, withoutWords, wordsFrom } = await import(pathToFileURL(join(folder, "check.mjs")).href);
+  const { checkNotebook, nodeRunner, placesIn, readProject, withoutBooks, withoutWords, wordsFrom } = await import(pathToFileURL(join(folder, "check.mjs")).href);
   const runner = nodeRunner();
   const words = wordsFile && wordsFrom(JSON.parse(await readFile(wordsFile, "utf8")));
+  const books = booksFile && JSON.parse(await readFile(booksFile, "utf8"));
   const ids = new Map();
   /** What the project's list says about each file. */
   const listed = new Map();
@@ -40,6 +43,7 @@ try {
   for (const file of files) {
     const { notebook, mistakes, unchecked } = await checkNotebook(await readFile(file, "utf8"), runner);
     if (words && notebook) for (const { line, word } of withoutWords(notebook, words)) mistakes.push({ line, message: `There is no explanation for \`${word}\`.` });
+    if (books && notebook) mistakes.push(...withoutBooks(notebook, books));
     const id = notebook?.about.id, entry = listed.get(file);
     if (notebook && entry) {
       for (const what of ["id", "title"]) if (entry[what] !== notebook.about[what]) mistakes.push({ line: 1, message: `Its ${what} is \`${notebook.about[what]}\`, but the project calls it \`${entry[what]}\`.` });

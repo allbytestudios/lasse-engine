@@ -7,10 +7,10 @@ State on 2026-12-31: steps 1 to 3 and 5 of section 7 are built, in `packages/not
 
 | For | Use |
 |---|---|
-| Showing a file on a page | `mountNotebook(parent, source, options)` from `@lasse-engine/notebook/src/view`. Options: `store`, `at`, `words`, `file`, `onProgress`, `onOpen` |
+| Showing a file on a page | `mountNotebook(parent, source, options)` from `@lasse-engine/notebook/src/view`. Options: `store`, `at`, `words`, `books`, `file`, `onProgress`, `onOpen` |
 | Keeping what people do | `browserStore(person)`, `memoryStore()`, or an own `{ load, save }` |
 | Reading files without a page | `readNotebook`, `programsOf`, `progressIn` from `@lasse-engine/notebook` |
-| Checking files | `npm run check:notebooks -- one.jnote two.jnote`, with `--words words.json` also whether every word and sign has an explanation |
+| Checking files | `npm run check:notebooks -- one.jnote two.jnote`, with `--words words.json` also whether every word and sign has an explanation, and with `--books books.json` whether every book in `{later 205}` is in that list |
 | Explaining words and signs | `wordsFrom(texts)` as the option `words`. The texts belong to the project. Its `topic` can be a link such as `maps.jnote#total`. The keys `method` and `constructor` have the texts for those in a class or an object |
 | Trying it | `#notebook` in the playground, also with a file of your own |
 
@@ -95,6 +95,8 @@ Markdown with a few additions, so that people and AI can read, write and compare
 | A test | A block marked `test`. It belongs to the nearest program above it, under the same title, that isn't a solution |
 | A test for a file of the project | A block marked `test rules/score.ts`. It needs no program above it |
 | A fold | From `::: Title` to `:::`, with text and code inside |
+| Something for later | From `::: Topic {later 205}` to `:::`: a marked box that is always open, about something that a later book explains. Only text, no programs. `{later}` when the book isn't decided yet |
+| A word for later | `[word]{later 205}` or `[word]{later}` in a text: a small sign behind the word, with a card that says which book explains it. The option `books` has the titles, `{ "205": "Title" }`. Neither counts as progress |
 | A solution | A block marked `ts solution`. It must pass the tests above it, and no other program sees it |
 
 A test has cases. Each starts with its name, and its lines are indented by two spaces:

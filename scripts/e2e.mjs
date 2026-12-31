@@ -1813,6 +1813,7 @@ async function buildsARoom() {
 
 /**
  * Holds keys for this many seconds of the game, not of the clock on the wall: a slow computer may not draw a single frame in a short time.
+ * A game that was paused before stays paused afterwards, so that nothing goes on between two keys.
  * `find` gives the game in the page. `during` is called before the keys are let go.
  */
 async function holdKeys(page, find, keys, seconds, during) {
@@ -1826,13 +1827,17 @@ async function holdKeys(page, find, keys, seconds, during) {
       if (world.steps === before) await new Promise(requestAnimationFrame);
     }
   }, Math.round(time * 60));
-  await game.evaluate(({ loop }) => loop.pause());
+  const wasPaused = await game.evaluate(({ loop }) => {
+    const { paused } = loop;
+    loop.pause();
+    return paused;
+  });
   for (const key of keys) await page.keyboard.down(key);
   await play(seconds);
   const seen = await during?.();
   for (const key of keys) await page.keyboard.up(key);
   await play(0.1);
-  await game.evaluate(({ loop }) => loop.resume());
+  if (!wasPaused) await game.evaluate(({ loop }) => loop.resume());
   return seen;
 }
 
@@ -1925,7 +1930,8 @@ async function walksInARoom() {
   await shot("room-chest");
 
   // The neighbour turns round and asks something. The box is over the picture, and the arrows belong to it.
-  await page.evaluate(() => Object.assign(window.room.world.root.find("things/player"), { x: 105, y: 80 }));
+  // Meanwhile only the held keys move the game on. Otherwise a slow computer would find the sentences finished already.
+  await page.evaluate(() => { window.room.loop.pause(); Object.assign(window.room.world.root.find("things/player"), { x: 105, y: 80 }); });
   await hold(["KeyD"], 0.1);
   await hold(["KeyE"], 0.2);
   const talk = page.locator(".talk"), said = () => page.evaluate(() => window.room.world.talk.now);
@@ -1957,6 +1963,7 @@ async function walksInARoom() {
   await page.setViewportSize({ width: 1280, height: 800 });
   await hold(["KeyE"], 0.1);
   await talk.waitFor({ state: "hidden" });
+  await page.evaluate(() => window.room.loop.resume());
 
   // Through the door into the yard, where the camera follows him. He still holds the key, and doesn't walk back at once.
   await page.evaluate(() => Object.assign(window.room.world.root.find("things/player"), { x: -110, y: -50 }));
@@ -1986,10 +1993,15 @@ async function walksInARoom() {
     }
     return most;
   });
-  assert.ok(await loudness() > 0.001, "the water makes a sound");
+  /** Sound has its own clock, which a busy computer lets wait. So this listens until it is so. */
+  const hears = async (isSo, what) => {
+    let heard;
+    for (let tries = 0; tries < 20; tries++) if (isSo((heard = await loudness()))) return;
+    assert.fail(`${what}, but the loudness is ${heard}`);
+  };
+  await hears((loud) => loud > 0.001, "the water makes a sound");
   await page.evaluate(() => window.room.audio.setVolume("surroundings", 0));
-  await page.waitForTimeout(200);
-  assert.ok(await loudness() < 0.0005, "its volume can be turned down");
+  await hears((loud) => loud < 0.0005, "its volume can be turned down");
   await hold(["KeyS", "KeyD"], 1.5);
   await hold([], 1.5);
   const further = await place();
@@ -2005,7 +2017,7 @@ async function walksInARoom() {
   await hold(["KeyW"], 1.2);
   assert.equal((await place()).room, "room");
   assert.deepEqual(await page.evaluate(() => ({ reports: window.room.reports, open: window.room.world.root.find("things/chest").scripts[0].open, memory: [...window.room.world.memory.keys()] })),
-    { reports: ["in the yard", "in the room"], open: true, memory: ["room/things/chest"] });
+    { reports: ["in the yard", "in the room"], open: true, memory: ["room/things/chest", "said/robin"] });
   assert.deepEqual(errors, []);
   await page.close();
 }
@@ -2155,6 +2167,23 @@ async function showsANotebook() {
   assert.deepEqual(await events(), ["open other.jnote two"]);
   await page.getByRole("button", { name: "a title here" }).click();
   assert.equal(await page.evaluate(() => document.activeElement.textContent.startsWith("Double it")), true);
+
+  // Words and boxes for what a later book explains. Neither counts as something to do.
+  const strange = page.getByRole("button", { name: "strange word: explained in a later book" });
+  await strange.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog", { name: "About strange word" }).getByText("You'll learn about this in book 205, Dummies, Part Two. For now, it's enough to recognize the word.").waitFor();
+  await shot("notebook-later-card");
+  await page.keyboard.press("Escape");
+  assert.equal(await strange.evaluate((node) => document.activeElement === node), true);
+  await page.getByRole("button", { name: "another one: explained in a later book" }).click();
+  await page.getByText("You'll learn about this in a later book.").waitFor();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  const box = page.getByRole("region", { name: "Later: A dummy topic" });
+  assert.match(await box.innerText(), /^Later: A dummy topic · Book 205, Dummies, Part Two\s/);
+  assert.equal(await box.locator("li").count(), 2);
+  assert.match(await page.getByRole("region", { name: "Later: A topic without a book" }).innerText(), /^Later: A topic without a book\s/);
+  assert.deepEqual(await events(), []);
 
   // A program brings along the one above, whatever was run before. A change above says that the result is old.
   await run(1);

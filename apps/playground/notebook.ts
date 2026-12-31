@@ -23,7 +23,7 @@ export async function mountNotebookPage(page: HTMLElement): Promise<{ destroy():
   const show = async (source: string) => {
     view?.destroy();
     view = await mountNotebook(place, source, {
-      store, words,
+      store, words, books: { 205: "Dummies, Part Two" },
       file: (path) => (path === "rules/score.ts" ? "export let score = 0;" : undefined),
       onProgress: ({ passed, total }) => events.push(`${passed}/${total}`),
       onOpen: (file, name) => events.push(`open ${file} ${name}`),

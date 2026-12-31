@@ -1,5 +1,5 @@
 /* A notebook. It fills the width it gets, and scrolls with the page or in its parent. */
-.nb { box-sizing: border-box; background: var(--nb-background, #1e222a); color: var(--nb-text, #d7dae0); font: 16px/1.6 var(--nb-font, system-ui, sans-serif); text-align: left; --nb-right: #5fd39a; --nb-wrong: #ffb086; --nb-line: #3a404c; --nb-raised: #282d37; --nb-quiet: #a5acba; --nb-code-font: ui-monospace, Consolas, Menlo, monospace; }
+.nb { box-sizing: border-box; background: var(--nb-background, #1e222a); color: var(--nb-text, #d7dae0); font: 16px/1.6 var(--nb-font, system-ui, sans-serif); text-align: left; --nb-right: #5fd39a; --nb-wrong: #ffb086; --nb-line: #3a404c; --nb-raised: #282d37; --nb-quiet: #a5acba; --nb-later: #cba6f7; --nb-code-font: ui-monospace, Consolas, Menlo, monospace; }
 .nb [hidden] { display: none !important; }
 .nb svg { flex: none; vertical-align: -3px; }
 .nb-page { box-sizing: border-box; max-width: var(--nb-width, 820px); margin: 0 auto; padding: 24px 20px 80px; }
@@ -38,6 +38,20 @@
 .nb-fold[open] > summary svg { rotate: 90deg; }
 .nb-fold-inside { padding: 0 12px 10px; }
 .nb-fold-inside > :first-child { margin-top: 0.2em; }
+
+/* What a later book explains. Its color is used for nothing else. */
+.nb-later { margin: 1em 0; padding: 10px 14px; border: 1px solid var(--nb-later); border-left-width: 4px; border-radius: 6px; background: color-mix(in srgb, var(--nb-later) 9%, var(--nb-background, #1e222a)); }
+.nb-later > :last-child { margin-bottom: 0; }
+.nb-later-title { display: flex; align-items: baseline; gap: 8px; }
+.nb-later > .nb-later-title { margin: 0; color: var(--nb-later); }
+.nb-later-title > svg { align-self: center; color: var(--nb-later); }
+.nb-later > .nb-later-title > svg { align-self: flex-start; margin-top: 4px; }
+.nb-together { white-space: nowrap; }
+.nb .jq-explain .nb-later-title { align-items: center; }
+.nb .jq-explain h2 { margin: 0; padding: 0; border: 0; font: 600 16px/1.4 var(--nb-font, system-ui, sans-serif); }
+.nb .nb-sign { margin: -4px -3px -4px -1px; padding: 4px; border: 0; border-radius: 4px; background: none; color: var(--nb-later); line-height: 1; cursor: pointer; }
+.nb .nb-sign svg { width: 14px; height: 14px; }
+.nb .nb-sign:hover { background: var(--nb-raised); }
 
 .nb-cell { margin: 1em 0; border: 1px solid var(--nb-line); border-radius: 8px; background: var(--nb-raised); }
 .nb-code .jq-box { border-width: 0 0 1px; border-radius: 7px 7px 0 0; }

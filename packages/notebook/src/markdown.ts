@@ -1,4 +1,6 @@
 // Reads the text between programs: paragraphs, lists, tables, and what is inside a line. Needs no page.
+import { bookIn } from "./later";
+
 export type Block =
   | { kind: "paragraph"; text: string }
   | { kind: "list"; ordered: boolean; items: string[] }
@@ -11,7 +13,9 @@ export type Inline =
   /** A page elsewhere, always https. */
   | { kind: "page"; address: string; inside: Inline[] }
   /** Another notebook, a title in one, or both. */
-  | { kind: "open"; file?: string; name?: string; inside: Inline[] };
+  | { kind: "open"; file?: string; name?: string; inside: Inline[] }
+  /** A word that a later book explains. The book is empty when it isn't decided yet. */
+  | { kind: "later"; book: string; inside: Inline[] };
 
 const ITEM = /^(?:([-*])|(\d+)\.) +(.*)$/;
 
@@ -68,17 +72,18 @@ function cellsOf(row: string): string[] {
   return cells;
 }
 
-const INLINE = /(`+)(.+?)\1(?!`)|\*\*(?=\S)(.+?\S|\S)\*\*|(?<![\w*])\*(?=[^\s*])([^*]*[^\s*])\*(?![\w*])|\[([^\[\]]+)\]\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)/;
+const INLINE = /(`+)(.+?)\1(?!`)|\*\*(?=\S)(.+?\S|\S)\*\*|(?<![\w*])\*(?=[^\s*])([^*]*[^\s*])\*(?![\w*])|\[([^\[\]]+)\](?:\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)|(\{later(?: [\w.-]+)?\}))/;
 
 export function readInline(text: string): Inline[] {
   const parts: Inline[] = [];
   const plain = (piece: string) => void (piece !== "" && parts.push({ kind: "text", text: piece }));
   for (let found; (found = INLINE.exec(text)); text = text.slice(found.index + found[0].length)) {
     plain(text.slice(0, found.index));
-    const [whole, , code, bold, italic, label, address] = found;
+    const [whole, , code, bold, italic, label, address, later] = found;
     if (code !== undefined) parts.push({ kind: "code", text: /^ .*\S.* $/.test(code) ? code.slice(1, -1) : code });
     else if (bold !== undefined) parts.push({ kind: "bold", inside: readInline(bold) });
     else if (italic !== undefined) parts.push({ kind: "italic", inside: readInline(italic) });
+    else if (later !== undefined) parts.push({ kind: "later", book: bookIn(later)!, inside: readInline(label!) });
     else {
       const target = readAddress(address!);
       if (target) parts.push({ ...target, inside: readInline(label!) });

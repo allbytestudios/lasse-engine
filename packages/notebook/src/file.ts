@@ -1,4 +1,5 @@
 // Reads and writes `.jnote` files: Markdown with a few additions (docs/engine/NOTEBOOK.md, section 5). Needs no page.
+import { bookIn, wrongSigns } from "./later";
 import { readTest, type Case } from "./test-cell";
 
 /** The version of the format that this code writes, and the newest one it can read. */
@@ -45,7 +46,7 @@ export interface Title extends Place {
 export interface Text extends Place { kind: "text"; markdown: string }
 export interface Program extends Place { kind: "program"; code: string; solution: boolean; /** Others can use its functions, but nobody sees how they work. */ closed?: true }
 export interface Test extends Place { kind: "test"; source: string; cases: Case[]; /** The project's file that it tests, instead of the program above it. */ file?: string }
-export interface Fold extends Place { kind: "fold"; title: string; parts: Inside[]; /** Empty lines before its end. */ endGap: number }
+export interface Fold extends Place { kind: "fold"; title: string; /** It is always open, and about something that this later book explains. Empty when the book isn't decided yet. */ later?: string; parts: Inside[]; /** Empty lines before its end. */ endGap: number }
 export type Inside = Text | Program | Test;
 export type Part = Title | Inside | Fold;
 
@@ -105,15 +106,18 @@ export function readNotebook(source: string): Reading {
       continue;
     }
     if (text.startsWith(":::")) {
-      const title = text.slice(3).trim();
-      if (title === "") {
+      const [, title, mark] = /^(.*?)(?:\s*(\{\w[^{}]*\}))?$/.exec(text.slice(3).trim()) as unknown as [string, string, string?];
+      if (title === "" && mark === undefined) {
         if (fold) fold.endGap = place.gap;
         else wrong(line, "This ends a fold, but none is open.");
         fold = undefined;
         continue;
       }
       if (fold) wrong(line, `The fold from line ${fold.line} is still open. A fold can't have another one inside.`);
-      fold = { kind: "fold", ...place, title, parts: [], endGap: 0 };
+      const later = mark === undefined ? undefined : bookIn(mark);
+      if (mark !== undefined && later === undefined) wrong(line, `In \`{ }\`, a fold can have \`later\`, or \`later\` and the number of a book, such as \`{later 205}\`. This is something else: \`${mark}\`.`);
+      if (title === "") wrong(line, "This needs a title in front of `{ }`.");
+      fold = { kind: "fold", ...place, title, ...(later !== undefined && { later }), parts: [], endGap: 0 };
       parts.push(fold);
       continue;
     }
@@ -134,6 +138,7 @@ export function readNotebook(source: string): Reading {
 
   const notebook = { about, top, parts };
   checkOrder(notebook, wrong);
+  mistakes.push(...wrongSigns(notebook));
   return { notebook, mistakes: mistakes.sort((a, b) => a.line - b.line) };
 }
 
@@ -208,6 +213,10 @@ function checkOrder({ parts }: Notebook, wrong: (line: number, message: string) 
       continue;
     }
     for (const item of part.kind === "fold" ? part.parts : [part]) {
+      if (part.kind === "fold" && part.later !== undefined && item.kind !== "text") {
+        wrong(item.line, "What is about a later book only has text, and no programs or tests.");
+        continue;
+      }
       if (item.kind === "program" && !item.solution) {
         hasProgram = !item.closed; // nobody can change a closed one, so there is nothing to test
         hasTest = false; // the next test and solution belong to this program
@@ -239,7 +248,7 @@ export function writeNotebook({ top, parts }: Pick<Notebook, "top" | "parts">): 
     if (part.kind === "program") lines.push(block(part.solution ? "ts solution" : part.closed ? "ts closed" : "ts", part.code));
     if (part.kind === "test") lines.push(block(part.file === undefined ? "test" : `test ${part.file}`, part.source));
     if (part.kind !== "fold") return;
-    lines.push(`::: ${part.title}`);
+    lines.push(`::: ${part.title}${part.later === undefined ? "" : part.later === "" ? " {later}" : ` {later ${part.later}}`}`);
     part.parts.forEach(write);
     lines.push(...Array<string>(part.endGap).fill(""), ":::");
   };

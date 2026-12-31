@@ -1,10 +1,11 @@
 // Shows a notebook on a page. The one way in for a site: everything else in this folder can change at any time.
-import { element, icon } from "@lasse-engine/studio/src/parts";
+import { button, createPopup, element, icon } from "@lasse-engine/studio/src/parts";
 import { findTypeErrors, neededPrograms } from "@lasse-engine/studio/src/tools";
-import { ChevronRight, CircleCheck, Lock, TriangleAlert } from "lucide";
+import { ChevronRight, CircleCheck, Lock, Telescope, TriangleAlert, X } from "lucide";
 import { readNotebook, type Fold, type Inside, type Notebook } from "../file";
 import { outlineOf } from "../closed";
 import { pageRunner } from "../page";
+import { bookName, plainText, type Books } from "../later";
 import { read } from "../read";
 import type { Runner } from "../run";
 import { Session, type Item, type NotebookStore, type Progress } from "../session";
@@ -12,9 +13,10 @@ import { createCell, type Cell } from "./cell";
 import { readInline } from "../markdown";
 import type { Words } from "../words";
 import { mountCodeBox, type CodeBox, type CodeBoxOptions, type ProgramAbove } from "./code-box";
-import { inline, showText, type OpenLink } from "./markdown";
+import { inline, showText, type OpenLink, type ShowLater } from "./markdown";
 import "./notebook.css";
 
+export type { Books } from "../later";
 export { wordsFrom, type Explained, type Words, type WordTexts } from "../words";
 
 export interface NotebookOptions {
@@ -24,6 +26,8 @@ export interface NotebookOptions {
   at?: string;
   /** Explains the words and signs in programs: `wordsFrom(texts)`. A `topic` such as `maps.jnote#total` opens with `onOpen`. */
   words?: Words;
+  /** The titles of the books that `{later 205}` names, by their number. */
+  books?: Books;
   /** Gives the code of a file of the project, for tests that name one. Undefined when there is no such file. */
   file?(path: string): string | undefined | Promise<string | undefined>;
   /** Once at the start, and whenever a test passes for the first time. */
@@ -77,6 +81,20 @@ export async function mountNotebook(parent: HTMLElement, source: string, options
     else if (name !== undefined) goTo(name);
   };
 
+  let asked: HTMLElement | undefined;
+  const card = createPopup(() => asked?.focus());
+  node.append(card.node);
+  const showLater: ShowLater = (word, book, sign) => {
+    asked = sign;
+    const title = word.charAt(0).toUpperCase() + word.slice(1);
+    card.node.setAttribute("aria-label", `About ${word}`);
+    card.node.replaceChildren(
+      element("header", "nb-later-title", icon(Telescope), element("h2", "", title), button({ icon: X, label: "Close", hint: "Close (Esc)", iconOnly: true, onClick: card.dismiss })),
+      element("p", "", `You'll learn about this in ${book === "" ? "a later book" : bookName(book, options.books)}. For now, it's enough to recognize the word.`),
+    );
+    card.showAt(sign.getBoundingClientRect());
+  };
+
   const placeOf = (topic: string) => {
     const [link] = readInline(`[x](${topic})`);
     return link?.kind === "open" && (link.file === undefined || (options.onOpen && (options.hasFile?.(link.file) ?? true))) ? link : undefined;
@@ -106,7 +124,7 @@ export async function mountNotebook(parent: HTMLElement, source: string, options
   const testsOf = new Map(session.items.map((item) => [item, [] as string[]]));
   let now: Item | undefined; // the program that a test belongs to
   const show = (part: Inside, place: HTMLElement): void => {
-    if (part.kind === "text") return place.append(...showText(part.markdown, openLink));
+    if (part.kind === "text") return place.append(...showText(part.markdown, openLink, showLater));
     if (part.kind === "program" && part.solution) {
       const box = element("div", "nb-solution");
       place.append(box);
@@ -152,6 +170,15 @@ export async function mountNotebook(parent: HTMLElement, source: string, options
     cells.set(item, cell);
   };
   const showFold = (fold: Fold): void => {
+    if (fold.later !== undefined) {
+      const name = fold.later === "" ? "" : bookName(fold.later, options.books);
+      const title = element("p", "nb-later-title", icon(Telescope), element("span", "", element("strong", "", "Later: ", ...inline(fold.title)), ...(name ? [` · ${name.charAt(0).toUpperCase()}${name.slice(1)}`] : [])));
+      const box = element("section", "nb-later", title);
+      box.setAttribute("aria-label", `Later: ${plainText(readInline(fold.title))}`);
+      page.append(box);
+      for (const part of fold.parts) show(part, box);
+      return;
+    }
     const inside = element("div", "nb-fold-inside");
     page.append(element("details", "nb-fold", element("summary", "", icon(ChevronRight), element("span", "", ...inline(fold.title))), inside));
     for (const part of fold.parts) show(part, inside);
@@ -208,6 +235,7 @@ export async function mountNotebook(parent: HTMLElement, source: string, options
       stopped++;
       for (const cell of cells.values()) cell.destroy();
       for (const box of shown) box.destroy();
+      card.destroy();
       node.remove();
     },
   };
