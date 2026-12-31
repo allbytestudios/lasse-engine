@@ -1,0 +1,13 @@
+{
+  "project": 1,
+  "title": "A dummy project",
+  "open": ["dummy"],
+  "files": [
+    { "id": "dummy", "title": "A dummy notebook", "path": "dummy.jnote", "number": "1" },
+    { "id": "folder", "title": "A folder", "number": "2", "files": [
+      { "title": "A folder inside", "number": "2.1", "files": [{ "id": "other", "title": "Another dummy notebook", "path": "other.jnote", "number": "2.1.1" }] },
+      { "id": "later", "title": "One for later", "number": "2.2", "note": "Coming soon" },
+      { "id": "outside", "title": "A page elsewhere", "number": "2.3", "link": "/elsewhere", "data": { "dummy": true } }
+    ] }
+  ]
+}

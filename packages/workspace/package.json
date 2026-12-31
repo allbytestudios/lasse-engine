@@ -1,0 +1,13 @@
+{
+  "name": "@jacquard-engine/workspace",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@jacquard-engine/notebook": "0.1.0",
+    "@jacquard-engine/studio": "0.1.0",
+    "lucide": "^1.96.0"
+  }
+}

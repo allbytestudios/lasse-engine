@@ -9,6 +9,7 @@
     "@jacquard-engine/editor": "0.1.0",
     "@jacquard-engine/notebook": "0.1.0",
     "@jacquard-engine/studio": "0.1.0",
+    "@jacquard-engine/workspace": "0.1.0",
     "@jacquard-engine/world": "0.1.0"
   }
 }

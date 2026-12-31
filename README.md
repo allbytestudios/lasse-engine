@@ -29,6 +29,7 @@ Until the end of 2026 it was called Jacquard Engine. The packages below still ha
 | `@jacquard-engine/editor` | The visual editor: sprite sheets, animations, collision shapes and rooms |
 | `@jacquard-engine/studio` | The in-browser editor, compiler and sandboxed test runner |
 | `@jacquard-engine/notebook` | Notebooks: files, running, tests, and showing them on a page |
+| `@jacquard-engine/workspace` | The frame around a project: files, tabs and breadcrumbs |
 | `@jacquard-engine/lessons` | Coding lessons, as plain data |
 | `@jacquard-engine/games` | Ready-made games split into functions to write, with hidden tests |
 

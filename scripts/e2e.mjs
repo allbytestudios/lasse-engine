@@ -1996,6 +1996,125 @@ async function walksInARoom() {
   await page.close();
 }
 
+/** The frame around a project: files, tabs, breadcrumbs, links, coming back, a narrow screen, and the keyboard alone. */
+async function opensAProject() {
+  const { page, errors, shot } = await open();
+  const events = () => page.evaluate(() => window.workspace.events.splice(0));
+  await page.goto(`${SITE}/#project`);
+  const front = page.getByRole("tabpanel"), files = page.getByRole("navigation", { name: "Files" }), crumbs = page.getByRole("navigation", { name: "Breadcrumbs" });
+  const tabs = page.getByRole("tab"), chosen = page.getByRole("tab", { selected: true });
+  await front.getByRole("heading", { name: "A dummy notebook", level: 1 }).waitFor();
+  // Only what is shown is loaded. With one file there is nothing to close.
+  assert.deepEqual(await events(), ["show dummy", "load dummy.jnote"]);
+  assert.equal(await page.getByRole("button", { name: /^Close/ }).count(), 0);
+  assert.deepEqual(await crumbs.getByRole("listitem").allTextContents(), ["Playground", "A dummy project", "1 A dummy notebook"]);
+
+  // Something is written and run here, and the page is scrolled down.
+  const cell = front.locator(".nb-cell").first(), code = cell.locator(".cm-content");
+  await code.click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.insertText("console.log(6 * 7);");
+  await page.keyboard.press("Control+Enter");
+  await cell.locator(".nb-output pre").getByText("42", { exact: true }).waitFor();
+  await front.evaluate((node) => (node.scrollTop = 300));
+
+  // Folders open and close, and a file that isn't there yet can't be chosen.
+  await files.getByRole("button", { name: "A folder", exact: false }).first().click();
+  await files.getByText("Coming soon").waitFor();
+  assert.equal(await files.getByRole("button", { name: /One for later/ }).count(), 0);
+  // One that the page opens itself is listed with its progress, and doesn't become a tab.
+  await files.getByRole("button", { name: /A page elsewhere.*2\/3/ }).click();
+  assert.deepEqual([await events(), await tabs.count()], [["link /elsewhere"], 1]);
+  await files.getByRole("button", { name: /A folder inside/ }).click();
+  await files.getByRole("button", { name: /Another dummy notebook/ }).click();
+  await front.getByRole("heading", { name: "Another dummy notebook", level: 1 }).waitFor();
+  assert.deepEqual(await events(), ["show other", "load other.jnote"]);
+  assert.deepEqual(await crumbs.getByRole("listitem").allTextContents(), ["Playground", "A dummy project", "2 A folder", "2.1 A folder inside", "2.1.1 Another dummy notebook"]);
+  assert.equal(await files.locator("[aria-current=page]").textContent(), "2.1.1 Another dummy notebook");
+  await shot("project");
+
+  // The list shows what is done as soon as it is.
+  const test = front.locator(".nb-cell").nth(1);
+  await test.locator(".cm-content").click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.insertText("const answer = 42;");
+  await page.keyboard.press("Control+Enter");
+  await files.getByRole("button", { name: /Another dummy notebook/ }).getByRole("img", { name: "Done" }).waitFor();
+
+  // A link leads to a place in the other file, where everything is as it was. One that leads nowhere says so.
+  await front.getByRole("button", { name: "one that isn't there" }).click();
+  await page.getByText("nowhere.jnote isn't in this project.").waitFor();
+  await front.getByRole("button", { name: "the first one" }).click();
+  await chosen.getByText("A dummy notebook").waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.textContent.startsWith("Double it")), true);
+  assert.equal(await cell.locator(".nb-output pre").textContent(), "42");
+  assert.deepEqual(await events(), ["show dummy#double"], "nothing is loaded again");
+  const place = await front.evaluate((node) => (node.scrollTop = 500, node.scrollTop));
+  await tabs.nth(1).click();
+  await tabs.nth(0).click();
+  assert.equal(await front.evaluate((node) => node.scrollTop), place, "the same place");
+
+  // With the keyboard: from tab to tab, and closing one.
+  await tabs.nth(0).focus();
+  await page.keyboard.press("ArrowRight");
+  assert.match(await chosen.textContent(), /Another dummy notebook/);
+  assert.match(await page.evaluate(() => document.activeElement.textContent), /Another dummy notebook/);
+  await page.keyboard.press("Home");
+  assert.match(await chosen.textContent(), /1 A dummy notebook/);
+
+  // After loading the page again, the tabs are there, and what was written. Only the one in front is loaded.
+  await page.reload();
+  await front.getByRole("heading", { name: "A dummy notebook", level: 1 }).waitFor();
+  assert.deepEqual([await tabs.allTextContents(), await events()], [["1 A dummy notebook", "2.1.1 Another dummy notebook"], ["show dummy", "load dummy.jnote"]]);
+  assert.equal(await code.textContent(), "console.log(6 * 7);");
+  // The folder that was open is open again. The one without an id isn't remembered.
+  await files.getByText("Coming soon").waitFor();
+  assert.equal(await files.getByRole("button", { name: /A folder inside/ }).getAttribute("aria-expanded"), "false");
+  // A page can ask for a file and a place in it.
+  assert.equal(await page.evaluate(() => window.workspace.view.show("other", "two")), true);
+  await page.waitForFunction(() => document.activeElement.textContent.startsWith("Two"));
+  assert.equal(await page.evaluate(() => window.workspace.view.show("later")), false);
+
+  // On a phone, one thing at a time, and nothing scrolls sideways.
+  await page.setViewportSize({ width: 375, height: 700 });
+  const list = page.getByRole("combobox", { name: "Open files" });
+  await list.waitFor();
+  await files.waitFor({ state: "hidden" });
+  assert.equal(await tabs.first().isVisible(), false);
+  await shot("project-narrow");
+  await list.selectOption({ label: "A dummy notebook" });
+  await front.getByRole("heading", { name: "A dummy notebook", level: 1 }).waitFor();
+  const button = page.getByRole("button", { name: "Files" });
+  await button.click();
+  await shot("project-narrow-files");
+  await page.keyboard.press("Escape");
+  assert.equal(await files.isVisible(), false);
+  await button.click();
+  await files.getByRole("button", { name: /Another dummy notebook/ }).click();
+  assert.equal(await files.isVisible(), false);
+  assert.equal(await page.evaluate(() => Math.max(...[...document.querySelectorAll(".ws, .ws-panel, .ws-top")].map((node) => node.scrollWidth - node.clientWidth))), 0, "nothing scrolls sideways");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await files.waitFor();
+
+  await page.getByRole("button", { name: "Close Another dummy notebook" }).click();
+  assert.equal(await tabs.count(), 1);
+  // A file that can't be loaded says so, and can be tried again.
+  await page.evaluate(() => { window.workspace.state.failing = true; window.workspace.view.show("other"); });
+  await front.getByRole("alert").getByText("This file couldn't be opened.").waitFor();
+  await page.evaluate(() => { window.workspace.state.failing = false; });
+  await front.getByRole("button", { name: "Try again" }).click();
+  await front.getByRole("heading", { name: "Another dummy notebook", level: 1 }).waitFor();
+  assert.equal(await front.getByRole("alert").count(), 0);
+  await crumbs.getByRole("button", { name: "Playground" }).click();
+  await page.waitForFunction(() => location.hash === "" && !document.querySelector(".ws"));
+  // Once it is forgotten, it opens as it did for the first time.
+  await page.evaluate(() => { window.workspace.forget(); location.hash = "project"; });
+  await front.getByRole("heading", { name: "A dummy notebook", level: 1 }).waitFor();
+  assert.deepEqual([await tabs.allTextContents(), await files.getByText("Coming soon").isVisible()], [["1 A dummy notebook"], false]);
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 /** A notebook with dummy content: every part, running, tests, what is kept, and that nothing in a file can do harm. */
 async function showsANotebook() {
   const { page, errors, shot } = await open();
@@ -2110,7 +2229,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame]
+  const parts = [opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   // A few at a time, to go easy on memory.

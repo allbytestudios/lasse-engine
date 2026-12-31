@@ -1,0 +1,33 @@
+---
+jnote: 1
+id: other
+title: Another dummy notebook
+---
+
+## One
+
+Back to [the first one](dummy.jnote#double), or to [one that isn't there](nowhere.jnote).
+
+```ts
+let count = 1;
+console.log(count);
+```
+
+## Two {#two}
+
+A dummy program with a test.
+
+```ts
+const answer = 0;
+```
+
+```test
+The answer
+  expect answer is 42
+```
+
+::: Solution
+```ts solution
+const answer = 42;
+```
+:::

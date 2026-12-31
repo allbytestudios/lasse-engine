@@ -30,6 +30,8 @@ export interface NotebookOptions {
   onProgress?(progress: Progress): void;
   /** Someone followed a link to another notebook. Links to titles in this one work by themselves. */
   onOpen?(file: string, name?: string): void;
+  /** Whether `onOpen` can open this file. Without it, it is taken to open them all. Explanations then leave out what isn't there. */
+  hasFile?(file: string): boolean;
   /** What programs run in. For tests. */
   runner?: Runner;
 }
@@ -77,7 +79,7 @@ export async function mountNotebook(parent: HTMLElement, source: string, options
 
   const placeOf = (topic: string) => {
     const [link] = readInline(`[x](${topic})`);
-    return link?.kind === "open" && (link.file === undefined || options.onOpen) ? link : undefined;
+    return link?.kind === "open" && (link.file === undefined || (options.onOpen && (options.hasFile?.(link.file) ?? true))) ? link : undefined;
   };
   const topics: Pick<CodeBoxOptions, "hasLesson" | "onTopic" | "topicLabel"> = {
     topicLabel: "Read more",

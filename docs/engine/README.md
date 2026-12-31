@@ -22,12 +22,13 @@ A 2D engine for games that are **made and played in the browser**. The core is W
 | `AI.md` | What AI needs: commands, a game that can be read and played, handing over by scene |
 | `LAYERS.md` | **Engine, game, game interface, Autoplay:** how they stay apart, how input is confirmed, and how to tell which one is at fault. Read it before anything that reads or drives a game |
 | `NOTEBOOK.md` | The Jupyter-style notebook: what it's for, what it does and doesn't do, and the contract with projects that use it. The engine has no notebooks of its own, except dummy ones for tests |
+| `WORKSPACE.md` | One frame for a project: its files, tabs and breadcrumbs, what a project looks like, and how to show one on a page |
 | `LOOKS.md` | How things look, move over time and sound: turning, see-through, tints, backdrops, tweens, sounds, and pictures that load for each room |
 | `TALKING.md` | Conversations: lines, portraits, answers, how the box looks, and why it is HTML |
 | `TRIGGERS.md` | Areas and events: the rules, all types of triggers, and what is missing |
 | `specs/` | What Godot and Estella do: 3,702 specs with sources. Look things up by number; don't read it from start to end |
 
-Code: `packages/wasm` (core), `packages/world` (nodes, scripts, scenes, rooms), `packages/render` (PixiJS), `packages/core` (keys, events, loop), `packages/audio`, `packages/assets`, `packages/editor`,
+Code: `packages/wasm` (core), `packages/world` (nodes, scripts, scenes, rooms), `packages/render` (PixiJS), `packages/core` (keys, events, loop), `packages/audio`, `packages/assets`, `packages/editor`, `packages/workspace` (files and tabs), `packages/notebook`,
 and the example at `#room` and `#editor` in `apps/playground`.
 
 ## State on 2026-12-31
@@ -43,6 +44,7 @@ and the example at `#room` and `#editor` in `apps/playground`.
 | Timers and chance that belong to the game (`Script.after`, `every`, `world.random`), recordings, and scripts that play a game (`PLAYING.md`) | Built and tested. There is no button for them in the editor yet |
 | Turned, see-through, stretched and tinted pictures, backdrops, changes over time (`Script.tween`), sounds and music, pictures loaded for each room (`LOOKS.md`) | Built and tested. The editor shows them, and has no fields for them yet |
 | Conversations with portraits and answers (`Script.talk`, `TALKING.md`) | Built and tested. The editor has no fields for their look yet |
+| The frame for a project, with notebooks as tabs (`WORKSPACE.md`) | First step built and tested. Code, the running game and scenes as tabs come later |
 | Everything else | Not built. The owner said yes to the triggers and finding a way (2026-12-31), and decides about the rest |
 
 ## Proposed order of work

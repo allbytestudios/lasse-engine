@@ -50,6 +50,8 @@ learn-by-coding, Phaser's openness), all running in a browser tab. The education
 | `wasm` | The core: the node tree, collision, areas, animation, drawing order. `npm run build:core` compiles `core/`; `core/layout.ts` describes its memory for both sides |
 | `world` | Nodes, scripts, and scenes from JSON files, on top of the core |
 | `editor` | The visual editor. Sprite sheets, animations, objects with their shapes, and rooms (`docs/engine/DESIGN.md`, sections 3 and 5) |
+| `notebook` | Notebooks: files, running, tests, and showing them on a page (`docs/engine/NOTEBOOK.md`) |
+| `workspace` | One frame for a project: files, tabs, breadcrumbs (`docs/engine/WORKSPACE.md`). The scene editor isn't in it yet |
 | `lessons` | The course: topics, lesson texts and tasks, as plain data |
 | `studio` | In-browser editor + compile + test runner + "Play" |
 | `games` | Ready-made games split into learner functions with hidden tests; tic-tac-toe first |
