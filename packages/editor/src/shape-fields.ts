@@ -1,4 +1,4 @@
-import { button, element } from "@jacquard-engine/studio/src/ui";
+import { button, element } from "@lasse-engine/studio/src/ui";
 import { Footprints, ScanLine, Square, X } from "lucide";
 import { ENTRY, isDoor } from "./doors";
 import type { Shared } from "./editor";

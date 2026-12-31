@@ -1,4 +1,4 @@
-import { showDrafts } from "@jacquard-engine/lessons";
+import { showDrafts } from "@lasse-engine/lessons";
 
 const KEY = "jacquard:preview";
 let previewing = false;

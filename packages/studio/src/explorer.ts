@@ -1,7 +1,7 @@
 import type {} from "@awesome.me/webawesome/dist/events/selection-change.js";
 import "@awesome.me/webawesome/dist/components/tree/tree.js";
 import "@awesome.me/webawesome/dist/components/tree-item/tree-item.js";
-import type { SourceFile } from "@jacquard-engine/games/sources";
+import type { SourceFile } from "@lasse-engine/games/sources";
 import { FileCode, Folder, Lock } from "lucide";
 import { element, icon } from "./ui";
 

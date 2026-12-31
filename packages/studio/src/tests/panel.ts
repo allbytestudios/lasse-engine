@@ -1,4 +1,4 @@
-import type { Check, GameGuide } from "@jacquard-engine/games/guides";
+import type { Check, GameGuide } from "@lasse-engine/games/guides";
 import { ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleX } from "lucide";
 import runner from "../checks/run.ts?raw";
 import type { CaseResult } from "../checks/run";

@@ -1,4 +1,4 @@
-import type { GameGuide } from "@jacquard-engine/games/guides";
+import type { GameGuide } from "@lasse-engine/games/guides";
 import { BookOpen, Code, X } from "lucide";
 import { button, element } from "../ui";
 import type { Topic } from "./explain";

@@ -1,6 +1,6 @@
 // Shows the text of a notebook. It only ever makes these few elements, and everything else stays the text that it is: a file can come from anyone.
-import { element } from "@jacquard-engine/studio/src/parts";
-import { keys } from "@jacquard-engine/studio/src/tools";
+import { element } from "@lasse-engine/studio/src/parts";
+import { keys } from "@lasse-engine/studio/src/tools";
 import { readBlocks, readInline, type Inline } from "../markdown";
 
 /** Opens another notebook, or a title in this one. Without it, such a link is plain text. */

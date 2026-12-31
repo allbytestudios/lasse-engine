@@ -1,8 +1,8 @@
 // What differs between the games of the milestones: what is on the table, what a program starts with in each turn, and what the game does with the result.
 // The released Rock, paper, scissors works in an older way, and goes when the new one is released: there, the program is the whole game and calls the game's functions.
-import type { Picks, Plain } from "@jacquard-engine/lessons";
+import type { Picks, Plain } from "@lasse-engine/lessons";
 import { Hand, HandFist, Scissors } from "lucide";
-import { element, icon } from "@jacquard-engine/studio/src/parts";
+import { element, icon } from "@lasse-engine/studio/src/parts";
 
 /**
  * The game's own functions as a program that goes above the learner's, with fixed picks. So a check never depends on chance.

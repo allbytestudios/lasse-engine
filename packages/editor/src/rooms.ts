@@ -1,6 +1,6 @@
 // A room is a scene with a camera: pictures, walls and areas, and objects that are placed in it. These functions read and change it.
-import type { Size } from "@jacquard-engine/core";
-import type { NodeFile } from "@jacquard-engine/world";
+import type { Size } from "@lasse-engine/core";
+import type { NodeFile } from "@lasse-engine/world";
 import { inside, number, picturesOf, shownBy, tidy, within, type ObjectPicture, type Spot } from "./objects";
 import { change, freeName, type Project } from "./project";
 import type { Bounds, Place } from "./shapes";

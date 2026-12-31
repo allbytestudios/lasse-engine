@@ -1,4 +1,4 @@
-import { cellSize, type Grid } from "@jacquard-engine/core";
+import { cellSize, type Grid } from "@lasse-engine/core";
 import type { Pixels } from "./cut";
 import type { Project } from "./project";
 

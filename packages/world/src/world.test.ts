@@ -1,5 +1,5 @@
-import { Emitter } from "@jacquard-engine/core";
-import { Draw } from "@jacquard-engine/wasm";
+import { Emitter } from "@lasse-engine/core";
+import { Draw } from "@lasse-engine/wasm";
 import { describe, expect, it } from "vitest";
 import type { NodeFile, ProjectFile } from "./files";
 import { AnimatedSprite, Area, Camera, Character, Node, Shape, Solid, Sprite } from "./nodes";

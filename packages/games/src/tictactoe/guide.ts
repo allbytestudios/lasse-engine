@@ -36,7 +36,7 @@ export const guide = {
     groups: [
       { name: "types", question: "What does the information look like?", what: "`types.ts` gives names to the kinds of values in the game. It does nothing by itself, and it is gone when the game runs. It's there to help you, and the tools, spot mistakes." },
       { name: "functions", question: "What should happen?", what: "The files in `functions` hold the rules. A function is given some values and returns an answer. This is the part you build." },
-      { name: "engine", question: "How do you see, hear and control it?", what: "The files in `engine` connect the rules to the screen, the sound and the mouse. They use the packages of Jacquard Engine, which work for any game: `core` for timing and clicks, `render` for drawing, `audio` for sound and `assets` for pictures and sounds." },
+      { name: "engine", question: "How do you see, hear and control it?", what: "The files in `engine` connect the rules to the screen, the sound and the mouse. They use the packages of Lasse Engine, which work for any game: `core` for timing and clicks, `render` for drawing, `audio` for sound and `assets` for pictures and sounds." },
     ],
     choices: [
       { what: "`function`, `return`, `if`, `const`", kind: "Language rule", why: "Part of JavaScript, the language browsers run. They work the same in every project." },

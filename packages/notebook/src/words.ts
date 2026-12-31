@@ -1,5 +1,5 @@
 import { typescriptLanguage } from "@codemirror/lang-javascript";
-import { madeNames } from "@jacquard-engine/studio/src/tools";
+import { madeNames } from "@lasse-engine/studio/src/tools";
 import type { SyntaxNode } from "@lezer/common";
 import { outlineOf } from "./closed";
 import type { Notebook } from "./file";

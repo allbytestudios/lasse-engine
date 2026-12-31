@@ -1,6 +1,6 @@
 // Shows a notebook on a page. The one way in for a site: everything else in this folder can change at any time.
-import { element, icon } from "@jacquard-engine/studio/src/parts";
-import { findTypeErrors, neededPrograms } from "@jacquard-engine/studio/src/tools";
+import { element, icon } from "@lasse-engine/studio/src/parts";
+import { findTypeErrors, neededPrograms } from "@lasse-engine/studio/src/tools";
 import { ChevronRight, CircleCheck, Lock, TriangleAlert } from "lucide";
 import { readNotebook, type Fold, type Inside, type Notebook } from "../file";
 import { outlineOf } from "../closed";

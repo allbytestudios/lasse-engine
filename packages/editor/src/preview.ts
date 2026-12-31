@@ -1,7 +1,7 @@
 // Plays one animation. The engine's own core does the timing, so it looks here as it does in a game.
-import { cellBox, cellSize, GameLoop, stepToward } from "@jacquard-engine/core";
-import { element } from "@jacquard-engine/studio/src/ui";
-import { AnimatedSprite, World, type SheetFile } from "@jacquard-engine/world";
+import { cellBox, cellSize, GameLoop, stepToward } from "@lasse-engine/core";
+import { element } from "@lasse-engine/studio/src/ui";
+import { AnimatedSprite, World, type SheetFile } from "@lasse-engine/world";
 import type { Picture } from "./pictures";
 import { cellOf, framesOf, playOrder, splitName, type Project } from "./project";
 

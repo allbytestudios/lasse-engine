@@ -1,4 +1,4 @@
-import type { Check } from "@jacquard-engine/games/guides";
+import type { Check } from "@lasse-engine/games/guides";
 
 const write = (value: unknown) => JSON.stringify(value, null, 1).replace(/\n\s*/g, " ").replace(/\[ /g, "[").replace(/ \]/g, "]");
 

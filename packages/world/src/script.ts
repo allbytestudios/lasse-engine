@@ -1,4 +1,4 @@
-import { Emitter } from "@jacquard-engine/core";
+import { Emitter } from "@lasse-engine/core";
 import type { AnyNode, Character, Node } from "./nodes";
 import type { Numbers, TweenOptions } from "./tweens";
 import type { TalkOptions } from "./talk";

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { guides } from "@jacquard-engine/games/guides";
+import { guides } from "@lasse-engine/games/guides";
 import { describe, expect, it } from "vitest";
 import { compile } from "../compile";
 import { rows } from "../guide/diagrams";

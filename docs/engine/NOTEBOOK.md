@@ -7,9 +7,9 @@ State on 2026-12-31: steps 1 to 3 and 5 of section 7 are built, in `packages/not
 
 | For | Use |
 |---|---|
-| Showing a file on a page | `mountNotebook(parent, source, options)` from `@jacquard-engine/notebook/src/view`. Options: `store`, `at`, `words`, `file`, `onProgress`, `onOpen` |
+| Showing a file on a page | `mountNotebook(parent, source, options)` from `@lasse-engine/notebook/src/view`. Options: `store`, `at`, `words`, `file`, `onProgress`, `onOpen` |
 | Keeping what people do | `browserStore(person)`, `memoryStore()`, or an own `{ load, save }` |
-| Reading files without a page | `readNotebook`, `programsOf`, `progressIn` from `@jacquard-engine/notebook` |
+| Reading files without a page | `readNotebook`, `programsOf`, `progressIn` from `@lasse-engine/notebook` |
 | Checking files | `npm run check:notebooks -- one.jnote two.jnote`, with `--words words.json` also whether every word and sign has an explanation |
 | Explaining words and signs | `wordsFrom(texts)` as the option `words`. The texts belong to the project. Its `topic` can be a link such as `maps.jnote#total`. The keys `method` and `constructor` have the texts for those in a class or an object |
 | Trying it | `#notebook` in the playground, also with a file of your own |

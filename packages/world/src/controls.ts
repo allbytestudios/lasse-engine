@@ -1,4 +1,4 @@
-import { Emitter, type KeyInput } from "@jacquard-engine/core";
+import { Emitter, type KeyInput } from "@lasse-engine/core";
 import type { Entry } from "./recording";
 
 /** Where keys come from: a keyboard, or a test that plays. `actions` names what can be pressed. */

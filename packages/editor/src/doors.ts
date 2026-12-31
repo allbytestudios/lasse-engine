@@ -1,6 +1,6 @@
 // Doors between rooms. A door is an object with the script `Door`. Where it leads is a setting of each place where it stands.
-import { stepToward, type Direction } from "@jacquard-engine/core";
-import type { NodeFile } from "@jacquard-engine/world";
+import { stepToward, type Direction } from "@lasse-engine/core";
+import type { NodeFile } from "@lasse-engine/world";
 import { number, shaped, type Spot } from "./objects";
 import { change, directions, type Project } from "./project";
 import { isRoom, nodeOfThing, thingsIn } from "./rooms";

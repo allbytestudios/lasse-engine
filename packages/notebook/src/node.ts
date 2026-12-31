@@ -1,7 +1,7 @@
 // Runs notebooks in Node, for tests and for checking files. It is not a sandbox: only for files that you trust.
 import { Worker } from "node:worker_threads";
-import { createTypeChecker } from "@jacquard-engine/studio/src/types/check";
-import libs from "@jacquard-engine/studio/src/generated/type-libs";
+import { createTypeChecker } from "@lasse-engine/studio/src/types/check";
+import libs from "@lasse-engine/studio/src/generated/type-libs";
 import type { Runner } from "./run";
 
 /** What a worker in a browser has, and one in Node doesn't. */

@@ -1,4 +1,4 @@
-import { isSame } from "@jacquard-engine/studio/src/tools";
+import { isSame } from "@lasse-engine/studio/src/tools";
 import { describe, expect, it } from "vitest";
 import { checkNotebook, readTest, runProgram, runTest, type CaseResult } from "./index";
 import { nodeRunner } from "./node";

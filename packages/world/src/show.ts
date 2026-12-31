@@ -1,7 +1,7 @@
-import { AssetLibrary, urlOf, type AssetManifest } from "@jacquard-engine/assets";
-import { AudioPlayer } from "@jacquard-engine/audio";
-import { GameLoop, KeyInput, type KeyBindings } from "@jacquard-engine/core";
-import { createRenderer, type RendererOptions } from "@jacquard-engine/render";
+import { AssetLibrary, urlOf, type AssetManifest } from "@lasse-engine/assets";
+import { AudioPlayer } from "@lasse-engine/audio";
+import { GameLoop, KeyInput, type KeyBindings } from "@lasse-engine/core";
+import { createRenderer, type RendererOptions } from "@lasse-engine/render";
 import { defaultKeys } from "./default-keys";
 import type { Recording } from "./recording";
 import { TalkBox } from "./talk-box";

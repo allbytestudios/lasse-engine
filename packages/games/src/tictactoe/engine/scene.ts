@@ -1,7 +1,7 @@
-import type { AssetLibrary } from "@jacquard-engine/assets";
-import type { AudioPlayer } from "@jacquard-engine/audio";
-import type { Point, Scene } from "@jacquard-engine/core";
-import type { Drawable, Label, Line, Renderer } from "@jacquard-engine/render";
+import type { AssetLibrary } from "@lasse-engine/assets";
+import type { AudioPlayer } from "@lasse-engine/audio";
+import type { Point, Scene } from "@lasse-engine/core";
+import type { Drawable, Label, Line, Renderer } from "@lasse-engine/render";
 import { COLORS } from "./assets";
 import type * as finished from "../functions";
 import type { Board, GameState, Mark } from "../types";

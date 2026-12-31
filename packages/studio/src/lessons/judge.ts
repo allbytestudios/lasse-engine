@@ -1,5 +1,5 @@
-import type { ChangeTask, ChoiceTask, PredictTask, ProgramCheck, ProgramUse, TypeCheck } from "@jacquard-engine/lessons";
-import { describe, isSame, type TypeReport } from "@jacquard-engine/studio/src/tools";
+import type { ChangeTask, ChoiceTask, PredictTask, ProgramCheck, ProgramUse, TypeCheck } from "@lasse-engine/lessons";
+import { describe, isSame, type TypeReport } from "@lasse-engine/studio/src/tools";
 import type { ProgramResult } from "./program";
 
 /** How one check went, in words that can be shown. */

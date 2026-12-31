@@ -1,4 +1,4 @@
-import { Emitter } from "@jacquard-engine/core";
+import { Emitter } from "@lasse-engine/core";
 import { defaultKeys } from "./default-keys";
 import { lookAt, lookInside, type Inside, type Look } from "./look";
 import type { Change, Recording } from "./recording";

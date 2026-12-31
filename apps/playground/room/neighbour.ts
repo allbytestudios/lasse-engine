@@ -1,5 +1,5 @@
-import { directionOf, isFacing } from "@jacquard-engine/core";
-import { Area, Script, Sprite, Walk, type Character, type Node } from "@jacquard-engine/world";
+import { directionOf, isFacing } from "@lasse-engine/core";
+import { Area, Script, Sprite, Walk, type Character, type Node } from "@lasse-engine/world";
 
 /** Someone to talk to. They turn to whoever stands in front of them, and ask something. */
 export class Neighbour extends Script<Node, { answered: string }> {

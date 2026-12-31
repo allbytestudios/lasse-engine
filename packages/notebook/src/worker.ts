@@ -1,5 +1,5 @@
 // Runs in a worker, inside a sandboxed frame or in Node. The program follows this code as a call to `__jqRun` (see script.ts).
-import { describe } from "@jacquard-engine/studio/src/debug/recorder";
+import { describe } from "@lasse-engine/studio/src/debug/recorder";
 
 const MAX_LINES = 200;
 const MAX_TEXT = 1000;

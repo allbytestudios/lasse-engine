@@ -1,4 +1,4 @@
-import { gameSources } from "@jacquard-engine/games/sources";
+import { gameSources } from "@lasse-engine/games/sources";
 import { describe, expect, it } from "vitest";
 import { explainError, redLine } from "./errors";
 import { findName, shapeBefore, type CodeFile } from "./names";

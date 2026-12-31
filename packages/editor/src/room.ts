@@ -1,5 +1,5 @@
 // Rooms to walk in, with the engine itself: one that is made for trying an object, and the rooms of the project.
-import type { AnimationFile, NodeFile } from "@jacquard-engine/world";
+import type { AnimationFile, NodeFile } from "@lasse-engine/world";
 import { withoutScripts } from "./file";
 import { playInDialog } from "./game";
 import { around, filledPart, guessFeetCircle, isCharacter, person, picturesOf, shapesOf, visiblePart, type ObjectShape } from "./objects";

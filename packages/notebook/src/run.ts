@@ -1,5 +1,5 @@
 // Runs programs and their tests. Where they run is up to the `Runner`: a sandboxed frame on a page (page.ts), or a worker in Node (node.ts).
-import { isSame, type TypeReport, type TypeRequest, neededPrograms } from "@jacquard-engine/studio/src/tools";
+import { isSame, type TypeReport, type TypeRequest, neededPrograms } from "@lasse-engine/studio/src/tools";
 import { callsIn, failed, toScript, type Changes, type Problem, type ProgramResult, type Script } from "./script";
 import type { Case, Step } from "./test-cell";
 

@@ -4,7 +4,7 @@ import "@awesome.me/webawesome/dist/components/number-input/number-input.js";
 import "@awesome.me/webawesome/dist/components/option/option.js";
 import "@awesome.me/webawesome/dist/components/select/select.js";
 import "@awesome.me/webawesome/dist/components/switch/switch.js";
-import { element } from "@jacquard-engine/studio/src/ui";
+import { element } from "@lasse-engine/studio/src/ui";
 
 export interface Field<T> {
   readonly element: HTMLElement;

@@ -1,4 +1,4 @@
-import type { AnimationFile } from "@jacquard-engine/world";
+import type { AnimationFile } from "@lasse-engine/world";
 import { describe, expect, it } from "vitest";
 import { countThatFits, guessFeet, guessGrid, isEmptyCell, shareFeet, type Pixels } from "./cut";
 import { animationFor, guessSources, hasDirection } from "./directions";

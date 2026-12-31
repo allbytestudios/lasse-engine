@@ -1,4 +1,4 @@
-import type { FlowStep } from "@jacquard-engine/games/guides";
+import type { FlowStep } from "@lasse-engine/games/guides";
 
 const BOX = { width: 114, height: 30, gapX: 5, gapY: 44 };
 const SVG = "http://www.w3.org/2000/svg";

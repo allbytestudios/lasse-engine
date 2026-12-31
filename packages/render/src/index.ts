@@ -1,6 +1,6 @@
 // Lets PixiJS run without generating code at runtime, so host pages can forbid `unsafe-eval`.
 import "pixi.js/unsafe-eval";
-import { cellBox, cellSize, type Grid } from "@jacquard-engine/core";
+import { cellBox, cellSize, type Grid } from "@lasse-engine/core";
 import { Application, Container, Graphics, Rectangle, Sprite, Text, Texture } from "pixi.js";
 
 /** Something on screen. `x` and `y` are its center. */

@@ -1,5 +1,5 @@
 // Checks a whole notebook without a page: its form, and whether its solutions pass while the first code doesn't.
-import { compile } from "@jacquard-engine/studio/src/tools";
+import { compile } from "@lasse-engine/studio/src/tools";
 import { outlineOf } from "./closed";
 import { readNotebook, type Mistake, type Notebook } from "./file";
 import { fileTestsOf, programsOf } from "./programs";

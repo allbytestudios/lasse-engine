@@ -1,4 +1,4 @@
-import { mountNotebook, type NotebookOptions } from "@jacquard-engine/notebook/src/view";
+import { mountNotebook, type NotebookOptions } from "@lasse-engine/notebook/src/view";
 import { NotebookText } from "lucide";
 import type { Kind } from "./kinds";
 

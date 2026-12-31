@@ -1,5 +1,5 @@
-import { cellSize } from "@jacquard-engine/core";
-import { button, element, icon } from "@jacquard-engine/studio/src/ui";
+import { cellSize } from "@lasse-engine/core";
+import { button, element, icon } from "@lasse-engine/studio/src/ui";
 import { Copy, DoorClosed, Image as ImageIcon, Play, Plus, Shapes, SquarePen, Video, X } from "lucide";
 import { arrivalAt, connect, doorsIn, exit, isDoor, redirect, setWay, wayOf } from "./doors";
 import type { Panel, Shared } from "./editor";

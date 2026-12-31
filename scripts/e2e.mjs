@@ -1374,7 +1374,7 @@ async function teachesLists() {
     }
   }
   await page.getByRole("button", { name: "Games", exact: true }).click();
-  await page.getByRole("heading", { name: "Jacquard Engine" }).or(page.locator(".jq-home")).first().waitFor();
+  await page.getByRole("heading", { name: "Lasse Engine" }).or(page.locator(".jq-home")).first().waitFor();
   assert.deepEqual(errors, []);
   await page.close();
 }

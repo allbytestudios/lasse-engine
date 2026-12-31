@@ -1,5 +1,5 @@
-import type { Random } from "@jacquard-engine/core";
-import { Draw } from "@jacquard-engine/wasm";
+import type { Random } from "@lasse-engine/core";
+import { Draw } from "@lasse-engine/wasm";
 import { FileError, list, number, object, only, text, wholeNumber, type Values } from "./files";
 import type { AnyNode } from "./nodes";
 

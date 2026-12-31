@@ -1,5 +1,5 @@
-import { keys } from "@jacquard-engine/studio/src/tools";
-import { element } from "@jacquard-engine/studio/src/parts";
+import { keys } from "@lasse-engine/studio/src/tools";
+import { element } from "@lasse-engine/studio/src/parts";
 
 /** Shows `code` and **bold** in a text as such, and shortcuts as they are on this computer. */
 export function rich(text: string): Node[] {

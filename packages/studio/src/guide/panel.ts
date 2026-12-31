@@ -1,5 +1,5 @@
-import type { GameGuide } from "@jacquard-engine/games/guides";
-import type { SourceFile } from "@jacquard-engine/games/sources";
+import type { GameGuide } from "@lasse-engine/games/guides";
+import type { SourceFile } from "@lasse-engine/games/sources";
 import { ArrowLeft, ArrowRight, Code, ListChecks, Table } from "lucide";
 import { describe } from "../debug/recorder";
 import { imports, parts, type FunctionInfo } from "../outline";
@@ -85,7 +85,7 @@ export function createGuide(options: GuideOptions) {
     const uses = imports(options.files);
     const packages = [...new Set([...uses.values()].flat())].filter((id) => !uses.has(id));
     return drawMap("Map of the files", [
-      ...packages.map((id) => ({ id, uses: [], className: "jq-group-package", description: `Jacquard Engine package ${id}` })),
+      ...packages.map((id) => ({ id, uses: [], className: "jq-group-package", description: `Lasse Engine package ${id}` })),
       ...options.files.map(({ path }) => ({
         id: path,
         label: path.split("/").pop()!,
@@ -114,7 +114,7 @@ export function createGuide(options: GuideOptions) {
       ...groups.map(({ name, question, what }) => element("section", `jq-group jq-group-${name}`,
         element("h3", "", `${name}: `, element("span", "", question)), paragraph(what))),
       element("h3", "", "Map of the files"),
-      paragraph("Each file uses the ones above it that a line leads to. The colours match the three kinds above. The grey boxes are packages of Jacquard Engine. Pick a file to see what is in it."),
+      paragraph("Each file uses the ones above it that a line leads to. The colours match the three kinds above. The grey boxes are packages of Lasse Engine. Pick a file to see what is in it."),
       fileMap(),
       element("h3", "", guide.flow.title),
       drawFlow(guide.flow.title, guide.flow.lanes, guide.flow.steps),

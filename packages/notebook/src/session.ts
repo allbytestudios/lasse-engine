@@ -1,5 +1,5 @@
 // What someone did in a notebook: the programs they changed, and the tests that passed. Kept apart from the file, which never changes by it. Needs no page.
-import { neededPrograms } from "@jacquard-engine/studio/src/tools";
+import { neededPrograms } from "@lasse-engine/studio/src/tools";
 import type { Notebook, Program } from "./file";
 import { fileTestsOf, programsOf } from "./programs";
 import type { Case } from "./test-cell";

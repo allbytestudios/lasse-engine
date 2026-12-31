@@ -1,7 +1,7 @@
-import { AssetLibrary } from "@jacquard-engine/assets";
-import { AudioPlayer } from "@jacquard-engine/audio";
-import { GameLoop, PointerInput, SceneManager } from "@jacquard-engine/core";
-import { createRenderer } from "@jacquard-engine/render";
+import { AssetLibrary } from "@lasse-engine/assets";
+import { AudioPlayer } from "@lasse-engine/audio";
+import { GameLoop, PointerInput, SceneManager } from "@lasse-engine/core";
+import { createRenderer } from "@lasse-engine/render";
 import { COLORS, createStockAssets } from "./engine/assets";
 import * as finished from "./functions";
 import { HEIGHT, TicTacToeScene, WIDTH, type GameFunctions } from "./engine/scene";

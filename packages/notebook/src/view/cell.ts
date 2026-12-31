@@ -1,6 +1,6 @@
 // One program of a notebook with its buttons, what it printed, and its test. Or a test for a file of the project.
-import { button, element, icon } from "@jacquard-engine/studio/src/parts";
-import { explainError, type TypeProblem } from "@jacquard-engine/studio/src/tools";
+import { button, element, icon } from "@lasse-engine/studio/src/parts";
+import { explainError, type TypeProblem } from "@lasse-engine/studio/src/tools";
 import { Circle, CircleCheck, CircleX, Play, RotateCcw, Square } from "lucide";
 import { read } from "../read";
 import { runProgram, runTest, type CaseResult, type Runner } from "../run";

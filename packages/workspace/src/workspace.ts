@@ -1,4 +1,4 @@
-import { element, icon } from "@jacquard-engine/studio/src/parts";
+import { element, icon } from "@lasse-engine/studio/src/parts";
 import { ArrowUpRight, ChevronRight, CircleCheck, Folder, PanelLeft, X } from "lucide";
 import { kindOf, type Done, type FileView, type Kind } from "./kinds";
 import { closed, foldersOf, opened, remembered, type Layout } from "./layout";

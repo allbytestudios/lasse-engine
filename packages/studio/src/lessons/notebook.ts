@@ -1,8 +1,8 @@
-import { course, lessons, projects, stepNames, topicsOf, type Book, type Lesson, type Project, type Topic } from "@jacquard-engine/lessons";
+import { course, lessons, projects, stepNames, topicsOf, type Book, type Lesson, type Project, type Topic } from "@lasse-engine/lessons";
 import {
   BookOpen, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleCheck, CircleQuestionMark, FileCode, Folder, FolderOpen, Gamepad2, Lightbulb, PanelLeft, Play, RotateCcw, Save, Square, X,
 } from "lucide";
-import { button, clearedSign, element, icon } from "@jacquard-engine/studio/src/parts";
+import { button, clearedSign, element, icon } from "@lasse-engine/studio/src/parts";
 import { addBlocks, addStep, addTask, addText, type Cell, type CellHost } from "./cells";
 import { mountTable, type Table } from "./play";
 import { explainIds, type LessonProgress, type StepName } from "./progress";

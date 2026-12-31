@@ -1,5 +1,5 @@
 // Runs notebooks on a page: programs in a hidden sandboxed frame, and the type checker as a download when it is needed.
-import { findTypeErrors, runScripts } from "@jacquard-engine/studio/src/tools";
+import { findTypeErrors, runScripts } from "@lasse-engine/studio/src/tools";
 import type { Runner } from "./run";
 
 export const pageRunner = (parent: HTMLElement): Runner => ({

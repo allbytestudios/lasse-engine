@@ -1,6 +1,6 @@
-import { cellBox } from "@jacquard-engine/core";
-import { button, element, icon } from "@jacquard-engine/studio/src/ui";
-import type { AnimationFile } from "@jacquard-engine/world";
+import { cellBox } from "@lasse-engine/core";
+import { button, element, icon } from "@lasse-engine/studio/src/ui";
+import type { AnimationFile } from "@lasse-engine/world";
 import { ArrowLeft, ArrowRight, Compass, Footprints, Pause, Play, Shapes, StepBack, StepForward, X } from "lucide";
 import type { Panel, Shared } from "./editor";
 import { nameField, numberField, selectField, switchField } from "./fields";

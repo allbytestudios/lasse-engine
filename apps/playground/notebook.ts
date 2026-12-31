@@ -1,6 +1,6 @@
 // A page for trying a notebook: the dummy one, or a file from this computer. It only shows files, and never sends them anywhere.
-import { browserStore, wordsFrom } from "@jacquard-engine/notebook";
-import { mountNotebook, type NotebookView } from "@jacquard-engine/notebook/src/view";
+import { browserStore, wordsFrom } from "@lasse-engine/notebook";
+import { mountNotebook, type NotebookView } from "@lasse-engine/notebook/src/view";
 import dummy from "./dummy.jnote?raw";
 
 /** Dummy explanations, for the words in the dummy notebook. */

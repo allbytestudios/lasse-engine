@@ -1,4 +1,4 @@
-import { Emitter } from "@jacquard-engine/core";
+import { Emitter } from "@lasse-engine/core";
 import { describe, expect, it } from "vitest";
 import type { NodeFile, ProjectFile } from "./files";
 import { Area, Character, type Shape } from "./nodes";

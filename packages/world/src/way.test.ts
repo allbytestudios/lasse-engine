@@ -1,4 +1,4 @@
-import type { Point } from "@jacquard-engine/core";
+import type { Point } from "@lasse-engine/core";
 import { describe, expect, it } from "vitest";
 import type { NodeFile } from "./files";
 import { Character, Solid } from "./nodes";

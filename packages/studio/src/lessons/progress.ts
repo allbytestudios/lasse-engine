@@ -1,4 +1,4 @@
-import { course, lessons, projects, topicsOf, type Lesson, type Milestone, type Task, type Topic } from "@jacquard-engine/lessons";
+import { course, lessons, projects, topicsOf, type Lesson, type Milestone, type Task, type Topic } from "@lasse-engine/lessons";
 
 export type TopicStatus = "not started" | "in progress" | "completed";
 export type StepName = "explain" | "examples" | "use" | "test";

@@ -1,6 +1,6 @@
 // What the editor changes, as plain functions: each takes a project and returns a new one.
-import type { Direction } from "@jacquard-engine/core";
-import type { AnimationFile, NodeFile, ProjectFile, SheetFile } from "@jacquard-engine/world";
+import type { Direction } from "@lasse-engine/core";
+import type { AnimationFile, NodeFile, ProjectFile, SheetFile } from "@lasse-engine/world";
 
 export interface Project {
   files: ProjectFile;

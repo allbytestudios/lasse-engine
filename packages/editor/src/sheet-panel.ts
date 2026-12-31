@@ -1,6 +1,6 @@
-import { cellSize } from "@jacquard-engine/core";
-import { button, element } from "@jacquard-engine/studio/src/ui";
-import type { SheetFile } from "@jacquard-engine/world";
+import { cellSize } from "@lasse-engine/core";
+import { button, element } from "@lasse-engine/studio/src/ui";
+import type { SheetFile } from "@lasse-engine/world";
 import { Compass, DoorClosed, Film, House, Shapes, X } from "lucide";
 import { countThatFits } from "./cut";
 import type { Panel, Shared } from "./editor";

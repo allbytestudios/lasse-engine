@@ -1,4 +1,4 @@
-import type { GameGuide } from "@jacquard-engine/games/guides";
+import type { GameGuide } from "@lasse-engine/games/guides";
 import { compile } from "../compile";
 import { isBlank, type FunctionInfo } from "../outline";
 import type { Progress } from "../progress";

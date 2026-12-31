@@ -1,5 +1,5 @@
 // A page for trying a lesson while writing it. See docs/LESSONS.md.
-import { Device, LessonProgress, lessons, mountNotebook, projects, showDrafts, type StepName } from "@jacquard-engine/studio";
+import { Device, LessonProgress, lessons, mountNotebook, projects, showDrafts, type StepName } from "@lasse-engine/studio";
 
 showDrafts(); // here you see everything that is written; the public site only shows it with ?preview=on
 

@@ -1,5 +1,5 @@
-import { mountEditor } from "@jacquard-engine/editor";
-import { mountGamesList, mountStudio } from "@jacquard-engine/studio";
+import { mountEditor } from "@lasse-engine/editor";
+import { mountGamesList, mountStudio } from "@lasse-engine/studio";
 import { mountLesson } from "./lesson";
 import { mountNotebookPage } from "./notebook";
 import { mountProject } from "./project";

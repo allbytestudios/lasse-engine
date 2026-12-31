@@ -1,6 +1,6 @@
 // Everything a page needs to show lessons: see docs/LESSONS.md.
-export { course, drafts, lessons, programming101, projects, showDrafts } from "@jacquard-engine/lessons";
-export type * from "@jacquard-engine/lessons";
+export { course, drafts, lessons, programming101, projects, showDrafts } from "@lasse-engine/lessons";
+export type * from "@lasse-engine/lessons";
 export type { CheckOutcome } from "./judge";
 export type { Problem, ProgramResult } from "./program";
 export { mountCodeBox, type CodeBox, type CodeBoxOptions } from "./code-box";

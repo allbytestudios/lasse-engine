@@ -1,5 +1,5 @@
 {
-  "name": "jacquard-engine",
+  "name": "lasse-engine",
   "private": true,
   "description": "Lasse Engine: a TypeScript-first 2D game engine that is built in the browser and played in the browser.",
   "license": "MIT",

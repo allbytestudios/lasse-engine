@@ -1,4 +1,4 @@
-import { openRecords, type Records } from "@jacquard-engine/studio/src/tools";
+import { openRecords, type Records } from "@lasse-engine/studio/src/tools";
 import type { NotebookStore, Saved } from "./session";
 
 /** Keeps what people do in memory only. */

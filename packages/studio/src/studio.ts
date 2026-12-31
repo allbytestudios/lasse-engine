@@ -1,7 +1,7 @@
 import "@awesome.me/webawesome/dist/components/radio/radio.js";
 import "@awesome.me/webawesome/dist/components/radio-group/radio-group.js";
-import { guides } from "@jacquard-engine/games/guides";
-import { gameSources } from "@jacquard-engine/games/sources";
+import { guides } from "@lasse-engine/games/guides";
+import { gameSources } from "@lasse-engine/games/sources";
 import {
   ArrowDownToLine, ArrowLeft, ArrowUpFromLine, BookOpen, Bug, CircleQuestionMark, ListChecks, PanelLeft, Play, Redo2, RotateCcw,
   StepBack, StepForward, X,

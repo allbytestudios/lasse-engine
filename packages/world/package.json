@@ -1,15 +1,15 @@
 {
-  "name": "@jacquard-engine/world",
+  "name": "@lasse-engine/world",
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "dependencies": {
-    "@jacquard-engine/assets": "0.1.0",
-    "@jacquard-engine/audio": "0.1.0",
-    "@jacquard-engine/core": "0.1.0",
-    "@jacquard-engine/render": "0.1.0",
-    "@jacquard-engine/wasm": "0.1.0"
+    "@lasse-engine/assets": "0.1.0",
+    "@lasse-engine/audio": "0.1.0",
+    "@lasse-engine/core": "0.1.0",
+    "@lasse-engine/render": "0.1.0",
+    "@lasse-engine/wasm": "0.1.0"
   }
 }

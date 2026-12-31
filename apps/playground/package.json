@@ -1,15 +1,15 @@
 {
-  "name": "@jacquard-engine/playground",
+  "name": "@lasse-engine/playground",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@jacquard-engine/assets": "0.1.0",
-    "@jacquard-engine/core": "0.1.0",
-    "@jacquard-engine/editor": "0.1.0",
-    "@jacquard-engine/notebook": "0.1.0",
-    "@jacquard-engine/studio": "0.1.0",
-    "@jacquard-engine/workspace": "0.1.0",
-    "@jacquard-engine/world": "0.1.0"
+    "@lasse-engine/assets": "0.1.0",
+    "@lasse-engine/core": "0.1.0",
+    "@lasse-engine/editor": "0.1.0",
+    "@lasse-engine/notebook": "0.1.0",
+    "@lasse-engine/studio": "0.1.0",
+    "@lasse-engine/workspace": "0.1.0",
+    "@lasse-engine/world": "0.1.0"
   }
 }

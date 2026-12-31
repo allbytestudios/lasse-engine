@@ -36,7 +36,7 @@ One list, `project.json`. `readProject` checks it, and every mistake says where 
 ## 2. Showing it
 
 ```ts
-import { mountWorkspace, notebooks, readProject } from "@jacquard-engine/workspace";
+import { mountWorkspace, notebooks, readProject } from "@lasse-engine/workspace";
 
 const workspace = mountWorkspace(parent, {
   project: readProject(list),

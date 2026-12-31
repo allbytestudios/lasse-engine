@@ -1,4 +1,4 @@
-import type { GameGuide } from "@jacquard-engine/games/guides";
+import type { GameGuide } from "@lasse-engine/games/guides";
 import { element } from "../ui";
 import type { Page } from "./panel";
 

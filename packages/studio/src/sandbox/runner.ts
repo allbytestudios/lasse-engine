@@ -1,5 +1,5 @@
 // Runs inside the sandboxed frame: receives the learner's code and starts the game with it.
-import { games } from "@jacquard-engine/games";
+import { games } from "@lasse-engine/games";
 import { describe, Recorder } from "../debug/recorder";
 import type { FrameMessage, RunRequest, StudioMessage } from "./messages";
 

@@ -1,5 +1,5 @@
 // A project as one file, to keep a copy of or to give to someone.
-import { FileError, World, type NodeFile, type ProjectFile } from "@jacquard-engine/world";
+import { FileError, World, type NodeFile, type ProjectFile } from "@lasse-engine/world";
 import { freeName, type Project } from "./project";
 
 const FORMAT = "jacquard-project";
@@ -18,7 +18,7 @@ export async function readProject(text: string): Promise<Project> {
   } catch {
     throw new Error("This file isn't JSON, so it isn't a project.");
   }
-  if (data?.format !== FORMAT) throw new Error("This isn't a project of Jacquard.");
+  if (data?.format !== FORMAT) throw new Error("This isn't a project of Lasse Engine.");
   if (data.version !== 1) throw new Error(`This project has version ${JSON.stringify(data.version)}, and this editor reads version 1.`);
   const { format: _, version: __, pictures = {}, ...files } = data as { pictures?: Record<string, string> } & Record<string, unknown>;
   const project: Project = { files: { animations: {}, scenes: {}, ...files } as ProjectFile, pictures };

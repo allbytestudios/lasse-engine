@@ -1,5 +1,5 @@
-import { heldDirection, stepToward, type Direction, type Point } from "@jacquard-engine/core";
-import { Area, Script, Walk, type AnyNode, type Character, type Node } from "@jacquard-engine/world";
+import { heldDirection, stepToward, type Direction, type Point } from "@lasse-engine/core";
+import { Area, Script, Walk, type AnyNode, type Character, type Node } from "@lasse-engine/world";
 
 /**
  * A script to start from, not a part of the engine: it only uses what every script can use. Leads to another room. It needs an Area called `entry`, where someone walks in. With an Area called `near`, the node `picture` only shows while someone is there,

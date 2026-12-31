@@ -1,6 +1,6 @@
 // A dummy project with several files, for trying the frame around them. Open it at `#project`.
-import { browserStore, wordsFrom } from "@jacquard-engine/notebook";
-import { forgetWorkspace, mountWorkspace, notebooks, readProject } from "@jacquard-engine/workspace";
+import { browserStore, wordsFrom } from "@lasse-engine/notebook";
+import { forgetWorkspace, mountWorkspace, notebooks, readProject } from "@lasse-engine/workspace";
 import dummy from "./dummy.jnote?raw";
 import other from "./other.jnote?raw";
 import list from "./project.json";

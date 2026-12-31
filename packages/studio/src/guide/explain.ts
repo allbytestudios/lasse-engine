@@ -1,4 +1,4 @@
-import type { GameGuide } from "@jacquard-engine/games/guides";
+import type { GameGuide } from "@lasse-engine/games/guides";
 import { lineOf, type FunctionInfo } from "../outline";
 
 /** What the guide knows about a place in the code. */

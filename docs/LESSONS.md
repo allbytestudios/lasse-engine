@@ -21,7 +21,7 @@ something that isn't here, ask for it rather than working around it: other pages
 place. All of it comes from the studio, also from the built `studio.js`.
 
 ```ts
-import { Device, LessonProgress, mountNotebook } from "@jacquard-engine/studio";
+import { Device, LessonProgress, mountNotebook } from "@lasse-engine/studio";
 
 const progress = await LessonProgress.open((await Device.open()).progress());
 const notebook = mountNotebook(parent, "D2", {
@@ -149,7 +149,7 @@ A host that wants to save elsewhere can pass its own `{ load(), save(id, topic) 
 `withEarlier` lets a notebook go on from what someone did in the old lesson with the same id: passed tasks, and their changed programs. It only reads the old progress.
 
 ```ts
-import { withEarlier } from "@jacquard-engine/studio/src/lessons/earlier";
+import { withEarlier } from "@lasse-engine/studio/src/lessons/earlier";
 const store = withEarlier(await browserStore(device.person?.id), device.progress(), versions);
 ```
 

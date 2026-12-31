@@ -1,5 +1,5 @@
-import { Emitter, Random, Timers } from "@jacquard-engine/core";
-import { Core, Happened } from "@jacquard-engine/wasm";
+import { Emitter, Random, Timers } from "@lasse-engine/core";
+import { Core, Happened } from "@lasse-engine/wasm";
 import { buildNode, buildScene, changeNode } from "./build";
 import { Controls, type Keys } from "./controls";
 import { FileError, list, named, number, object, only, text, wholeNumber, yesNo, type AnimationFile, type ProjectFile, type SheetFile } from "./files";

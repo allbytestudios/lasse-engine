@@ -1,4 +1,4 @@
-import { Draw } from "@jacquard-engine/wasm";
+import { Draw } from "@lasse-engine/wasm";
 import { describe, expect, it } from "vitest";
 import { Area, Backdrop, Camera, Character, Script, Sprite, Walk, World, lookAt, type NodeFile, type ProjectFile, type Scripts } from ".";
 import { sheetsIn } from "./needs";

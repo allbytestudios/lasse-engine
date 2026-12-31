@@ -1,5 +1,5 @@
-import { isFacing } from "@jacquard-engine/core";
-import { Area, Script, Sprite, Walk, type Character, type Node } from "@jacquard-engine/world";
+import { isFacing } from "@lasse-engine/core";
+import { Area, Script, Sprite, Walk, type Character, type Node } from "@lasse-engine/world";
 
 /** Opens once, for someone who stands in front of it and faces it. */
 export class Chest extends Script<Node, { opened: Character }> {

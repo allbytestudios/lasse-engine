@@ -1,7 +1,7 @@
 // A sheet, enlarged, with the lines where it is cut. Either to mark the feet, or to pick frames.
-import { cellBox, cellSize } from "@jacquard-engine/core";
-import { button, element } from "@jacquard-engine/studio/src/ui";
-import type { SheetFile } from "@jacquard-engine/world";
+import { cellBox, cellSize } from "@lasse-engine/core";
+import { button, element } from "@lasse-engine/studio/src/ui";
+import type { SheetFile } from "@lasse-engine/world";
 import { ZoomIn, ZoomOut } from "lucide";
 import type { Picture } from "./pictures";
 

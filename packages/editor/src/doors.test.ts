@@ -1,4 +1,4 @@
-import { Walk, World } from "@jacquard-engine/world";
+import { Walk, World } from "@lasse-engine/world";
 import { describe, expect, it } from "vitest";
 import { arrivalAt, connect, door, doorsIn, exit, isDoor, redirect, roomsWithDoorTo, setWay, wayOf } from "./doors";
 import { addObject, renameObject, shapesOf } from "./objects";

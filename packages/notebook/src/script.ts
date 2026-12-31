@@ -1,5 +1,5 @@
 // Turns a program of a notebook into a script for the sandbox, and reads what comes back.
-import { neededPrograms, compile } from "@jacquard-engine/studio/src/tools";
+import { neededPrograms, compile } from "@lasse-engine/studio/src/tools";
 import { read } from "./read";
 import { parse, parseExpressionAt, type Expression, type ModuleDeclaration, type Node, type Pattern, type Statement } from "acorn";
 import { transform } from "sucrase";

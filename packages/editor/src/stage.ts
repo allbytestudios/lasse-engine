@@ -1,7 +1,7 @@
 // A place to look at something enlarged and to drag things in it. Positions are pixels of the pictures.
-import { cellBox } from "@jacquard-engine/core";
-import { button, element } from "@jacquard-engine/studio/src/ui";
-import type { SheetFile } from "@jacquard-engine/world";
+import { cellBox } from "@lasse-engine/core";
+import { button, element } from "@lasse-engine/studio/src/ui";
+import type { SheetFile } from "@lasse-engine/world";
 import { Maximize, ZoomIn, ZoomOut } from "lucide";
 import type { ObjectPicture } from "./objects";
 import type { Picture } from "./pictures";

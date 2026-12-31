@@ -1,8 +1,8 @@
-import type { Block, ChoiceTask, GlossaryEntry, Lesson, PredictTask, Project, ProjectStep, Task, TypeCheck, WriteTask } from "@jacquard-engine/lessons";
-import { element } from "@jacquard-engine/studio/src/parts";
+import type { Block, ChoiceTask, GlossaryEntry, Lesson, PredictTask, Project, ProjectStep, Task, TypeCheck, WriteTask } from "@lasse-engine/lessons";
+import { element } from "@lasse-engine/studio/src/parts";
 import { mountCodeBox, type CodeBox, type ProgramAbove } from "./code-box";
 import { changeId, explainIds, type LessonProgress } from "./progress";
-import { explainError, explainTypeError, type TypeProblem } from "@jacquard-engine/studio/src/tools";
+import { explainError, explainTypeError, type TypeProblem } from "@lasse-engine/studio/src/tools";
 import { gameAbove } from "./tables";
 import { rich } from "./rich";
 import type { ProgramResult } from "./program";

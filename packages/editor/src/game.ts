@@ -1,8 +1,8 @@
 // Runs a scene in a dialog, with the engine itself, and can draw the shapes over it.
 import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
-import { walkingKeys } from "@jacquard-engine/core";
-import { element } from "@jacquard-engine/studio/src/ui";
-import { Area, showGame, Walk, type AnyNode, type GameOptions, type GameView, type ProjectFile } from "@jacquard-engine/world";
+import { walkingKeys } from "@lasse-engine/core";
+import { element } from "@lasse-engine/studio/src/ui";
+import { Area, showGame, Walk, type AnyNode, type GameOptions, type GameView, type ProjectFile } from "@lasse-engine/world";
 import { switchField } from "./fields";
 import { Door } from "./starter/door";
 import { turned, type ObjectShape } from "./objects";

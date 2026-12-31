@@ -1,10 +1,10 @@
 // Playing a milestone's game with the learner's own program. What differs from game to game is in tables.ts.
-import type { Project } from "@jacquard-engine/lessons";
+import type { Project } from "@lasse-engine/lessons";
 import { parse } from "acorn";
 import { Play } from "lucide";
 import { transform } from "sucrase";
-import { compile, explainError } from "@jacquard-engine/studio/src/tools";
-import { button, element } from "@jacquard-engine/studio/src/parts";
+import { compile, explainError } from "@lasse-engine/studio/src/tools";
+import { button, element } from "@lasse-engine/studio/src/parts";
 import { missingVariable } from "./judge";
 import type { Problem } from "./program";
 import { rich } from "./rich";

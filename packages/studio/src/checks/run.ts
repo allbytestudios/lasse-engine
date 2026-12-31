@@ -1,4 +1,4 @@
-import type { Check } from "@jacquard-engine/games/guides";
+import type { Check } from "@lasse-engine/games/guides";
 import { describe } from "../debug/recorder";
 
 /** How one check went. */

@@ -1,4 +1,4 @@
-import type { ProgramUse } from "@jacquard-engine/lessons";
+import type { ProgramUse } from "@lasse-engine/lessons";
 import { parse, type Node } from "acorn";
 import { transform } from "sucrase";
 

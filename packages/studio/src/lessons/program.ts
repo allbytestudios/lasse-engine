@@ -1,9 +1,9 @@
-import type { Plain } from "@jacquard-engine/lessons";
+import type { Plain } from "@lasse-engine/lessons";
 import { parse, type Pattern } from "acorn";
 import { transform } from "sucrase";
 import program from "../generated/program";
 import { read } from "./read";
-import { neededPrograms } from "@jacquard-engine/studio/src/tools";
+import { neededPrograms } from "@lasse-engine/studio/src/tools";
 
 export interface Problem {
   message: string;

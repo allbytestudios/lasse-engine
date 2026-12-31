@@ -1,5 +1,5 @@
 // The files of a project, as plain JSON. They come from people and from the editor, so everything is checked when it is read.
-import type { Point } from "@jacquard-engine/core";
+import type { Point } from "@lasse-engine/core";
 import type { TalkFile } from "./talk";
 
 /** A picture with one cell or a grid of them. */

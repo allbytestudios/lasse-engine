@@ -1,5 +1,5 @@
-import type { AssetManifest } from "@jacquard-engine/assets";
-import { synthesize, type Note } from "@jacquard-engine/audio";
+import type { AssetManifest } from "@lasse-engine/assets";
+import { synthesize, type Note } from "@lasse-engine/audio";
 
 export const COLORS = { background: "#14213d", text: "#f4f1de", X: "#ff6b6b", O: "#4ecdc4", win: "#ffd166" };
 

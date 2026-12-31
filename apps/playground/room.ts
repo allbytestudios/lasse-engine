@@ -1,7 +1,7 @@
-import type { AssetManifest } from "@jacquard-engine/assets";
-import { synthesize } from "@jacquard-engine/audio";
-import { Door } from "@jacquard-engine/editor/src/starter/door";
-import { showGame, Walk, World, type GameView, type ProjectFile } from "@jacquard-engine/world";
+import type { AssetManifest } from "@lasse-engine/assets";
+import { synthesize } from "@lasse-engine/audio";
+import { Door } from "@lasse-engine/editor/src/starter/door";
+import { showGame, Walk, World, type GameView, type ProjectFile } from "@lasse-engine/world";
 import chest from "./room/chest.json";
 import { Chest } from "./room/chest";
 import door from "./room/door.json";

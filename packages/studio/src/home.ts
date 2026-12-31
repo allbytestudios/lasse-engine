@@ -1,5 +1,5 @@
 import "@awesome.me/webawesome/dist/components/card/card.js";
-import { gameSources } from "@jacquard-engine/games/sources";
+import { gameSources } from "@lasse-engine/games/sources";
 import { Hash, Play } from "lucide";
 import { button, element, icon } from "./ui";
 

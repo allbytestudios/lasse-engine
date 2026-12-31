@@ -1,4 +1,4 @@
-import { Emitter, type Point } from "@jacquard-engine/core";
+import { Emitter, type Point } from "@lasse-engine/core";
 import { named, number, object, only, text, type SoundFile } from "./files";
 import { Sound, type AnyNode } from "./nodes";
 import type { World } from "./world";

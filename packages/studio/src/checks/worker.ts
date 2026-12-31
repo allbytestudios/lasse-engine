@@ -1,5 +1,5 @@
 // Runs in a Web Worker inside a sandboxed frame. The learner's function follows this code as a call to `__jqCheck`.
-import { guides } from "@jacquard-engine/games/guides";
+import { guides } from "@lasse-engine/games/guides";
 import { runChecks } from "./run";
 
 type Module = (require: () => unknown, exports: Record<string, unknown>, finished: unknown) => void;

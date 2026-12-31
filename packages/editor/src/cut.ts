@@ -1,5 +1,5 @@
 // Finds out how a picture is probably cut into frames, by looking at its see-through parts.
-import { cellBox, cellSize, type Box, type Grid, type Size } from "@jacquard-engine/core";
+import { cellBox, cellSize, type Box, type Grid, type Size } from "@lasse-engine/core";
 
 /** A picture's pixels: red, green, blue and how solid it is, as in ImageData. */
 export interface Pixels extends Size { data: Uint8ClampedArray }

@@ -4,7 +4,7 @@ import { setDiagnostics } from "@codemirror/lint";
 import { EditorState, RangeSet, StateEffect, StateField, type Extension, type TransactionSpec } from "@codemirror/state";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { Decoration, EditorView, gutter, GutterMarker, hoverTooltip, keymap, type DecorationSet } from "@codemirror/view";
-import type { SourceFile } from "@jacquard-engine/games/sources";
+import type { SourceFile } from "@lasse-engine/games/sources";
 import { basicSetup } from "codemirror";
 import type { Place } from "./guide/explain";
 import { redLine } from "./errors";

@@ -1,8 +1,8 @@
 // Asks which row of which sheet has which direction, and makes the animations of all eight at once.
 import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
-import type { Direction } from "@jacquard-engine/core";
-import { element } from "@jacquard-engine/studio/src/ui";
-import type { AnimationFile } from "@jacquard-engine/world";
+import type { Direction } from "@lasse-engine/core";
+import { element } from "@lasse-engine/studio/src/ui";
+import type { AnimationFile } from "@lasse-engine/world";
 import { isEmptyCell } from "./cut";
 import { nameField, selectField } from "./fields";
 import type { Pictures } from "./pictures";

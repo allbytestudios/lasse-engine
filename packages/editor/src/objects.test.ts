@@ -1,4 +1,4 @@
-import { World, type NodeFile } from "@jacquard-engine/world";
+import { World, type NodeFile } from "@lasse-engine/world";
 import { describe, expect, it } from "vitest";
 import { readProject, writeProject } from "./file";
 import {

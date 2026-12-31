@@ -1,5 +1,5 @@
-import { glossary, type GlossaryEntry } from "@jacquard-engine/lessons";
-import { wordsFrom, type Explained } from "@jacquard-engine/notebook/src/words";
+import { glossary, type GlossaryEntry } from "@lasse-engine/lessons";
+import { wordsFrom, type Explained } from "@lasse-engine/notebook/src/words";
 
 export type { Explained };
 type Names = Record<string, GlossaryEntry>;

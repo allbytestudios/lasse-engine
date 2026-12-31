@@ -45,7 +45,7 @@ export function parts(signature: string): { given: { name: string; type: string 
 
 /**
  * Which of `files` each file imports, by path. A folder counts as all of its files, and a package such as
- * "@jacquard-engine/core" is listed under its short name, "core".
+ * "@lasse-engine/core" is listed under its short name, "core".
  */
 export function imports(files: { path: string; source: string }[]): Map<string, string[]> {
   return new Map(files.map(({ path, source }) => {

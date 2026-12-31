@@ -1,5 +1,5 @@
 // A room with everything in it, to place and move things.
-import { stepToward, type Direction } from "@jacquard-engine/core";
+import { stepToward, type Direction } from "@lasse-engine/core";
 import { around, visiblePart, type ObjectShape } from "./objects";
 import { COLORS, paintShape } from "./paint-shapes";
 import { SCREEN, type Camera, type Drawn } from "./rooms";

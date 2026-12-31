@@ -1,9 +1,9 @@
 // An object is a small scene of its own: a picture with the shapes that belong to it, such as a table or a person. These functions read and change it.
-import type { NodeFile, SheetFile } from "@jacquard-engine/world";
+import type { NodeFile, SheetFile } from "@lasse-engine/world";
 import type { Pixels } from "./cut";
 import { change, eachNode, freeName, type Project } from "./project";
 import { boundsOf, scaleForm, type Bounds, type Form, type Place } from "./shapes";
-import { cellBox } from "@jacquard-engine/core";
+import { cellBox } from "@lasse-engine/core";
 
 /** What a shape is for: it blocks, it notices who is in it, or it is where a character touches the floor. */
 export type Purpose = "solid" | "area" | "feet";

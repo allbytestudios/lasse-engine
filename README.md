@@ -14,24 +14,24 @@ A TypeScript-first **2D** game engine that is **built in the browser and played 
 
 > Status: early, and everything can still change. [docs/engine/README.md](docs/engine/README.md) says what is built, what isn't, and which problems are known.
 
-Until the end of 2026 it was called Jacquard Engine. The packages below still have that name and will be renamed together. None of them is on npm yet.
+Until the end of 2026 it was called Jacquard Engine. None of the packages below is on npm yet.
 
 ## Packages
 
 | Package | What it is |
 |---|---|
-| `@jacquard-engine/core` | Game loop, scenes, game objects, events, timers, input, saving |
-| `@jacquard-engine/render` | 2D drawing through PixiJS, behind Lasse's own interface |
-| `@jacquard-engine/audio` | Sound effects and music |
-| `@jacquard-engine/assets` | Loads graphics, sounds and music by name (stock defaults; uploads later) |
-| `@jacquard-engine/wasm` | The core in WebAssembly: node tree, collision, animation, drawing order |
-| `@jacquard-engine/world` | Nodes, scripts and scenes from JSON files, on top of the core |
-| `@jacquard-engine/editor` | The visual editor: sprite sheets, animations, collision shapes and rooms |
-| `@jacquard-engine/studio` | The in-browser editor, compiler and sandboxed test runner |
-| `@jacquard-engine/notebook` | Notebooks: files, running, tests, and showing them on a page |
-| `@jacquard-engine/workspace` | The frame around a project: files, tabs and breadcrumbs |
-| `@jacquard-engine/lessons` | Coding lessons, as plain data |
-| `@jacquard-engine/games` | Ready-made games split into functions to write, with hidden tests |
+| `@lasse-engine/core` | Game loop, scenes, game objects, events, timers, input, saving |
+| `@lasse-engine/render` | 2D drawing through PixiJS, behind Lasse's own interface |
+| `@lasse-engine/audio` | Sound effects and music |
+| `@lasse-engine/assets` | Loads graphics, sounds and music by name (stock defaults; uploads later) |
+| `@lasse-engine/wasm` | The core in WebAssembly: node tree, collision, animation, drawing order |
+| `@lasse-engine/world` | Nodes, scripts and scenes from JSON files, on top of the core |
+| `@lasse-engine/editor` | The visual editor: sprite sheets, animations, collision shapes and rooms |
+| `@lasse-engine/studio` | The in-browser editor, compiler and sandboxed test runner |
+| `@lasse-engine/notebook` | Notebooks: files, running, tests, and showing them on a page |
+| `@lasse-engine/workspace` | The frame around a project: files, tabs and breadcrumbs |
+| `@lasse-engine/lessons` | Coding lessons, as plain data |
+| `@lasse-engine/games` | Ready-made games split into functions to write, with hidden tests |
 
 ## Development
 

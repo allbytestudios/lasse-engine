@@ -1,4 +1,4 @@
-import { directionOf, heldDirection, type Direction, type Point } from "@jacquard-engine/core";
+import { directionOf, heldDirection, type Direction, type Point } from "@lasse-engine/core";
 import { AnimatedSprite, type Character } from "./nodes";
 import { Script } from "./script";
 

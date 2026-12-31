@@ -1,5 +1,5 @@
 {
-  "name": "@jacquard-engine/editor",
+  "name": "@lasse-engine/editor",
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
@@ -7,12 +7,12 @@
   "types": "src/index.ts",
   "dependencies": {
     "@awesome.me/webawesome": "^3.16.0",
-    "@jacquard-engine/core": "0.1.0",
-    "@jacquard-engine/studio": "0.1.0",
-    "@jacquard-engine/world": "0.1.0",
+    "@lasse-engine/core": "0.1.0",
+    "@lasse-engine/studio": "0.1.0",
+    "@lasse-engine/world": "0.1.0",
     "lucide": "^1.96.0"
   },
   "devDependencies": {
-    "@jacquard-engine/wasm": "0.1.0"
+    "@lasse-engine/wasm": "0.1.0"
   }
 }

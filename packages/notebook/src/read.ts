@@ -1,6 +1,6 @@
 import { parse, type Node } from "acorn";
 import { transform } from "sucrase";
-import { compile, type CompileResult } from "@jacquard-engine/studio/src/tools";
+import { compile, type CompileResult } from "@lasse-engine/studio/src/tools";
 
 type Operator = "and" | "or" | "not";
 const SIGNS: Record<Operator, string> = { and: "&&", or: "||", not: "!" };

@@ -1,5 +1,5 @@
-import { Emitter } from "@jacquard-engine/core";
-import { Character, Walk, World, type NodeFile } from "@jacquard-engine/world";
+import { Emitter } from "@lasse-engine/core";
+import { Character, Walk, World, type NodeFile } from "@lasse-engine/world";
 import { describe, expect, it } from "vitest";
 import { Door } from "./door";
 

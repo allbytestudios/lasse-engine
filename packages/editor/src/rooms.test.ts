@@ -1,5 +1,5 @@
-import { Draw } from "@jacquard-engine/wasm";
-import { World, type NodeFile } from "@jacquard-engine/world";
+import { Draw } from "@lasse-engine/wasm";
+import { World, type NodeFile } from "@lasse-engine/world";
 import { describe, expect, it } from "vitest";
 import { addObject, addShape, shapesOf, thing, usesOfObject } from "./objects";
 import { addSheet, emptyProject, type Project } from "./project";

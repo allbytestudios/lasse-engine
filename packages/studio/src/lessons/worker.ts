@@ -1,5 +1,5 @@
 // Runs in a Web Worker inside a sandboxed frame. The learner's program follows this code as a call to `__jqProgram`.
-import { describe } from "@jacquard-engine/studio/src/debug/recorder";
+import { describe } from "@lasse-engine/studio/src/debug/recorder";
 
 const MAX_LINES = 200;
 const MAX_TEXT = 1000;

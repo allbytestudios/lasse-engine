@@ -37,7 +37,7 @@ learn-by-coding, Phaser's openness), all running in a browser tab. The education
 | Assets | A general **asset manager** is planned (default assets make every game playable; users can upload replacements for graphics, sound effects and background music). **Postponed**: v1 uses stock/procedural assets only, but everything loads through the `assets` package by name so replacements can slot in later. |
 | Website | **Its own standalone site**, jacquardacademy.com (decided 2026-12-29, live since that day), in its own repo, which pins one commit of this one. App builds and hosts it, Ward reviews, and this repo owns the content (`docs/LESSONS.md`). **No server accounts**: progress stays in the browser (IndexedDB). Names are optional and only separate people who share a device. |
 | License | **MIT.** |
-| Repo | `allbytestudios/lasse-engine` (public, since 2026-12-31). The old one, `allbytestudios/jacquard-engine`, stays as it is for as long as the website pins a commit of it. **Still under the old name:** the npm names `@jacquard-engine/*`, and what browsers save (the database `jacquard`, `.jacquard.json`). The packages are renamed in one step together with the website. What is saved keeps its name, or people lose their progress. |
+| Repo | `allbytestudios/lasse-engine` (public, since 2026-12-31). The old one, `allbytestudios/jacquard-engine`, stays as it is for as long as the website pins a commit of it. The packages are `@lasse-engine/*`. **Still under the old name, on purpose:** what browsers and people have saved (the database `jacquard`, keys that start with `jacquard:`, `.jacquard.json`). Renaming that would lose their progress. |
 
 ## Packages (planned layout, npm workspaces, source-first `src/index.ts`)
 

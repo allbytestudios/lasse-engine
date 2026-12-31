@@ -1,7 +1,7 @@
-import { course, drafts, glossary, lessons, programming101, projects, revisions, showDrafts, stepNames, topicsOf, type PredictTask, type ProgramCheck, type Task, type WriteTask } from "@jacquard-engine/lessons";
+import { course, drafts, glossary, lessons, programming101, projects, revisions, showDrafts, stepNames, topicsOf, type PredictTask, type ProgramCheck, type Task, type WriteTask } from "@lasse-engine/lessons";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Device, NOBODY } from "./device";
-import { explainError, keys, memoryRecords } from "@jacquard-engine/studio/src/tools";
+import { explainError, keys, memoryRecords } from "@lasse-engine/studio/src/tools";
 import { explainAll, explainAt } from "./explain";
 import { judgeChange, judgePrediction, judgeProgram, writePrediction } from "./judge";
 import { waiting } from "./play";
@@ -9,7 +9,7 @@ import { gameAbove } from "./tables";
 import { openPreview } from "./preview";
 import { parseProgramResult, prepare, type ProgramResult } from "./program";
 import { explainIds, LessonProgress, type TopicRecord } from "./progress";
-import { neededPrograms } from "@jacquard-engine/studio/src/tools";
+import { neededPrograms } from "@lasse-engine/studio/src/tools";
 import { vary } from "./vary";
 
 /** What a visitor sees, before the drafts are added for the other tests. */

@@ -1,10 +1,10 @@
-import { lessons, projects, showDrafts, type PredictTask, type WriteTask } from "@jacquard-engine/lessons";
-import { explainTypeError } from "@jacquard-engine/studio/src/tools";
+import { lessons, projects, showDrafts, type PredictTask, type WriteTask } from "@lasse-engine/lessons";
+import { explainTypeError } from "@lasse-engine/studio/src/tools";
 import { describe, expect, it } from "vitest";
-import libs from "@jacquard-engine/studio/src/generated/type-libs";
+import libs from "@lasse-engine/studio/src/generated/type-libs";
 import { judgeTypes, linesToTry } from "./judge";
-import { neededPrograms } from "@jacquard-engine/studio/src/tools";
-import { createTypeChecker } from "@jacquard-engine/studio/src/types/check";
+import { neededPrograms } from "@lasse-engine/studio/src/tools";
+import { createTypeChecker } from "@lasse-engine/studio/src/types/check";
 
 showDrafts();
 const check = createTypeChecker(libs);

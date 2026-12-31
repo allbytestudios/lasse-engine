@@ -1,5 +1,5 @@
-import { Emitter, type Point } from "@jacquard-engine/core";
-import { Flag, Found, Int, Kind, Num, numberAt, wholeAt } from "@jacquard-engine/wasm";
+import { Emitter, type Point } from "@lasse-engine/core";
+import { Flag, Found, Int, Kind, Num, numberAt, wholeAt } from "@lasse-engine/wasm";
 import type { NodeFile } from "./files";
 import type { AnyScript, ScriptClass } from "./script";
 import type { World } from "./world";

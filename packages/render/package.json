@@ -1,12 +1,12 @@
 {
-  "name": "@jacquard-engine/render",
+  "name": "@lasse-engine/render",
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "dependencies": {
-    "@jacquard-engine/core": "0.1.0",
+    "@lasse-engine/core": "0.1.0",
     "pixi.js": "^8.24.0"
   }
 }

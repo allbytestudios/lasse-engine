@@ -1,9 +1,9 @@
-import type { ChangeTask, ChoiceTask, Plain, PredictTask, ProgramCheck, TypeCheck, WriteTask } from "@jacquard-engine/lessons";
-import { findTypeErrors, runScripts, type TypeProblem } from "@jacquard-engine/studio/src/tools";
+import type { ChangeTask, ChoiceTask, Plain, PredictTask, ProgramCheck, TypeCheck, WriteTask } from "@lasse-engine/lessons";
+import { findTypeErrors, runScripts, type TypeProblem } from "@lasse-engine/studio/src/tools";
 import { judgeChange, judgeChoice, judgePrediction, judgeProgram, judgeTypes, linesToTry, writePrediction, type CheckOutcome } from "./judge";
 import { parseProgramResult, prepare, type Problem, type ProgramResult } from "./program";
 import { read } from "./read";
-import { neededPrograms } from "@jacquard-engine/studio/src/tools";
+import { neededPrograms } from "@lasse-engine/studio/src/tools";
 import { vary } from "./vary";
 
 export interface TaskResult {
