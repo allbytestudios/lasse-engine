@@ -1,6 +1,7 @@
 import { Emitter } from "@lasse-engine/core";
 import type { AnyNode, Character, Node } from "./nodes";
 import type { Numbers, TweenOptions } from "./tweens";
+import type { Steps, StoryOptions } from "./stories";
 import type { TalkOptions } from "./talk";
 import type { World } from "./world";
 
@@ -44,6 +45,21 @@ export abstract class Script<On extends AnyNode = Node, Signals extends object =
    */
   talk(options: TalkOptions): () => void {
     return this.world.talk.start(this, options);
+  }
+
+  /**
+   * Lets things happen one after the other. Each `yield` waits: for seconds, for something that calls what it is given, or for a list of those at once.
+   *
+   *     this.story(function* () {
+   *       yield (then) => walk.to({ x: 40, y: 10 }, { then });
+   *       yield 0.5;
+   *       const answer = yield (then) => ben.talk({ lines: ["Tea?"], choices: ["Yes", "No"], then });
+   *     });
+   *
+   * The player can't do anything else until it is over, unless it is `free`. It is cancelled with its node. Gives a function that cancels it.
+   */
+  story(steps: (this: this) => Steps, options?: StoryOptions): () => void {
+    return this.world.stories.start(this, steps.call(this), options);
   }
 
   /** Once, when the whole scene is there. */

@@ -1,5 +1,6 @@
 export { FileError, type AnimationFile, type NodeFile, type ProjectFile, type SheetFile, type SoundFile } from "./files";
 export { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode, type Limits, type Way } from "./nodes";
+export { browserSaves, readSaved, type Place, type Saved, type Saves } from "./saves";
 export { Script, type AnyScript, type ScriptClass, type Scripts } from "./script";
 export { defaultKeys } from "./default-keys";
 export { lookAt, lookInside, type Inside, type Look, type Says, type Seen } from "./look";
@@ -8,6 +9,7 @@ export { readRecording, type Change, type Entry, type Plain, type Recording } fr
 export { showGame, type GameOptions, type GameView } from "./show";
 export { soundGroups, Sounds, type Heard, type Music, type SoundGroup } from "./sounds";
 export { type FrameFile, type Line, type Shown, type TalkFile, type TalkOptions } from "./talk";
+export { type Steps, type StoryOptions, type Wait } from "./stories";
 export { type Curve, type TweenOptions } from "./tweens";
-export { Walk } from "./walk";
+export { Walk, type WalkOptions } from "./walk";
 export { World, type Keys, type WorldOptions } from "./world";

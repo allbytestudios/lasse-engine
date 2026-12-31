@@ -2,18 +2,21 @@ import type { Random } from "@lasse-engine/core";
 import { Draw } from "@lasse-engine/wasm";
 import { FileError, list, number, object, only, text, wholeNumber, type Values } from "./files";
 import type { AnyNode } from "./nodes";
+import { checkPlace, type Place, type Saved } from "./saves";
 
 /** A value that can be written to a file. */
 export type Plain = string | number | boolean | null | Plain[] | { [key: string]: Plain };
 
 /**
  * Something set from outside, by a tool or a test, and not by playing. It is part of the recording, and shows that a player didn't do it.
+ * `load` goes on with a saved game, for a menu.
  * `set` takes the same properties as a scene file, and settings of scripts: `{ do: "set", node: "things/player", values: { x: 5, scripts: { Walk: { speed: 200 } } } }`.
  */
 export type Change =
   | { do: "set"; node: string; values: { [key: string]: Plain } }
   | { do: "go"; room: string; at?: string }
-  | { do: "remember"; key: string; value: Plain };
+  | { do: "remember"; key: string; value: Plain }
+  | { do: "load"; saved: Saved };
 
 /** What reached the game, and in which step: a key that went down or up, a press, another length of the steps, or a change before that step. */
 export type Entry = [step: number, what: "down" | "up" | "press", action: string] | [step: number, what: "seconds", length: number] | [step: number, what: "change", change: Change];
@@ -28,6 +31,8 @@ export interface Recording {
   screen: { width: number; height: number };
   /** What the game already remembered at the start. */
   memory: { [key: string]: Plain };
+  /** Where the player stood, if it began with a saved game. */
+  place?: Place;
   /** How many steps it has. */
   steps: number;
   entries: Entry[];
@@ -47,12 +52,13 @@ export function readRecording(source: string): Recording {
   }
   const file = object(read, "recording");
   if (file.recording !== 1) throw new FileError("recording", `this is version ${JSON.stringify(file.recording)}, and only version 1 can be read`);
-  only(file, ["recording", "start", "seed", "screen", "memory", "steps", "entries", "marks"], "recording");
+  only(file, ["recording", "start", "seed", "screen", "memory", "place", "steps", "entries", "marks"], "recording");
   text(file.start, "recording, start");
   if (typeof file.seed !== "string") number(file.seed, "recording, seed");
   const screen = object(file.screen, "recording, screen");
   number(screen.width, "recording, screen"), number(screen.height, "recording, screen");
   object(file.memory, "recording, memory");
+  if (file.place !== undefined) checkPlace(file.place, "recording, place");
   const steps = wholeNumber(file.steps, "recording, steps", 0);
   let last = 0;
   for (const [i, value] of list(file.entries, "recording, entries").entries()) {
@@ -72,6 +78,7 @@ function checkChange(change: Values, where: string): void {
   if (change.do === "set") text(change.node, where), object(change.values, where);
   else if (change.do === "go") text(change.room, where), change.at !== undefined && text(change.at, where);
   else if (change.do === "remember") text(change.key, where);
+  else if (change.do === "load") object(change.saved, where);
   else throw new FileError(where, `there is no change ${JSON.stringify(change.do)}`);
 }
 

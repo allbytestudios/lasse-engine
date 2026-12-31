@@ -23,8 +23,8 @@ A trigger is an **area** that notices someone, and a **script** that decides wha
 | Exit with a condition | The script asks before it goes | yes |
 | Exit by pushing against an edge | An area at the edge, and a script that looks at the direction | yes |
 | Chest, switch, bed: walk up, look at it, press a key | Area for the reach, script for key and direction | yes |
-| Only once, also after coming back | `world.memory` with `this.key` | yes; saving it to disk is missing |
-| Conversation or story event by walking in | Area and script. `Walk.locked` keeps the player still | the trigger yes; text box and story commands are missing |
+| Only once, also after coming back | `world.memory` with `this.key` | yes, also in a saved game |
+| Conversation or story event by walking in | Area and script. `Walk.locked` keeps the player still | yes: `Script.story` (`STORIES.md`) |
 | Enemy or event that is armed later | The area is switched on by a script | yes |
 | Two things at once ("player **and** key are here") | Look at who is in the area now | yes |
 | Zone that changes something while you are in it (size, speed, music) | Enter and leave | size and speed yes; music needs the Sound node |
@@ -39,7 +39,7 @@ A trigger is an **area** that notices someone, and a **script** that decides wha
 | Which of its shapes was touched | Signals for each shape | **no**; use two areas |
 | Stop everything except the menu | Pause for a part of the tree | **no** |
 
-**So:** no trigger that we looked at needs something Lasse can't get. What is missing comes from other parts: text, sound, saving, line of sight, story commands and pause.
+**So:** no trigger that we looked at needs something Lasse can't get. What is missing comes from other parts: text in the room, line of sight and pause.
 
 ## To do
 

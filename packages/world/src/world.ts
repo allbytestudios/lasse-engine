@@ -6,8 +6,10 @@ import { FileError, list, named, number, object, only, text, wholeNumber, yesNo,
 import { AnimatedSprite, Area, Camera, Character, Node, Sound, type AnyNode } from "./nodes";
 import type { AnyScript, Scripts } from "./script";
 import { lookOf, plain, type Change as FromOutside, type Plain, type Recording } from "./recording";
+import { readSaved, type Place, type Saved } from "./saves";
 import { Sounds } from "./sounds";
 import { sheetsIn } from "./needs";
+import { Stories } from "./stories";
 import { checkTalk, Talk } from "./talk";
 import { Tweens } from "./tweens";
 import { Walk } from "./walk";
@@ -31,9 +33,11 @@ export interface WorldOptions {
   seed?: string | number;
   /** What the game remembers from the start, such as from a saved game. Plain data. */
   memory?: Readonly<Record<string, Plain>>;
+  /** Goes on with this saved game instead of beginning at `start` with `memory`. */
+  saved?: Saved;
 }
 
-interface Change { scene: string; at: string; who: Character | undefined }
+interface Change { scene: string; at: string; who: Character | undefined; saved?: Saved }
 
 /** A game that is running: its nodes, their scripts, and what they need to know. It draws nothing itself. It says `room` when another room is there,
  * and `differs` when a recording that is played again doesn't give the same game any more. */
@@ -59,9 +63,11 @@ export class World extends Emitter<{ room: string; differs: number }> {
   readonly sound: Sounds;
   /** The conversation that is going on. A script starts one with `Script.talk`. */
   readonly talk: Talk;
+  /** What is happening step by step. A script starts it with `Script.story`. */
+  readonly stories = new Stories((seconds, call) => this.timers.after(seconds, call));
   private count = 0;
   private readonly controls: Controls;
-  private readonly begun: Pick<Recording, "start" | "seed" | "memory">;
+  private readonly begun: Pick<Recording, "start" | "seed" | "memory" | "place">;
   private readonly marks: Recording["marks"] = [];
   private seconds = 0;
   private inStep = false;
@@ -83,14 +89,15 @@ export class World extends Emitter<{ room: string; differs: number }> {
     this.scripts = options.scripts ?? {};
     this.screen = options.screen ?? { width: 0, height: 0 };
     this.random = new Random(options.seed ?? crypto.randomUUID());
-    const memory = plain(options.memory ?? {});
-    this.begun = { start: options.start, seed: this.random.seed, memory: plain(memory) };
+    const saved = options.saved && readSaved(options.saved, this.project), start = saved?.room ?? options.start, place = saved?.player ?? replay?.place;
+    const memory = plain(saved?.memory ?? options.memory ?? {});
+    this.begun = { start, seed: this.random.seed, memory: plain(memory), ...(place && { place: plain(place) }) };
     for (const [key, value] of Object.entries(memory)) this.memory.set(key, value);
     this.controls = new Controls(options.keys ?? noKeys, replay?.entries);
     const { controls } = this;
     controls.begin(0);
-    // Nobody can do anything while the screen goes dark, and during a conversation nothing else.
-    this.keys = { isDown: (action) => !this.next && !this.talk.open && controls.isDown(action), on: controls.on.bind(controls) };
+    // Nobody can do anything while the screen goes dark, and during a conversation or a story nothing else.
+    this.keys = { isDown: (action) => !this.next && !this.talk.open && !this.stories.open && controls.isDown(action), on: controls.on.bind(controls) };
     this.layerNames = list(this.project.layers ?? ["walls", "people"], "layers").map((name) => text(name, "layers"));
     if (this.layerNames.length > 32) throw new FileError("layers", "there can be at most 32");
     this.sheets = Object.keys(object(this.project.sheets, "sheets"));
@@ -99,8 +106,9 @@ export class World extends Emitter<{ room: string; differs: number }> {
     this.sound = new Sounds(this);
     checkTalk(this.project);
     this.talk = new Talk(this.project.talk ?? {}, (sound) => this.sound.play(sound));
-    this.current = options.start;
-    this.top = buildScene(this, options.start, this);
+    this.current = start;
+    this.top = buildScene(this, start, this);
+    if (place) this.put(place, this.top);
     this.startMusic();
     this.startScripts();
     // Finds out who is where and what to draw, before any time has passed.
@@ -142,6 +150,19 @@ export class World extends Emitter<{ room: string; differs: number }> {
     if (this.inStep) throw new Error("prepare is for tools and tests. A script can change the game directly");
     if (this.replaying) throw new Error("this game follows a recording, so nothing can be changed yet");
     this.carryOut(change);
+  }
+
+  /** Whether the game can be saved now. It can't while the room changes, or in the middle of a conversation or a story, because those can't go on from the middle. */
+  get canSave(): boolean { return !this.next && !this.talk.open && !this.stories.open && this.player !== undefined; }
+
+  /**
+   * The room, where the player stands, and everything in `memory`. The rest of the room begins anew, so whatever should stay has to be in `memory`.
+   * `World.open` with `saved`, or `prepare({ do: "load", saved })`, goes on from there.
+   */
+  save(): Saved {
+    const { player } = this;
+    if (!this.canSave || !player) throw new Error("the game can't be saved now. world.canSave says when it can");
+    return plain({ saved: 1, room: this.current, player: { ...player.worldPosition, facing: player.script(Walk).facing }, memory: Object.fromEntries(this.memory) as Saved["memory"] });
   }
 
   /** The first node of the room, with everything in it. */
@@ -211,7 +232,7 @@ export class World extends Emitter<{ room: string; differs: number }> {
     for (const action of pressed) {
       if (this.next) break;
       if (this.talk.open) this.talk.press(action);
-      else this.controls.emit("press", action);
+      else if (!this.stories.open) this.controls.emit("press", action);
     }
     this.timers.advance(dt);
     this.tweens.advance(dt);
@@ -290,6 +311,7 @@ export class World extends Emitter<{ room: string; differs: number }> {
       this.timers.cancel(script);
       this.tweens.cancel(script);
       this.talk.cancel(script);
+      this.stories.cancel(script);
     }
     for (const script of started) {
       script.removed();
@@ -335,6 +357,12 @@ export class World extends Emitter<{ room: string; differs: number }> {
   private carryOut(change: FromOutside): void {
     if (change.do === "set") changeNode(this, this.root.find(change.node), change.values, change.node);
     else if (change.do === "remember") this.memory.set(change.key, plain(change.value));
+    else if (change.do === "load") {
+      const saved = plain(readSaved(change.saved, this.project));
+      // Even in the middle of something: whoever loads a game leaves this one.
+      this.next = { scene: saved.room, at: "", who: undefined, saved };
+      this.talk.cancel();
+    }
     else {
       if (this.next) throw new Error("the room is already changing");
       const who = this.player;
@@ -348,14 +376,18 @@ export class World extends Emitter<{ room: string; differs: number }> {
     return Object.keys(this.scripts).find((name) => this.scripts[name] === script.constructor) ?? script.constructor.name;
   }
 
-  private change({ scene, at, who }: Change): void {
+  private change({ scene, at, who, saved }: Change): void {
     const before = new Set(this.nodes.values()), old = this.top;
     this.next = undefined;
     let top: AnyNode;
+    const memory = new Map(this.memory);
+    if (saved) this.remind(Object.entries(saved.memory));
     try {
       top = buildScene(this, scene, this);
-      if (who) this.arrive(who, top, at);
+      if (saved) this.put(saved.player, top);
+      else if (who) this.arrive(who, top, at);
     } catch (error) {
+      if (saved) this.remind(memory);
       // The player stays in the old room, and nothing half finished stays behind.
       for (const node of [...this.nodes.values()]) if (!before.has(node) && !node.parent) node.remove();
       throw error;
@@ -367,6 +399,19 @@ export class World extends Emitter<{ room: string; differs: number }> {
     this.startScripts();
     this.finish(0);
     this.emit("room", scene);
+  }
+
+  private remind(entries: Iterable<[string, unknown]>): void {
+    this.memory.clear();
+    for (const [key, value] of entries) this.memory.set(key, value);
+  }
+
+  /** Puts the player where a saved game has them. */
+  private put({ x, y, facing }: Place, top: AnyNode): void {
+    const player = playerIn(top);
+    if (!player) throw new Error("a saved game needs a room with a player in it");
+    player.worldPosition = { x, y };
+    player.script(Walk).facing = facing;
   }
 
   private arrive(who: Character, top: AnyNode, at: string): void {
@@ -465,7 +510,7 @@ function firstOf(node: AnyNode, wanted: (node: AnyNode) => boolean): AnyNode | u
 }
 
 const canVisit = (node: AnyNode | undefined): node is Character | Area => node instanceof Character || node instanceof Area;
-const playerIn = (root: AnyNode) => firstOf(root, (node) => node instanceof Character && node.scripts.some((script) => script instanceof Walk)) as Character | undefined;
+const playerIn = (root: AnyNode) => firstOf(root, (node) => node instanceof Character && node.scripts.some((script) => script instanceof Walk && script.player)) as Character | undefined;
 const sortedIn = (root: AnyNode) => firstOf(root, (node) => node.sorted);
 
 function checkSheet(file: SheetFile, where: string): void {
