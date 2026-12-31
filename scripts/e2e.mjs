@@ -1,8 +1,11 @@
 // Tries the built playground in Edge. Run with `npm run e2e`, or after a build
 // `node scripts/e2e.mjs debugs teaches` for only some parts. Screenshots go to the folder in E2E_SHOTS, if set.
 // E2E_SLOW=4 slows the processor down, to find tests that only pass on a fast computer. E2E_FONT=Verdana imitates Linux's wider font.
+// E2E_SOFTWARE=1 draws without the graphics card, like a build machine that has none.
+// E2E_AT_ONCE=1 does one part at a time instead of three, to leave the computer some room.
 // E2E_PORT=4183 uses another port, so that two runs don't get in each other's way.
 import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
@@ -11,9 +14,12 @@ const source = async (path) => (await readFile(`packages/games/src/tictactoe/${p
 const lineOf = (text, part) => text.split("\n").findIndex((line) => line.includes(part)) + 1;
 const PLACE = 0.18, INVALID = 0.3, WIN = 1.1, DRAW = 0.9; // sound effects, by length in seconds
 
+/** No part may take longer than this many seconds. So a run that hangs says where, before the build machine gives up. */
+const LIMIT = 240;
+
 const PORT = Number(process.env.E2E_PORT ?? 4173), SITE = `http://localhost:${PORT}`;
 const server = await preview({ root: "apps/playground", preview: { port: PORT, strictPort: true } });
-const browser = await chromium.launch({ channel: "msedge" });
+const browser = await chromium.launch({ channel: "msedge", args: process.env.E2E_SOFTWARE ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : [] });
 
 /** Where something is, once it has stayed there for a moment. On a slow computer, the page may still be settling. */
 async function settled(locator) {
@@ -28,9 +34,13 @@ async function settled(locator) {
   return last;
 }
 
+/** The pages that each part has opened. One that fails leaves them open, and a game that nobody looks at would slow down the rest. */
+const pagesOfPart = new AsyncLocalStorage();
+
 /** Opens the playground in its own page, with helpers for using it. */
 async function open({ wasm = false } = {}) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  pagesOfPart.getStore()?.push(page);
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
@@ -72,6 +82,8 @@ async function open({ wasm = false } = {}) {
     const box = await canvas.boundingBox();
     await page.mouse.click(box.x + (x / 480) * box.width, box.y + (y / 640) * box.height);
     await page.waitForTimeout(80);
+    // The game hears about it in its next step, which takes longer than that without a graphics card.
+    await inFrame(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   };
   const openFile = (name) => page.getByRole("treeitem", { name, exact: true }).click();
   await canvas.waitFor();
@@ -200,7 +212,7 @@ async function opensFiles() {
   await page.getByRole("tab", { name: "board.ts" }).click();
   await press("Close board.ts");
   await has("getWinningLine");
-  assert.equal(await page.getByRole("tablist", { name: "Open files" }).getByRole("tab").count(), 2);
+  await page.waitForFunction(() => document.querySelectorAll('[role=tablist][aria-label="Open files"] [role=tab]').length === 2);
 
   // Changes survive leaving the game and reloading, until they are reset.
   await write("display.ts", (await source("functions/display.ts")).replace('"Draw!"', '"Nobody wins!"'));
@@ -285,6 +297,7 @@ async function debugs() {
   };
 
   await openFile("turn.ts");
+  await page.locator(".cm-line", { hasText: "const board = placeMark" }).waitFor();
   await addBreakpoint(line);
   await press("Debug");
   await page.getByRole("button", { name: `functions/turn.ts:${line}` }).waitFor();
@@ -1807,7 +1820,8 @@ async function holdKeys(page, find, keys, seconds, during) {
   const play = (time) => game.evaluate(async ({ world, loop }, steps) => {
     for (const end = world.steps + steps; world.steps < end;) {
       const before = world.steps;
-      loop.stepOnce();
+      // Many steps for each drawing: without a graphics card, one drawing takes about a tenth of a second.
+      loop.stepOnce(Math.min(30, end - before));
       // In the dark between two rooms it waits for the pictures.
       if (world.steps === before) await new Promise(requestAnimationFrame);
     }
@@ -2235,16 +2249,22 @@ try {
   // A few at a time, to go easy on memory.
   const next = async () => {
     for (let part = parts.shift(); part; part = parts.shift()) {
+      const start = Date.now(), time = () => `${Math.round((Date.now() - start) / 1000)} s`;
+      const pages = [];
+      let limit;
       try {
-        await part();
-        console.log(`passed  ${part.name}`);
+        await Promise.race([pagesOfPart.run(pages, part), new Promise((_, stop) => { limit = setTimeout(() => stop(new Error(`not finished after ${LIMIT} seconds`)), LIMIT * 1000); })]);
+        console.log(`passed  ${part.name}  ${time()}`);
       } catch (error) {
-        console.log(`FAILED  ${part.name}\n`, error);
+        console.log(`FAILED  ${part.name}  ${time()}\n`, error);
         process.exitCode = 1;
+      } finally {
+        clearTimeout(limit);
+        await Promise.all(pages.map((page) => page.close().catch(() => {})));
       }
     }
   };
-  await Promise.all([next(), next(), next()]);
+  await Promise.all(Array.from({ length: Number(process.env.E2E_AT_ONCE ?? 3) }, next));
 } finally {
   await browser.close();
   await new Promise((resolve) => server.httpServer.close(resolve));
