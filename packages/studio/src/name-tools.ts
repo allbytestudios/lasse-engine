@@ -9,7 +9,8 @@ import { findName, freeNames, shapeBefore, type CodeFile, type FoundName, type N
 import { button, element } from "./ui";
 
 export interface NameToolsOptions {
-  path: string;
+  /** Which of `files` this one is. It is asked again each time, because a file can move. */
+  readonly path: string;
   /** All files that belong together, as they are now. */
   files(): CodeFile[];
   /** Shows a place in one of the files. */
@@ -30,7 +31,8 @@ const LINK = Decoration.mark({ class: "jq-name-link" });
  * used, as Shift+F12 does anywhere. The name at the cursor lights up everywhere in the file. After a dot, it suggests
  * what the value has.
  */
-export function nameTools({ path, files, goTo, above, goAbove, describe }: NameToolsOptions): Extension {
+export function nameTools(options: NameToolsOptions): Extension {
+  const { files, goTo, above, goAbove, describe } = options;
   /** How to get to the name at this position, when it is made in a program above. */
   const wayUp = (view: EditorView, at: number) => {
     const word = view.state.wordAt(at);
@@ -59,7 +61,7 @@ export function nameTools({ path, files, goTo, above, goAbove, describe }: NameT
     /** Lights up the name at the cursor. */
     mark() {
       const { selection, doc } = this.view.state;
-      const found = selection.main.empty && findName([{ path, source: doc.toString() }], path, selection.main.head);
+      const found = selection.main.empty && findName([{ path: options.path, source: doc.toString() }], options.path, selection.main.head);
       const places = found ? [found.made, ...found.uses] : [];
       this.marks = Decoration.set(places.map(({ from, to }): Range<Decoration> => USE.range(from, to)), true);
     }
@@ -67,8 +69,8 @@ export function nameTools({ path, files, goTo, above, goAbove, describe }: NameT
     /** While Ctrl (or Cmd) is held, the name under the mouse looks like a link. */
     hover(event: MouseEvent | KeyboardEvent) {
       const at = "clientX" in event && followsName(event) ? this.view.posAtCoords({ x: event.clientX, y: event.clientY }) : null;
-      const found = at === null ? undefined : findName(files(), path, at);
-      const link = found && [found.made, ...found.uses].find((place) => place.path === path && place.from <= at! && at! <= place.to);
+      const found = at === null ? undefined : findName(files(), options.path, at);
+      const link = found && [found.made, ...found.uses].find((place) => place.path === options.path && place.from <= at! && at! <= place.to);
       if (link?.from === this.link?.from) return;
       this.link = link;
       this.view.dispatch({}); // draws it
@@ -76,14 +78,14 @@ export function nameTools({ path, files, goTo, above, goAbove, describe }: NameT
 
     /** Goes to where a name is made, or from there to where it is used. False when there is no name. */
     follow(at: number, listUses = false): boolean {
-      const found = findName(files(), path, at);
+      const found = findName(files(), options.path, at);
       if (!found) {
         const go = wayUp(this.view, at);
         go?.();
         return go !== undefined;
       }
       const { made } = found;
-      if (listUses || (made.path === path && made.from <= at && at <= made.to)) this.list(found, at);
+      if (listUses || (made.path === options.path && made.from <= at && at <= made.to)) this.list(found, at);
       else goTo(made);
       return true;
     }
@@ -95,7 +97,7 @@ export function nameTools({ path, files, goTo, above, goAbove, describe }: NameT
       const row = (place: NamePlace) => {
         const source = sources.get(place.path)!;
         const before = source.slice(0, place.from).split("\n");
-        const where = `${place.path === path ? "" : `${place.path.split("/").pop()}, `}line ${before.length}`;
+        const where = `${place.path === options.path ? "" : `${place.path.split("/").pop()}, `}line ${before.length}`;
         const node = element("button", "jq-use", element("small", "", where), element("code", "", source.split("\n")[before.length - 1]!.trim()));
         node.type = "button";
         node.addEventListener("click", () => {
@@ -123,7 +125,7 @@ export function nameTools({ path, files, goTo, above, goAbove, describe }: NameT
       mousedown(event, view) {
         if (event.button !== 0 || !followsName(event)) return false;
         const at = view.posAtCoords({ x: event.clientX, y: event.clientY });
-        if (at === null || !(findName(files(), path, at) ?? wayUp(view, at))) return false;
+        if (at === null || !(findName(files(), options.path, at) ?? wayUp(view, at))) return false;
         event.preventDefault();
         return true; // a click follows; the cursor stays where it is until then
       },
@@ -145,7 +147,7 @@ export function nameTools({ path, files, goTo, above, goAbove, describe }: NameT
   return [
     plugin,
     keymap.of([{ key: "F12", run: follow(false), shift: follow(true) }, { key: "Tab", run: acceptCompletion }]),
-    typescriptLanguage.data.of({ autocomplete: (context: CompletionContext) => suggest(context, path, files, above?.() ?? "", describe) }),
+    typescriptLanguage.data.of({ autocomplete: (context: CompletionContext) => suggest(context, options.path, files, above?.() ?? "", describe) }),
   ];
 }
 

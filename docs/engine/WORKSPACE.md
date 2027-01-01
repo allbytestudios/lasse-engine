@@ -105,6 +105,10 @@ With `files` (`PLAYER.md`), and `"names": "files"`, people can arrange the proje
 
 Not yet: undoing a single move or deletion, moving several files at once, pictures and sounds as files, and hints about the structure.
 
+## Following names
+
+Ctrl+click or F12 on a name goes to where it is made, also in another file of the same game, and there it lists where the name is used. It works in ready-made files too. It knows variables, functions, classes and types, and not the properties of something, such as `this.health`. A name from the engine leads to its import. After a dot, it suggests what a value has when its type is in one of the game's files.
+
 ## 4. Ready-made files
 
 A project can come with files that aren't someone's task. They can be read, selected, copied and run, and the files that are someone's own stand out from them.

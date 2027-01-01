@@ -2846,6 +2846,36 @@ async function arrangesFiles() {
   await page.close();
 }
 
+/** Names lead from one file of a game into another, also from ready-made ones. */
+async function followsNames() {
+  const { page, errors, shot } = await open({ wasm: true });
+  await page.goto(`${SITE}/#play`);
+  const files = page.getByRole("navigation", { name: "Files" }), panel = (name) => page.getByRole("tabpanel", { name, exact: true }), chosen = (name) => page.getByRole("tab", { name, exact: true, selected: true });
+  const line = (name) => panel(name).locator(".cm-activeLine").first().textContent();
+  await files.locator('li[data-path="duel.ts"] > .ws-row').click();
+  const use = panel("duel.ts").locator(".cm-line", { hasText: "const damage = damageOf" }).getByText("damageOf", { exact: true });
+  await use.click({ modifiers: ["Control"] });
+  await chosen("rules.ts").waitFor();
+  await page.waitForFunction(() => document.activeElement?.closest(".ws-panel") !== null);
+  assert.match(await line("rules.ts"), /^export function damageOf/);
+  // There it lists where the name is used, in all files, and leads back.
+  await page.keyboard.press("F12");
+  const list = panel("rules.ts").getByRole("dialog").or(panel("rules.ts").locator("[aria-label='Where damageOf is used']")).first();
+  await list.getByText("duel.ts, line").first().waitFor();
+  await list.getByText("fight.ts, line").first().waitFor();
+  await shot("names-used");
+  await list.getByRole("button", { name: /duel\.ts, line/ }).first().click();
+  await chosen("duel.ts").waitFor();
+  assert.match(await line("duel.ts"), /damageOf/);
+  // A file that has moved is still found.
+  await page.evaluate(() => window.play.files.move("rules.ts", "battle/math.ts"));
+  await use.click({ modifiers: ["Control"] });
+  await chosen("math.ts").waitFor();
+  assert.match(await line("math.ts"), /^export function damageOf/);
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 /** A board of squares: with the mouse, a tap, the keyboard alone, and what is drawn on it. */
 async function playsOnABoard() {
   const { page, errors, shot } = await open({ wasm: true });
@@ -2893,6 +2923,27 @@ async function playsOnABoard() {
   await frame.getByRole("button", { name: "Again" }).focus();
   await page.keyboard.press("Enter");
   await choice("Column 2, row 4").waitFor();
+
+  // The same board in a notebook, with a finger. There is no pointing then, and a tap chooses.
+  await files.getByRole("button", { name: "notes.jnote" }).click();
+  const cell = page.getByRole("tabpanel", { name: "notes.jnote", exact: true }).locator(".nb-cell").last();
+  await cell.getByRole("button", { name: "Run", exact: true }).click();
+  const inside = cell.frameLocator("iframe:not([data-starting]):not([data-closing])"), small = inside.locator("canvas");
+  await inside.getByRole("button", { name: "Column 3, row 5" }).waitFor();
+  await small.scrollIntoViewIfNeeded();
+  const place = await settled(small), part = place.width / 640, finger = await page.context().newCDPSession(page);
+  const touch = async (column, row) => {
+    const point = { x: place.x + place.width / 2 + (-110 + (column - 2.5) * 56) * part, y: place.y + place.height / 2 + (row - 2.5) * 56 * part };
+    await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await touch(2, 4);
+  await inside.getByRole("button", { name: "Column 2, row 3" }).waitFor();
+  await touch(1, 2);
+  await inside.getByRole("button", { name: "Column 4, row 2" }).focus();
+  await page.keyboard.press("Enter");
+  await inside.getByRole("button", { name: "Column 6, row 1, den" }).waitFor();
+  await shot("board-notebook");
   assert.deepEqual(errors, []);
   await page.close();
 }
@@ -3212,7 +3263,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [playsByProgram, looksAtNodes, arrangesFiles, keepsReadyMade, playsOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
+  const parts = [playsByProgram, looksAtNodes, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

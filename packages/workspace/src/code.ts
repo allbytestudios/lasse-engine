@@ -10,6 +10,7 @@ import type { FileContext, FileView, Kind } from "./kinds";
 import type { WorkspaceOptions } from "./workspace";
 
 export type Words = Pick<CodeBoxOptions, "words">;
+type Opens = Pick<FileContext, "openFile">;
 
 /** For the bar above a file's text: brings back its first version, and for a ready-made file, says what it is and unlocks it. */
 export function createLock(bench: Bench, path: () => string) {
@@ -49,11 +50,18 @@ export function createLock(bench: Bench, path: () => string) {
 }
 
 /** The text of a file, with its mistakes underlined. Every change goes to the project's files at once. */
-export function mountText(place: HTMLElement, path: string, bench: Bench, options: Words & { onRun(): void; onRefused(): void }): FileView & { focus(): void; moved(file: { path?: string }): void } {
+export function mountText(place: HTMLElement, path: string, bench: Bench, { openFile, ...options }: Words & Opens & { onRun(): void; onRefused(): void }): FileView & { focus(): void; moved(file: { path?: string }): void } {
   const { files } = bench, source = files.textOf(path);
+  // Until they are there, names are only followed in this file.
+  if (path.endsWith(".ts")) files.openWith(path).catch((error: unknown) => console.warn("The other files of this game couldn't be loaded", error));
   const box = mountCodeBox(place, {
     ...options, code: source, label: `Code: ${path}`, bare: true, readOnly: files.isLocked(path),
     onChange: (code) => files.write(path, code),
+    ...(path.endsWith(".ts") && { project: {
+      get path() { return path; },
+      files: () => Object.entries(files.textsWith(path)).flatMap(([one, source]) => (one.endsWith(".ts") ? [{ path: one, source }] : [])),
+      goTo: (to: string, line: number, column: number) => void openFile(`/${to}`, `${line}:${column}`),
+    } }),
     ...(!path.endsWith(".ts") && { read: (code: string) => {
       const mistake = jsonMistake(code);
       return mistake ? { error: mistake.message, ...(mistake.line !== undefined && { line: mistake.line }), plain: true } : {};
@@ -74,9 +82,10 @@ export function mountText(place: HTMLElement, path: string, bench: Bench, option
       box.label = `Code: ${path}`;
     },
     goTo(at) {
-      const { line } = placeIn(box.code, at), lines = box.code.split("\n");
+      // A name, a line, or a line and a column.
+      const [, row, column = "1"] = /^(\d+):(\d+)$/.exec(at) ?? [], { line } = placeIn(box.code, row ?? at), lines = box.code.split("\n");
       if (line === undefined) return false;
-      const from = lines.slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0);
+      const from = lines.slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0) + Math.min(Number(column) - 1, lines[line - 1]!.length);
       box.select(from, from);
       return true;
     },
@@ -87,7 +96,7 @@ export function mountText(place: HTMLElement, path: string, bench: Bench, option
   };
 }
 
-function codeTab(place: HTMLElement, bench: Bench, words: Words, { file, at, openBeside }: FileContext): FileView {
+function codeTab(place: HTMLElement, bench: Bench, words: Words, { file, at, openFile, openBeside }: FileContext): FileView {
   const { files } = bench;
   let path = file.path!;
   const run = () => void bench.sceneFor(path).then((scene) => {
@@ -102,7 +111,7 @@ function codeTab(place: HTMLElement, bench: Bench, words: Words, { file, at, ope
   const tell = (mistake: Mistake | undefined) => {
     news.replaceChildren(...(mistake?.path === path ? [mistake.line === undefined ? mistake.message : `Line ${mistake.line}: ${mistake.message}`] : []));
   };
-  const text = mountText(code, path, bench, { ...words, onRun: run, onRefused: lock.refused }), off = [bench.on("mistake", tell), lock.destroy];
+  const text = mountText(code, path, bench, { ...words, openFile, onRun: run, onRefused: lock.refused }), off = [bench.on("mistake", tell), lock.destroy];
   lock.update(); // its text is open by now
   tell(bench.mistake);
   if (at !== undefined) text.goTo!(at);

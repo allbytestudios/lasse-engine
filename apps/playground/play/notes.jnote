@@ -27,3 +27,11 @@ The rules have tests too. They are in [rules.ts](rules.ts#damageOf):
 armor is subtracted
   expect damageOf(7, 2) === 5
 ```
+
+## On a board
+
+Click a green square, or go through them with Tab and Enter:
+
+```ts
+scene("board/jump", { most: slider(6, 4, 10) });
+```

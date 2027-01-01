@@ -393,6 +393,11 @@ export class Files extends Emitter<{
     return build;
   }
 
+  /** Loads the files of the game that this one belongs to, for `textsWith`. */
+  async openWith(path: string): Promise<void> { await Promise.all(filesOf(folderOf(path, this.paths), this.paths).map((one) => this.open(one))); }
+  /** The texts of the game that this file belongs to, as far as they are open. */
+  textsWith(path: string): Record<string, string> { return this.textsIn(folderOf(path, this.paths)); }
+
   private textsIn(folder: string): Record<string, string> {
     return Object.fromEntries(filesOf(folder, this.paths).flatMap((path) => (this.at(path)!.text === undefined ? [] : [[path, this.at(path)!.text!]])));
   }

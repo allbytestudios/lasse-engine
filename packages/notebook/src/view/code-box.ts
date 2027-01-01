@@ -28,6 +28,8 @@ export interface CodeBoxOptions {
   words?: Words;
   /** Looks for what keeps the code from running, for a red line. `plain` means that the text needs nothing added. */
   read?(code: string): { error: string; line?: number; plain?: boolean } | object;
+  /** The files that this one belongs to, so that names can be followed into them. Without it, it is on its own. */
+  project?: { readonly path: string; files(): { path: string; source: string }[]; goTo(path: string, line: number, column: number): void };
   /** Leaves out the buttons under the code, for a page that has its own. */
   bare?: boolean;
   /** Finds type errors, which are underlined too. Undefined when the code can't be read. */
@@ -138,6 +140,7 @@ export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): Code
     return false; // the editor itself changes nothing
   };
 
+  const ownPath = () => options.project?.path ?? "program.ts";
   const view: EditorView = new EditorView({
     parent: holder,
     state: EditorState.create({
@@ -149,9 +152,16 @@ export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): Code
           { key: "Shift-Enter", run: () => (options.onRunNext?.(), options.onRunNext !== undefined) },
         ])),
         nameTools({
-          path: "program.ts",
-          files: () => [{ path: "program.ts", source: view.state.doc.toString() }],
-          goTo: ({ from, to }) => select(from, to),
+          get path() { return ownPath(); },
+          files() {
+            const here = { path: ownPath(), source: view.state.doc.toString() };
+            return [here, ...(options.project?.files() ?? []).filter(({ path }) => path !== here.path)];
+          },
+          goTo({ path, from, to }) {
+            if (path === ownPath()) return select(from, to);
+            const before = options.project!.files().find((file) => file.path === path)!.source.slice(0, from).split("\n");
+            options.project!.goTo(path, before.length, before.at(-1)!.length + 1);
+          },
           describe: (name) => words?.describe?.(name),
           above: () => above().map((box) => `${box.code}\n`).join(""),
           goAbove(name) {

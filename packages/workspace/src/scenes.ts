@@ -30,7 +30,7 @@ function sceneTab(place: HTMLElement, bench: Bench, words: Words, { file, openFi
   /** Only next to the file, because it isn't about the scene that runs. */
   const lock = createLock(bench, () => path), lockPlace = element("div", "ws-lock", ...lock.nodes);
   function showText(shown: boolean): void {
-    if (shown) text ??= mountText(textPlace, path, bench, { ...words, onRun: () => void run(), onRefused: lock.refused });
+    if (shown) text ??= mountText(textPlace, path, bench, { ...words, openFile, onRun: () => void run(), onRefused: lock.refused });
     textPlace.hidden = lockPlace.hidden = !shown;
     stage.view.hidden = shown;
     sides.setAttribute("aria-pressed", String(shown));
