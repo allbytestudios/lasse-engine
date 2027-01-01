@@ -1,6 +1,6 @@
 # What the game remembers, and who has the keys
 
-State on 2026-12-31: built and tested, in `packages/world` (`facts.ts`, `states.ts`, `control.ts`). Events as data come next and will use all three.
+State on 2026-12-31: built and tested, in `packages/world` (`facts.ts`, `states.ts`, `control.ts`). Events (`EVENTS.md`) use all three.
 
 ## 1. Facts
 
@@ -74,7 +74,6 @@ There is always exactly one owner: `world.keysOf`.
 
 ## 4. Not there yet
 
-- Events as data.
 - Choosing for a dialogue's `once` how long it lasts. It is part of the saved game.
 - Removing what the browser kept of a playthrough whose saved games are all gone. It is small.
 - Fields for facts and states in the editor. It keeps what is in the file, and renames sheets and animations in states too.

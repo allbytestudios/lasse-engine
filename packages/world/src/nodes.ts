@@ -388,10 +388,15 @@ export class Camera extends Node {
   smooth = 0;
   /** It shows nothing beyond these. A room that is smaller than the screen stays in the middle. */
   limits: Limits | undefined;
+  /** Moves only the picture, such as when the ground shakes. */
+  shift: Point = { x: 0, y: 0 };
   private middle: Point | undefined;
 
   /** The place that is in the middle of the screen now. */
-  get center(): Point { return this.middle ?? this.worldPosition; }
+  get center(): Point {
+    const { x, y } = this.middle ?? this.worldPosition;
+    return { x: x + this.shift.x, y: y + this.shift.y };
+  }
 
   /** Goes to where it should be. The world calls this after every update. */
   look(dt: number, player: Point | undefined, screen: { width: number; height: number }): void {

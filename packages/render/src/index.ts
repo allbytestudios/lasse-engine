@@ -64,7 +64,7 @@ export interface Renderer {
   /** `onMissing` hears of a sheet without a picture that should be drawn. */
   layer(sheets: readonly Sheet[], onMissing?: (sheet: number) => void): Layer;
   /** One color over the whole screen, to let it go dark. */
-  cover(color: string): Drawable;
+  cover(color: string): Drawable & { color: string };
   render(): void;
   destroy(): void;
 }
@@ -194,7 +194,13 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
       };
     },
 
-    cover: (color) => drawable(app.stage.addChild(new Graphics().rect(0, 0, options.width, options.height).fill(color))),
+    cover: (color) => {
+      const sheet = app.stage.addChild(new Graphics().rect(0, 0, options.width, options.height).fill("#ffffff")), made = drawable(sheet);
+      const colored = Object.defineProperty(made, "color", { get: () => color, set: (value: string) => { if (value !== color) sheet.tint = color = value; } }) as Drawable & { color: string };
+      sheet.tint = color;
+      colored.alpha = 0;
+      return colored;
+    },
 
     render: () => app.render(),
     destroy: () => {

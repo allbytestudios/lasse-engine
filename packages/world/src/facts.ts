@@ -104,11 +104,14 @@ export class Memory extends Map<string, unknown> {
   /** Something was set since someone last put this back to false. */
   changed = false;
   private readonly unkept = new Set<Lasts>();
+  /** What the engine itself remembers for longer than a save: which events have happened. */
+  private readonly events = new Map<string, Lasts>();
 
-  constructor(project: Pick<ProjectFile, "facts" | "scenes">) {
+  constructor(project: Pick<ProjectFile, "facts" | "scenes" | "events">) {
     super();
     this.facts = readFacts(project);
     for (const [name, scene] of Object.entries(project.scenes)) checkStates(scene, name, this.facts);
+    for (const [name, event] of Object.entries(project.events ?? {})) if (event?.once !== undefined) this.events.set(`event/${name}`, event.once);
     this.begin();
   }
 
@@ -117,7 +120,7 @@ export class Memory extends Map<string, unknown> {
     sameKind(fact, value, `memory, ${name}`);
     if (this.get(name) !== value) {
       this.changed = true;
-      if (fact && fact.lasts !== "save") this.unkept.add(fact.lasts);
+      if (this.lasts(name) !== "save") this.unkept.add(this.lasts(name));
     }
     return super.set(name, value);
   }
@@ -127,7 +130,7 @@ export class Memory extends Map<string, unknown> {
   }
 
   /** How long this is remembered. */
-  lasts(name: string): Lasts { return this.facts?.get(name)?.lasts ?? "save"; }
+  lasts(name: string): Lasts { return this.facts?.get(name)?.lasts ?? this.events.get(name) ?? "save"; }
 
   /** Everything that lasts this long. */
   part(lasts: Lasts): Record<string, unknown> {
@@ -145,8 +148,8 @@ export class Memory extends Map<string, unknown> {
   /** What was kept earlier, without anything that the project has changed since. */
   fitting(values: Readonly<Record<string, unknown>> = {}, lasts: Lasts): Record<string, Plain> {
     return Object.fromEntries(Object.entries(values).filter(([name, value]) => {
-      const fact = this.facts?.get(name);
-      return lasts === "save" ? !fact || fact.lasts === "save" : fact?.lasts === lasts && typeof fact.value === typeof value;
+      if (this.lasts(name) !== lasts) return false;
+      return lasts === "save" || typeof value === typeof (this.facts?.get(name)?.value ?? true);
     })) as Record<string, Plain>;
   }
 

@@ -5,16 +5,21 @@ import { Control, type Hold, type Owner } from "./control";
 import { Controls, type Keys } from "./controls";
 import { checkDialogues, Dialogues } from "./dialogue";
 import { Memory, type Keeper } from "./facts";
+import { Delay } from "./events/commands";
+import { Events, kindsWith } from "./events/events";
+import type { About, CommandKind, ConditionKind, Kinds, TriggerKind } from "./events/parts";
+import { readText } from "./events/texts";
+import { Stage } from "./events/stage";
 import { FileError, list, named, number, object, only, text, wholeNumber, yesNo, type AnimationFile, type ProjectFile, type SheetFile } from "./files";
 import { AnimatedSprite, Area, Camera, Character, Node, Sound, type AnyNode } from "./nodes";
-import type { AnyScript, Scripts } from "./script";
+import { Script, type AnyScript, type Scripts } from "./script";
 import { lookOf, plain, type Change as FromOutside, type Plain, type Recording } from "./recording";
 import { readSaved, type Place, type Saved } from "./saves";
 import { Sounds } from "./sounds";
 import { sheetsIn } from "./needs";
 import { States } from "./states";
 import { Stories } from "./stories";
-import { checkTalk, Talk } from "./talk";
+import { checkTalk, Talk, type Mark } from "./talk";
 import { Tweens } from "./tweens";
 import { Walk } from "./walk";
 
@@ -30,6 +35,10 @@ export interface WorldOptions {
   /** The scene to begin with. */
   start: string;
   scripts?: Scripts;
+  /** What the events of this game can do besides the engine's own commands, by the name that the files use. Each is a class: see `commandWith`. */
+  commands?: Readonly<Record<string, CommandKind>>;
+  triggers?: Readonly<Record<string, TriggerKind>>;
+  conditions?: Readonly<Record<string, ConditionKind>>;
   keys?: Keys;
   /** The size of the screen, so that a camera knows how much it shows. */
   screen?: { width: number; height: number };
@@ -48,8 +57,8 @@ export interface WorldOptions {
 interface Change { scene: string; at: string; who: Character | undefined; saved?: Saved; kept?: Record<string, Plain> }
 
 /** A game that is running: its nodes, their scripts, and what they need to know. It draws nothing itself. It says `room` when another room is there,
- * and `differs` when a recording that is played again doesn't give the same game any more. */
-export class World extends Emitter<{ room: string; differs: number }> {
+ * `event` when one begins or ends, and `differs` when a recording that is played again doesn't give the same game any more. */
+export class World extends Emitter<{ room: string; event: { name: string; what: "begins" | "ends" }; differs: number }> {
   private top!: AnyNode;
   private current: string;
   private next: Change | undefined;
@@ -61,6 +70,11 @@ export class World extends Emitter<{ room: string; differs: number }> {
   readonly memory: Memory;
   /** For the scenes: how things are follows from what the game remembers. */
   readonly states: States;
+  /** What happens in the rooms, from the files of the project. */
+  readonly events: Events;
+  /** All commands, triggers and conditions that events can use. `describe(world.kinds)` says what can be written in a file. */
+  readonly kinds: Kinds;
+  private place!: Stage;
   private run: string;
   private readonly keeper: Keeper | undefined;
   readonly project: ProjectFile;
@@ -116,7 +130,7 @@ export class World extends Emitter<{ room: string; differs: number }> {
     this.controls = new Controls(options.keys ?? noKeys, replay?.entries);
     const { controls } = this;
     controls.begin(0);
-    this.control = new Control(controls, () => this.next !== undefined);
+    this.control = new Control(controls, () => this.next !== undefined, (action) => this.place.emit("press", action));
     const { control } = this;
     // Scripts only see them while they belong to the player.
     this.keys = { isDown: (action) => control.owner === "player" && controls.isDown(action), on: (_, listener) => control.onPress(listener as (action: string) => void) };
@@ -128,12 +142,16 @@ export class World extends Emitter<{ room: string; differs: number }> {
     this.sound = new Sounds(this);
     checkTalk(this.project);
     this.talk = new Talk(this.project.talk ?? {}, (sound) => this.sound.play(sound), () => control.take("talk", (action) => this.talk.press(action)));
-    checkDialogues(this.project, memory.facts);
-    this.dialogues = new Dialogues(this.project, this.memory, this.random, this.talk);
+    this.kinds = kindsWith(options);
+    const about: About = { project: this.project, facts: memory.facts, kinds: this.kinds };
+    checkDialogues(this.project, about);
+    this.dialogues = new Dialogues(this.project, this.memory, this.random, this.talk, (written, who) => this.readLine(written, who, about), (now) => this.place.emit("dialogue", now));
+    this.events = new Events(this, about);
     this.current = start;
     this.top = buildScene(this, start, this);
     this.states.begin();
     if (place) this.put(place, this.top);
+    this.setStage();
     this.startMusic();
     this.startScripts();
     // Finds out who is where and what to draw, before any time has passed.
@@ -150,7 +168,7 @@ export class World extends Emitter<{ room: string; differs: number }> {
    * The same game as in the recording: each `update` does one of its steps, while `replaying` is true. After that the player goes on from there. `differs` says where
    * it isn't the same any more, which means that the project has changed since, or that something in the game doesn't come from its steps, keys and seed.
    */
-  static async replay(options: Pick<WorldOptions, "project" | "scripts" | "keys">, recording: Recording): Promise<World> {
+  static async replay(options: Pick<WorldOptions, "project" | "scripts" | "commands" | "triggers" | "conditions" | "keys">, recording: Recording): Promise<World> {
     const { start, seed, screen, memory, playthrough } = recording;
     return new World(await Core.open(), { ...options, start, seed, screen, memory, ...(playthrough !== undefined && { playthrough }) }, plain(recording));
   }
@@ -195,6 +213,8 @@ export class World extends Emitter<{ room: string; differs: number }> {
     return plain({ saved: 1, room: this.current, player: { ...player.worldPosition, facing: player.script(Walk).facing }, memory: this.memory.part("save") as Saved["memory"], playthrough: this.run });
   }
 
+  /** Where the events of this room happen. */
+  get stage(): Stage { return this.place; }
   /** The first node of the room, with everything in it. */
   get root(): AnyNode { return this.top; }
   /** The name of the scene that the player is in. */
@@ -270,6 +290,7 @@ export class World extends Emitter<{ room: string; differs: number }> {
     if (this.memory.changed && this.keysOf === "player") {
       this.memory.changed = false;
       this.states.update();
+      this.place.emit("changed", undefined);
     }
     this.finish(dt);
   }
@@ -287,6 +308,7 @@ export class World extends Emitter<{ room: string; differs: number }> {
   /** The sheets that this room can show, or while the room changes, the next one. Whoever draws the game needs their pictures. */
   get sheetsNeeded(): Set<string> {
     const { next, project } = this, found = sheetsIn(project, { scene: next?.scene ?? this.current });
+    for (const scene of this.events.addedIn(next?.scene ?? this.current)) sheetsIn(project, { scene }, found);
     // Whoever comes along from another room, and what scripts have added.
     if (next?.who?.file) sheetsIn(project, next.who.file, found);
     if (!next) for (const { file } of this.nodes.values()) if (file) sheetsIn(project, file, found);
@@ -450,6 +472,7 @@ export class World extends Emitter<{ room: string; differs: number }> {
     this.top = top;
     old.remove();
     this.current = scene;
+    this.setStage();
     this.startMusic();
     this.startScripts();
     this.finish(0);
@@ -488,6 +511,23 @@ export class World extends Emitter<{ room: string; differs: number }> {
   private startMusic(): void {
     const node = this.soundNodes.find(({ music, playing }) => music && playing);
     if (node) this.sound.playMusic(node.sound, { volume: node.volume });
+  }
+
+  /** The commands in a text run on the stage, next to the conversation. Only a delay holds the letters up. */
+  private readLine(written: string, who: string | undefined, about: About): { text: string; marks: Mark[] } {
+    const { text, commands } = readText(written, "a line", about, this.memory);
+    return { text, marks: commands.map(({ at, command }) => (command instanceof Delay ? { at, pause: command.seconds } : { at, run: (owner) => {
+      const { stage } = this, named = who === undefined ? undefined : firstOf(this.top, ({ name }) => name === who);
+      // Whoever is called that in the room, or else whoever's script started it.
+      stage.speaker = named ?? (owner instanceof Script && owner !== stage ? owner.node : undefined);
+      stage.aside(command);
+    } })) };
+  }
+
+  /** The events of this room can happen from now on. The stage is the last of all scripts to begin, so an event that starts at once finds everyone ready. */
+  private setStage(): void {
+    this.place = new Stage();
+    this.attach(this.top, this.place);
   }
 
   private startScripts(): void {

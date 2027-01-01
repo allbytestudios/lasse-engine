@@ -24,7 +24,7 @@ A trigger is an **area** that notices someone, and a **script** that decides wha
 | Exit by pushing against an edge | An area at the edge, and a script that looks at the direction | yes |
 | Chest, switch, bed: walk up, look at it, press a key | Area for the reach, script for key and direction | yes |
 | Only once, also after coming back | `world.memory` with `this.key` | yes, also in a saved game |
-| Conversation or story event by walking in | Area and script. The player has no keys meanwhile | yes: `Script.story` (`STORIES.md`) |
+| Conversation or story event by walking in | Area and script. The player has no keys meanwhile | yes: an event in the project (`EVENTS.md`), or `Script.story` (`STORIES.md`) |
 | Enemy or event that is armed later | The area is switched on by a script | yes |
 | Two things at once ("player **and** key are here") | Look at who is in the area now | yes |
 | Zone that changes something while you are in it (size, speed, music) | Enter and leave | size and speed yes; music needs the Sound node |

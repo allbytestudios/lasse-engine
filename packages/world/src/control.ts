@@ -23,7 +23,8 @@ export class Control {
   /** Another number means that the keys have changed hands since. */
   private turn = 0;
 
-  constructor(private readonly controls: Controls, private readonly isLoading: () => boolean) {}
+  /** `first` hears a press before the scripts do, for the events of the room. */
+  constructor(private readonly controls: Controls, private readonly isLoading: () => boolean, private readonly first: (action: string) => void) {}
 
   get owner(): Owner { return this.isLoading() ? "loading" : (this.holders.at(-1)?.name ?? "player"); }
 
@@ -53,8 +54,12 @@ export class Control {
     for (const action of actions) {
       if (this.isLoading() || this.turn !== turn) return;
       const top = this.holders.at(-1);
-      if (top) top.press(action);
-      else this.controls.emit("press", action);
+      if (top) {
+        top.press(action);
+        continue;
+      }
+      this.first(action);
+      if (this.turn === turn) this.controls.emit("press", action);
     }
   }
 

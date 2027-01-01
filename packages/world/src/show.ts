@@ -99,7 +99,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       leaving = false;
       letGo();
     });
-    const drawn = renderer, curtain = renderer.cover(screen.background);
+    const drawn = renderer, shade = renderer.cover(screen.background), curtain = renderer.cover(screen.background);
     const loop = new GameLoop({
       background, ...(onLost && { onLost }),
       update: (dt) => {
@@ -122,6 +122,8 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
         if (camera) layer.lookAt(camera.center.x, camera.center.y, camera.zoom);
         const { rows, count } = world.drawing;
         layer.draw(rows, count);
+        shade.color = world.stage.screen.color;
+        shade.alpha = world.stage.screen.alpha;
         curtain.alpha = world.fade;
         drawn.render();
         box?.draw();

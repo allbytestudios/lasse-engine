@@ -1,8 +1,10 @@
 import type { Random } from "@lasse-engine/core";
 import { FileError, list, named, object, only, text, yesNo, type ProjectFile } from "./files";
 import { checkRemember, checkWhen, isSo, type Memory, type Remember, type When } from "./facts";
+import type { About } from "./events/parts";
+import { readText } from "./events/texts";
 import type { AnyNode } from "./nodes";
-import type { Line, Talk } from "./talk";
+import type { Line, Mark, Talk } from "./talk";
 
 /** Someone who speaks. */
 export interface PersonFile {
@@ -65,7 +67,8 @@ const USUAL = "usual";
 type Files = Pick<ProjectFile, "people" | "dialogues">;
 
 /** For the world: finds the mistakes in the people and dialogues of a project. */
-export function checkDialogues(project: Files, facts: Memory["facts"]): void {
+export function checkDialogues(project: Files, about: About): void {
+  const { facts } = about;
   const people = object(project.people ?? {}, "people");
   for (const [key, value] of Object.entries(people)) {
     const where = `people, ${key}`, person = object(value, where);
@@ -84,7 +87,8 @@ export function checkDialogues(project: Files, facts: Memory["facts"]): void {
       for (const [i, line] of (lines as unknown[]).entries()) {
         const here = `${at}, ${i + 1}`, parts = typeof line === "string" ? { text: line } : object(line, here);
         only(parts, ["text", "who", "mood"], here);
-        if (text(parts.text, `${here}, text`).trim() === "") throw new FileError(here, "it is empty");
+        const said = readText(text(parts.text, `${here}, text`), `${here}, text`, about);
+        if (said.text.trim() === "" && said.commands.length === 0) throw new FileError(here, "it is empty");
         const speaker = parts.who === undefined ? who : text(parts.who, `${here}, who`), person = speaker === undefined ? undefined : named(people, speaker, "person", `${here}, who`) as PersonFile;
         if (parts.mood === undefined) continue;
         const mood = text(parts.mood, `${here}, mood`);
@@ -137,7 +141,11 @@ interface Said { last: string; once: string[] }
 
 /** What people say, from the files of the project. */
 export class Dialogues {
-  constructor(private readonly project: Files, private readonly memory: Memory, private readonly random: Random, private readonly talk: Talk) {}
+  constructor(private readonly project: Files, private readonly memory: Memory, private readonly random: Random, private readonly talk: Talk,
+    /** Makes marks of the commands in a text. `who` is the key of whoever says it. */
+    private readonly read: (text: string, who: string | undefined) => { text: string; marks: Mark[] },
+    /** Hears what happens to a dialogue, for the events of the room. */
+    private readonly tell: (now: { dialogue: string; what: "starts" | "ends" | "does"; does?: string }) => void) {}
 
   /** Whether there is something to say now. */
   has(name: string): boolean {
@@ -163,7 +171,9 @@ export class Dialogues {
           for (const result of [part, choice]) {
             if (!result) continue;
             this.memory.remember(result.remember);
-            if (result.does !== undefined) does?.(result.does);
+            if (result.does === undefined) continue;
+            does?.(result.does);
+            this.tell({ dialogue: name, what: "does", does: result.does });
           }
           // What it does may have cancelled it, or begun to talk itself.
           if (over) return;
@@ -171,10 +181,12 @@ export class Dialogues {
           if (answer) return go(answer, answer.lines, false);
           over = true;
           then?.();
+          this.tell({ dialogue: name, what: "ends" });
         },
       });
     };
     go(remark, lines, true);
+    this.tell({ dialogue: name, what: "starts" });
     return () => {
       if (over) return;
       over = true;
@@ -195,10 +207,10 @@ export class Dialogues {
 
   /** A line as the player sees it: with the name and the picture of who says it. */
   line(line: DialogueLine, usually?: string): Line {
-    const { text, who = usually, mood = USUAL } = typeof line === "string" ? { text: line } : line;
-    if (who === undefined) return { text };
+    const { text: written, who = usually, mood = USUAL } = typeof line === "string" ? { text: line } : line, { text, marks } = this.read(written, who), more = marks.length > 0 ? { marks } : {};
+    if (who === undefined) return { text, ...more };
     const { name, portraits = {} } = named(this.project.people ?? {}, who, "person", "a line"), portrait = portraits[mood];
-    return { text, who: name, ...(portrait !== undefined && { portrait }) };
+    return { text, who: name, ...more, ...(portrait !== undefined && { portrait }) };
   }
 }
 

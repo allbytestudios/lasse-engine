@@ -35,7 +35,8 @@ What people say is data in the project, not code. So an AI or an editor can writ
 - **`first`**: as long as something with it fits, nothing else is said. **`once`**: one time in a game. It counts as said when its last line is over, not when someone walks away. It needs an `id`, which never changes, because saved games know it.
 - **`to`** leads to one of the `answers`, which can have choices again, also back to an earlier one.
 - **`remember`** sets something in `world.memory`, or adds to it: `{ "coins": { "add": 5 } }`.
-- **`does`** is a name for what the game does next, such as opening a shop. The engine doesn't know what it means.
+- **`does`** is a name for what the game does next, such as opening a shop. The engine doesn't know what it means. An event can wait for it (`EVENTS.md`).
+- **`@` in a line** is something that happens when the letters get there, such as `@sound{bell}` or `@delay{0.5}`, and `@fact{coins}` shows what the game remembers. See `EVENTS.md`, section 4. An @ that is only a letter is written `@@`.
 - A line can be said by someone else: `{ "text": "Hm.", "who": "ann" }`. Without anyone, it has no name, such as a sign.
 
 ## 2. In a script
@@ -55,6 +56,4 @@ What was said last and what was said once are in `world.memory`, under `said/` a
 ## 4. Not there yet
 
 - An editor for it, and a check whether each remark can ever be reached.
-- Names and numbers from the game inside a line.
-- Something that happens in the middle of a line, such as a sign over someone's head.
 - Other languages.

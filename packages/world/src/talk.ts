@@ -37,6 +37,15 @@ export interface Line {
   who?: string;
   /** A picture of who says it, by its name among those that the game was given. */
   portrait?: string;
+  /** What happens when the text has got so far, in this order. The project's own texts get them from their commands: see `readText`. */
+  marks?: readonly Mark[];
+}
+export interface Mark {
+  /** After this many letters. */
+  at: number;
+  /** The letters wait for so many seconds. */
+  pause?: number;
+  run?(owner: unknown): void;
 }
 
 export interface TalkOptions {
@@ -75,6 +84,9 @@ interface Running {
   at: number;
   /** Seconds since the line began. */
   passed: number;
+  /** How many of its marks are behind it, and how long it still waits at the last one. */
+  done: number;
+  wait: number;
   whole: boolean;
   chosen: number;
   /** Gives the keys back. */
@@ -134,7 +146,8 @@ export class Talk {
   /** What can be seen of it. It is the same object until something changes. */
   get now(): Shown | undefined {
     const { running } = this;
-    if (!running) return undefined;
+    // A line that is only commands shows nothing.
+    if (!running || running.lines[running.at]!.letters.length === 0) return undefined;
     const { line, letters } = running.lines[running.at]!, { whole, chosen, beside } = running;
     const text = whole ? line.text : letters.slice(0, this.count(running)).join(""), choices = this.choosing(running) ? running.choices : [];
     const { shown } = this;
@@ -147,13 +160,14 @@ export class Talk {
     if (this.running) throw new Error(`someone is talking already: ${JSON.stringify(this.running.lines[this.running.at]!.line.text)}. world.talk.open says so`);
     if (lines.length === 0) throw new Error("a conversation needs at least one line");
     const running: Running = {
-      owner, choices: [...choices], beside: [...beside], then, at: 0, passed: 0, whole: false, chosen: 0, release: () => {},
+      owner, choices: [...choices], beside: [...beside], then, at: 0, passed: 0, done: 0, wait: 0, whole: false, chosen: 0, release: () => {},
       lines: lines.map((given) => {
         const line = { ...(who !== undefined && { who }), ...(portrait !== undefined && { portrait }), ...(typeof given === "string" ? { text: given } : given) };
-        if (line.text.trim() === "") throw new Error("a line of a conversation is empty");
-        return { line, letters: [...line.text] };
+        if (line.text.trim() === "" && !line.marks?.length) throw new Error("a line of a conversation is empty");
+        return { line, letters: line.text.trim() === "" ? [] : [...line.text] };
       }),
     };
+    if (choices.length > 0 && running.lines.at(-1)!.letters.length === 0) throw new Error("the last line has to say something, because there are choices");
     running.release = this.takeKeys();
     this.running = running;
     this.shown = undefined;
@@ -166,12 +180,9 @@ export class Talk {
     if (!running) return;
     const { sounds = {} } = this.style;
     if (action === "use") {
-      if (!running.whole) return void (running.whole = true);
+      if (!running.whole) return this.reach(running, true);
       if (sounds.next !== undefined) this.play(sounds.next);
-      if (running.at < running.lines.length - 1) return void Object.assign(running, { at: running.at + 1, passed: 0, whole: false });
-      // It is over before anyone hears of it, so that they can start another one.
-      this.end();
-      running.then?.(running.choices.length > 0 ? running.chosen : undefined);
+      this.next(running);
     } else if ((action === "up" || action === "down") && this.choosing(running) && running.choices.length > 1) {
       running.chosen = (running.chosen + (action === "up" ? -1 : 1) + running.choices.length) % running.choices.length;
       if (sounds.move !== undefined) this.play(sounds.move);
@@ -181,8 +192,39 @@ export class Talk {
   advance(dt: number): void {
     const { running } = this;
     if (!running || running.whole) return;
-    running.passed += dt;
-    if (this.count(running) >= running.lines[running.at]!.letters.length) running.whole = true;
+    const waited = Math.min(running.wait, dt);
+    running.wait -= waited;
+    running.passed += dt - waited;
+    if (running.wait <= 0) this.reach(running, false);
+  }
+
+  /** Does what the text has got to. With `all`, the rest of the line appears at once: nothing waits, but everything in it still happens. */
+  private reach(running: Running, all: boolean): void {
+    const { letters, line: { marks = [] } } = running.lines[running.at]!;
+    while (running.done < marks.length && (all || marks[running.done]!.at <= this.count(running))) {
+      const { at, pause, run } = marks[running.done++]!;
+      run?.(running.owner);
+      // It may have ended the conversation.
+      if (this.running !== running) return;
+      if (pause === undefined || all) continue;
+      Object.assign(running, { passed: at / this.speed, wait: pause });
+      if (pause > 0) return;
+    }
+    if (!all && this.count(running) < letters.length) return;
+    running.whole = true;
+    if (letters.length === 0) this.next(running);
+  }
+
+  private next(running: Running): void {
+    if (running.at < running.lines.length - 1) {
+      Object.assign(running, { at: running.at + 1, passed: 0, done: 0, wait: 0, whole: false });
+      // Nobody has to see that there was a line with nothing to read.
+      if (running.lines[running.at]!.letters.length === 0) this.reach(running, false);
+      return;
+    }
+    // It is over before anyone hears of it, so that they can start another one.
+    this.end();
+    running.then?.(running.choices.length > 0 ? running.chosen : undefined);
   }
 
   /** Ends it at once, without an answer. With an owner, only if it is theirs. */
@@ -200,6 +242,7 @@ export class Talk {
   }
 
   private count({ passed }: Running): number {
-    return Math.floor(passed * (this.style.lettersPerSecond ?? LETTERS) + 1e-6);
+    return Math.floor(passed * this.speed + 1e-6);
   }
+  private get speed(): number { return this.style.lettersPerSecond ?? LETTERS; }
 }

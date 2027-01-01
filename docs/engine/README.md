@@ -24,6 +24,7 @@ A 2D engine for games that are **made and played in the browser**. The core is W
 | `NOTEBOOK.md` | The Jupyter-style notebook: what it's for, what it does and doesn't do, and the contract with projects that use it. The engine has no notebooks of its own, except dummy ones for tests |
 | `DIALOGUE.md` | What people say and when, as data: conditions, choices, answers, small talk |
 | `STORIES.md` | Things that happen one after the other, people who walk by themselves, saving and loading |
+| `EVENTS.md` | What happens in a room, as data: what sets it off, its commands, commands inside texts (`@`), and how a game adds its own |
 | `REMEMBERING.md` | What the game remembers and for how long, how people and things follow from it, and **who has the keys** |
 | `WORKSPACE.md` | One frame for a project: its files, tabs and breadcrumbs, what a project looks like, and how to show one on a page |
 | `LOOKS.md` | How things look, move over time and sound: turning, see-through, tints, backdrops, tweens, sounds, and pictures that load for each room |
@@ -48,6 +49,7 @@ and the example at `#room` and `#editor` in `apps/playground`.
 | Turned, see-through, stretched and tinted pictures, backdrops, changes over time (`Script.tween`), sounds and music, pictures loaded for each room (`LOOKS.md`) | Built and tested. The editor shows them, and has no fields for them yet |
 | Conversations with portraits and answers (`Script.talk`, `TALKING.md`) | Built and tested. The editor has no fields for their look yet |
 | Facts that last for a save, a playthrough or a session, states of people and things, and one owner for the keys (`REMEMBERING.md`) | Built and tested. The editor has no fields for them yet |
+| Events from files, made of objects that a game can add to, and commands in the middle of a text (`EVENTS.md`) | Built and tested. The editor keeps them and has no fields for them yet |
 | The frame for a project, with notebooks as tabs (`WORKSPACE.md`) | First step built and tested. Code, the running game and scenes as tabs come later |
 | Everything else | Not built. The owner said yes to the triggers and finding a way (2026-12-31), and decides about the rest |
 

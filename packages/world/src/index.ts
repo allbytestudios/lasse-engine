@@ -1,6 +1,9 @@
 export { type Hold, type Owner } from "./control";
 export { Dialogues, type AnswerFile, type ChoiceFile, type DialogueFile, type DialogueLine, type PersonFile, type RemarkFile, type SpeakOptions } from "./dialogue";
 export { browserKeeper, isSo, type FactFile, type Keeper, type Lasts, type Remember, type Test, type When } from "./facts";
+export { type EventFile, type EventHere, type GameEvent } from "./events/events";
+export { Command, commandWith, Condition, conditionWith, describe, fields, Trigger, triggerWith, type CommandKind, type ConditionKind, type Field, type Fields, type TriggerKind } from "./events/parts";
+export { type Actor, type Stage } from "./events/stage";
 export { FileError, type AnimationFile, type NodeFile, type ProjectFile, type SheetFile, type SoundFile } from "./files";
 export { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode, type Limits, type Way } from "./nodes";
 export { browserSaves, readSaved, type Place, type Saved, type Saves } from "./saves";

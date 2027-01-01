@@ -32,15 +32,17 @@ export function withoutScripts(node: NodeFile, except: readonly string[] = []): 
   const { scripts, ...rest } = node as NodeFile;
   const kept = Object.entries(scripts ?? {}).filter(([name]) => except.includes(name));
   if (kept.length > 0) rest.scripts = Object.fromEntries(kept);
+  // What a state says about scripts goes with them.
+  if (Array.isArray(rest.states)) rest.states = rest.states.map((state) => (typeof state === "object" && state !== null ? Object.fromEntries(Object.entries(state).filter(([name]) => name !== "scripts")) : state));
   return Array.isArray(rest.children) ? { ...rest, children: rest.children.map((child) => withoutScripts(child, except)) } : rest;
 }
 
-/** The engine reads the sheets, animations and scenes, so its checks are the only ones. */
+/** The engine reads the sheets, animations and scenes, so its checks are the only ones. Events can use commands that only the game has, so the game checks those. */
 async function checkProject({ files, pictures }: Project): Promise<void> {
   if (typeof files.scenes !== "object" || files.scenes === null || Array.isArray(files.scenes)) throw new FileError("scenes", "expected { }");
   const scenes = Object.fromEntries(Object.entries(files.scenes).map(([name, scene]) => [name, withoutScripts(scene)]));
   const start = freeName("empty", scenes);
-  const world = await World.open({ project: { ...files, scenes: { ...scenes, [start]: {} } }, start });
+  const world = await World.open({ project: { ...files, events: {}, scenes: { ...scenes, [start]: {} } }, start });
   for (const name of Object.keys(scenes)) world.add(name).remove();
   for (const [name, picture] of Object.entries(pictures)) {
     if (typeof picture !== "string" || !PICTURE.test(picture)) throw new FileError(`picture ${name}`, "expected a PNG, JPEG or WebP inside the file");
