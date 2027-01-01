@@ -44,7 +44,7 @@ every mistake is found when the game starts, and a game adds its own commands th
 | `enter` | The player comes in, also by loading |
 | `reached` | Everything it needs becomes so while the player is in the room, or is so when they come in |
 | `walkInto` (`area`) | The player walks into an area |
-| `use` (`thing`, `facing`) | They press the key next to something. It needs an area called `reach`. With `"facing": false` they don't have to look at it |
+| `use` (`thing`, `facing`) | They press the key next to something. It needs an area called `reach`. With `"facing": false` they don't have to look at it. Scripts do the same with `this.offer` (`TRIGGERS.md`) |
 | `talk` (`who`) | The same, with someone |
 | `dialogue` (`dialogue`, `moment`, `does`) | A dialogue `starts` or `ends`, or something in it has this `does`, such as an answer |
 | `called` | A script asks: `world.events.call("ben-has-news")` |

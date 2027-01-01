@@ -1,5 +1,6 @@
 import { Emitter } from "@lasse-engine/core";
 import type { Hold } from "./control";
+import type { OfferOptions } from "./offers";
 import type { SpeakOptions } from "./dialogue";
 import type { AnyNode, Character, Node } from "./nodes";
 import type { Numbers, TweenOptions } from "./tweens";
@@ -80,6 +81,13 @@ export abstract class Script<On extends AnyNode = Node, Signals extends object =
   takeKeys(name: string, press?: (action: string) => void): Hold {
     return this.world.takeKeys(this, name, press);
   }
+
+  /**
+   * Says what the player can do here: `this.offer({ does: "open", can: () => !this.open, then: (who) => … })`. Without more, they stand in the Area called `reach`, look
+   * at this node and press `use`. With `by: "enter"`, walking into an area is enough. Whoever plays by program sees the same. It ends with its node. Gives a function
+   * that takes it back.
+   */
+  offer(options: OfferOptions): () => void { return this.world.offers.add(this, options); }
 
   /** Tells whoever shows this scene that something has happened, such as `this.report("finished", { winner: "fox" })`. */
   report(name: string, value?: unknown): void { this.world.emit("report", { name, value }); }

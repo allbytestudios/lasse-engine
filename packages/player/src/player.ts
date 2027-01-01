@@ -1,5 +1,6 @@
 // A place on a page that plays a scene, in a closed frame.
 import type { Build, Mistake } from "./build";
+import type { Simple } from "@lasse-engine/world";
 import { readFromFrame, type FromFrame, type Settings, type ToFrame } from "./messages";
 import "./player.css";
 
@@ -25,10 +26,13 @@ export interface PlayerOptions {
   onActive?(active: boolean): void;
   /** Someone pressed Ctrl+Enter in the scene. */
   onAgain?(): void;
+  /** News about the nodes of the scene, while someone looks at them: see `Player.inspect`. */
+  onInspect?(news: Inspected): void;
   /** It was closed to make room for others. Run starts it again. */
   onClosed?(): void;
 }
 
+export type Inspected = Extract<FromFrame, { type: "nodes" | "node" | "picked" | "refused" }>;
 export interface Run { build: Build; scene: string; settings: Settings }
 
 interface Frame { node: HTMLIFrameElement; send(message: ToFrame): void; close(): void }
@@ -132,6 +136,15 @@ export class Player {
     this.frame?.send({ type: "settings", values });
   }
 
+  /** Lets the running scene tell its nodes, or stop telling them. Each run begins without. */
+  inspect(open: boolean): void { this.frame?.send({ type: "inspect", open }); }
+  /** Marks a node in the picture and tells its values. */
+  choose(id?: number): void { this.frame?.send({ type: "choose", ...(id !== undefined && { id }) }); }
+  /** While this is on, a click in the picture chooses a node instead of playing. */
+  pick(on: boolean): void { this.frame?.send({ type: "pick", on }); }
+  /** Changes a value of a node until the next run. */
+  change(id: number, name: string, value: Simple, script?: string): void { this.frame?.send({ type: "value", id, name, value, ...(script !== undefined && { script }) }); }
+
   /** Gives it the keys. Escape brings them back to where they were. */
   focus(): void {
     if (!this.frame) return;
@@ -153,6 +166,7 @@ export class Player {
     if (message.type === "log") options.onLog?.(message.message, message.seconds);
     else if (message.type === "report") options.onReport?.(message.name, message.value, message.seconds);
     else if (message.type === "error") options.onMistake?.(mistakeIn(message), message.seconds);
+    else if (message.type === "nodes" || message.type === "node" || message.type === "picked" || message.type === "refused") options.onInspect?.(message);
     else if (message.type === "again") options.onAgain?.();
     else if (message.type === "active") {
       this.node.toggleAttribute("data-active", message.active);

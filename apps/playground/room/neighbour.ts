@@ -1,23 +1,9 @@
-import { directionOf, isFacing } from "@lasse-engine/core";
-import { Area, Script, Sprite, Walk, type Character, type Node } from "@lasse-engine/world";
+import { directionOf } from "@lasse-engine/core";
+import { Script, Sprite, type Character, type Node } from "@lasse-engine/world";
 
 /** Someone to talk to. They turn to whoever stands in front of them, and ask something. */
 export class Neighbour extends Script<Node, { answered: string }> {
-  private stopListening = () => {};
-
-  override ready(): void {
-    this.stopListening = this.world.keys.on("press", (key) => key === "use" && this.use());
-  }
-
-  override removed(): void {
-    this.stopListening();
-  }
-
-  private use(): void {
-    const { worldPosition } = this.node;
-    const visitor = [...this.node.find("reach", Area).visitors].find((who) => isFacing(who.worldPosition, who.script(Walk).facing, worldPosition));
-    if (visitor) this.ask(visitor);
-  }
+  override ready(): void { this.offer({ does: "talk", then: (who) => this.ask(who) }); }
 
   private ask(visitor: Character): void {
     this.lookAt(visitor);

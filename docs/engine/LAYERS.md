@@ -94,9 +94,11 @@ A page can't be called from outside. So the game defines and carries out its com
 
 1. The contract: commands, answers, moments of an action and reasons, with a version number. The checks for it come at the same time.
 2. Numbered actions and events in the engine, and reading a room.
-3. The interface, with looking, pressing and `walkTo`, which uses `Character.findWay` (built: it gives the corners of the way, or a reason why there is none).
+3. The interface, with looking, pressing, walking and using things.
 4. The logs with shared numbers, and the test that keeps the layers apart. **Before Autoplay, not after.**
 5. The relay for MCP.
+
+   **1 to 5 are built (2027-01-01): `MCP.md`.** Not yet: the checks that run on any game, and a small game that misbehaves on purpose.
 6. A small Autoplay for one room, then goals and play styles.
 
 ## 9. Open

@@ -2,6 +2,7 @@ import type { Direction, Point } from "@lasse-engine/core";
 import type { AnyNode, Node } from "../nodes";
 import { Script } from "../script";
 import { Camera } from "../nodes";
+import type { OfferOptions } from "../offers";
 import type { Steps, Wait } from "../stories";
 import type { WalkOptions } from "../walk";
 import type { Command } from "./parts";
@@ -53,6 +54,8 @@ export class Stage extends Script<Node, { press: string; changed: undefined; dia
   private waiting: (() => void) | undefined;
 
   override ready(): void { this.world.events.listen(this); }
+  /** What sets off an event comes before the same thing's own use. */
+  override offer(options: OfferOptions, first = false): () => void { return this.world.offers.add(this, options, first); }
   override update(dt: number): void { for (const go of [...this.going]) go(dt); }
 
   /** Calls `show` in every update for so many seconds, with how much of it is over, from 0 to 1. */

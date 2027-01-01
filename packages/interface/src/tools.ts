@@ -1,0 +1,114 @@
+// The commands of the game as MCP tools. The game defines and carries them out itself, and whatever passes them on only needs this list.
+import type { Change } from "@lasse-engine/world";
+import { CONTRACT, type Action, type Entry, type Result } from "./contract";
+import { messageOf, type GameInterface } from "./game-interface";
+
+export interface Tool { name: string; description: string; inputSchema: { type: "object"; properties: Record<string, object>; required?: string[]; additionalProperties: false } }
+
+/** What goes with the game on a page: its clock, and a picture of it. */
+export interface Around {
+  /** What is playing, such as a commit. It is in every answer, so that an old build is noticed. */
+  build: string;
+  clock?: { paused: boolean; speed: number; pause(): void; resume(): void };
+  save?(): unknown;
+  picture?(): string;
+}
+
+const tool = (name: string, description: string, properties: Record<string, object> = {}, required: string[] = []): Tool => ({ name, description, inputSchema: { type: "object", properties, ...(required.length > 0 && { required }), additionalProperties: false } });
+const number = (description: string) => ({ type: "number", description }), text = (description: string) => ({ type: "string", description }), yesNo = (description: string) => ({ type: "boolean", description });
+const run = { run: yesNo("Run, if the game has a key for it") }, patience = { patience: number("Answer after this many real seconds at the latest, also when it isn't over. Default 60") };
+
+/** Those that play. Each answers when its action is over and the game takes input again. */
+const playing = [
+  tool("press", "Plays: presses keys together, for a moment or for some seconds of the game.", { keys: { type: "array", items: { type: "string" }, description: "Such as [\"right\", \"run\"]" }, seconds: number("At most 60"), ...patience }, ["keys"]),
+  tool("tap", "Plays: taps a button by its words or name, or a place on the screen.", { button: text("Its words or its name"), x: number("On the screen"), y: number("On the screen"), ...patience }),
+  tool("walk", "Plays: walks to a place in the room or to something in it, around what is in the way.", { to: { description: "[x, y], or a name", anyOf: [{ type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 }, { type: "string" }] }, near: number("It's enough to come this close"), ...run, ...patience }, ["to"]),
+  tool("use", "Plays: walks to something that `look` lists under `can`, and does it there.", { thing: text("Its name"), does: text("Which one, if there are several things to do"), ...run, ...patience }, ["thing"]),
+  tool("next", "Plays: goes on to the next line of a conversation.", patience),
+  tool("answer", "Plays: gives an answer in a conversation.", { choice: { description: "Its words, or its number counted from 0", anyOf: [{ type: "string" }, { type: "number" }] }, ...patience }, ["choice"]),
+  tool("wait", "Lets time of the game pass: until it takes input again, or for some seconds.", { seconds: number("Of the game"), ...patience }),
+];
+const others = [
+  tool("look", "What a player could notice now: what can be done, buttons, the conversation, pictures, sounds. `state.ready` says whether the game takes input.", { ways: yesNo("Also say whether the player can get to each thing"), pictures: yesNo("Also list every picture. Default false") }),
+  tool("state", "Whether the game takes input now, and if not, what it waits for."),
+  tool("log", "Everything that happened after a line of the log, in order.", { since: number("The number of a line. Default 0"), most: number("Default 500") }),
+  tool("inside", "For finding faults, not for playing: all nodes, hidden places where something begins, events, and what the game remembers."),
+  tool("prepare", "Not playing: sets something up between two steps. The log marks it.", { change: { type: "object", description: "One of { do: \"go\", room, at? }, { do: \"set\", node, values }, { do: \"remember\", key, value }, { do: \"load\", saved }" } }, ["change"]),
+  tool("save", "Gives the saved game as it would be now, for `prepare` with { do: \"load\" }."),
+  tool("clock", "Not playing: pauses the game, or lets it run slower or faster.", { paused: yesNo("Whether it stands still"), speed: number("1 is normal, at most 10") }),
+  tool("picture", "A picture of the screen, for what only eyes can judge."),
+  tool("cancel", "Ends the action that is going on."),
+  tool("release", "Gives the controls back to the person."),
+];
+export const tools: readonly Tool[] = [...playing, ...others];
+
+/** After this many real milliseconds without a step, the game counts as standing still. */
+const STILL = 4000;
+
+/** Carries out a tool. The answer is always plain data. `ok: false` with `setup` means that nothing can be said about the game itself. */
+export async function callTool(game: GameInterface, around: Around, name: string, given: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const all = { contract: CONTRACT, build: around.build }, known = tools.find((one) => one.name === name);
+  if (!known) return { ...all, ok: false, why: "unknown", about: `there is no tool "${name}". There is ${tools.map((one) => one.name).join(", ")}` };
+  const wrong = Object.keys(given).find((key) => !(key in known.inputSchema.properties)) ?? known.inputSchema.required?.find((key) => given[key] === undefined);
+  if (wrong !== undefined) return { ...all, ok: false, why: "bad command", about: `${name}: ${wrong in given ? `"${wrong}" is not something it has` : `it needs "${wrong}"`}` };
+  try {
+    if (playing.includes(known)) {
+      const { patience: seconds = 60, ...rest } = given;
+      return { ...all, ...await play(game, around, { do: name, ...rest } as Action, Number(seconds) * 1000) };
+    }
+    switch (name) {
+      case "look": {
+        const { sees, ...sight } = game.look({ ways: given.ways === true });
+        return { ...all, ok: true, ...sight, ...(given.pictures === true && { sees }) };
+      }
+      case "state": return { ...all, ok: true, ...game.state, newest: game.newest, ...(around.clock && { paused: around.clock.paused, speed: around.clock.speed }) };
+      case "log": return { ...all, ok: true, ...game.since(Number(given.since ?? 0), Number(given.most ?? 500)) };
+      case "inside": return { ...all, ok: true, ...game.inside() };
+      case "prepare": return { ...all, ...game.prepare(given.change as Change), state: game.state };
+      case "save": return around.save ? { ...all, ok: true, saved: around.save() } : { ...all, ok: false, why: "not now", about: "this game can't be saved from here" };
+      case "picture": return around.picture ? { ...all, ok: true, picture: around.picture() } : { ...all, ok: false, why: "not now", about: "there is no picture here" };
+      case "clock": {
+        const { clock } = around;
+        if (!clock) return { ...all, ok: false, why: "not now", about: "this game has no clock here" };
+        if (given.speed !== undefined) clock.speed = Number(given.speed);
+        if (given.paused === true) clock.pause();
+        else if (given.paused === false) clock.resume();
+        return { ...all, ok: true, paused: clock.paused, speed: clock.speed };
+      }
+      case "cancel": game.cancel(); break;
+      case "release": game.release(); break;
+    }
+    return { ...all, ok: true, state: game.state };
+  } catch (error) {
+    return { ...all, ok: false, why: "bad command", about: messageOf(error), state: game.state };
+  }
+}
+
+function play(game: GameInterface, around: Around, command: Action, patience: number): Promise<Record<string, unknown>> {
+  return new Promise((resolve) => {
+    const from = game.newest, of = (entry: Entry, action: number) => "action" in entry && entry.action === action;
+    let action = -1, result: Result | undefined, moved = performance.now(), { step } = game.state;
+    const end = (more: object = {}) => {
+      clearInterval(watch);
+      clearTimeout(timer);
+      stop();
+      const { entries } = game.since(from);
+      resolve({ action, ...(result ?? { ok: false }), ...more, state: game.state, happened: entries.filter((entry) => !("action" in entry)), newest: game.newest });
+    };
+    const hear = (entry: Entry) => {
+      if (!("action" in entry)) return;
+      if ("result" in entry) ({ result } = entry);
+      if (entry.moment === "ready" || entry.moment === "refused") end();
+    };
+    // The first entries come before the number is known.
+    const early: Entry[] = [], stop = game.on("entry", (entry) => { if (action < 0) early.push(entry); else if (of(entry, action)) hear(entry); });
+    const watch = setInterval(() => {
+      const now = game.state.step;
+      if (now !== step) [step, moved] = [now, performance.now()];
+      else if (performance.now() - moved > STILL) end({ over: false, setup: around.clock?.paused ? "the game is paused" : "the game stands still: its page may be closed, hidden or stuck" });
+    }, 250);
+    const timer = setTimeout(() => end({ over: false, about: result ? "the action is over, and the game doesn't take input yet" : "the action is still going on" }), patience);
+    action = game.act(command);
+    for (const entry of early) if (of(entry, action)) hear(entry);
+  });
+}

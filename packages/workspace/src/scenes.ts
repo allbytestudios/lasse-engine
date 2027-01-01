@@ -31,13 +31,13 @@ function sceneTab(place: HTMLElement, bench: Bench, words: Words, { file, openFi
   function showText(shown: boolean): void {
     if (shown) text ??= mountText(textPlace, path, bench, { ...words, onRun: () => void run() });
     textPlace.hidden = !shown;
-    stage.place.hidden = shown;
+    stage.view.hidden = shown;
     sides.setAttribute("aria-pressed", String(shown));
     sides.appearance = shown ? "accent" : "filled";
   }
 
   place.className = "ws-column wa-dark";
-  place.append(element("div", "ws-bar", start, ...stage.buttons, sides, stage.news), stage.wrong, stage.place, textPlace, stage.output);
+  place.append(element("div", "ws-bar", start, ...stage.buttons, sides, stage.news), stage.wrong, stage.view, textPlace, stage.output);
   // It goes on behind another tab, unless there are too many.
   const watch = new IntersectionObserver((seen) => stage.player.see(seen.at(-1)!.isIntersecting));
   watch.observe(place);
@@ -69,10 +69,10 @@ export const scenes = (bench: Bench, words: Words = {}): Kind => ({ name: "scene
 export const scenesIn = (bench: Bench, from: () => string, openFile: FileContext["openFile"]): OpenScene => (place, { title, onAgain }) => {
   const stage = createStage(bench, { title, onAgain, openFile: (path, at) => void openFile(path, at) });
   place.className = "ws-inline wa-dark";
-  place.append(stage.wrong, stage.place, element("div", "ws-bar", ...stage.buttons, stage.news), stage.output);
+  place.append(stage.wrong, stage.view, element("div", "ws-bar", ...stage.buttons, stage.news), stage.output);
   // Only what can be seen plays.
   const watch = new IntersectionObserver((seen) => stage.see(seen.at(-1)!.isIntersecting));
-  watch.observe(stage.place);
+  watch.observe(stage.view);
   return {
     async run(scene, settings) {
       const path = bench.files.find(`${scene}${endings.scene}`, from());

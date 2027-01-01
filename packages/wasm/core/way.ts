@@ -1,10 +1,10 @@
 // Finds a way for a character around the solids that stop it. It looks on a grid that starts at the character, and measures with the character's own size and the same shapes as `move`.
 // So whoever follows the way isn't stopped on it, unless something changes meanwhile.
 import { wallAt, wallsThere, feetOf, distanceToLine, prepare, TOUCHING } from "./collide";
-import { Found, Int, Num } from "./layout";
+import { Found, Int, Kind, Num } from "./layout";
 import { int, num, placed } from "./nodes";
 
-/** The most cells to look at, which is about 3800 by 3800 for a radius of 7.5, and four times as much with the coarser grid. */
+/** The most cells to look at, which is about 3800 by 3800 for a radius of 7.5, and twice as far each way with the coarser grid. What is further away is left out. */
 const CELLS = 1 << 20;
 /** How much longer a way in eight directions can be than a straight one. */
 const DETOUR = 1.0824;
@@ -23,27 +23,54 @@ let lengths = new StaticArray<f64>(0);
 let cameFrom = new StaticArray<i32>(0);
 let done = new StaticArray<bool>(0);
 
-let mask = 0;
+/** The shapes to go around, and for each how much further away than touching: 0 for walls. */
+let inTheWay = new Array<i32>();
+let apart = new Array<f64>();
+/** The areas to keep away from this time. */
+let avoided = new Array<i32>();
+
 let radius: f64 = 0;
 let step: f64 = 0;
 let originX: f64 = 0;
 let originY: f64 = 0;
 let columns = 0;
 let rows = 0;
+/** Whether something is left out, so that there can be a way although none was found. */
+let cut = false;
 
 // @ts-ignore: decorator
 @inline function xOf(cell: i32): f64 { return originX + <f64>(cell % columns) * step; }
 // @ts-ignore: decorator
 @inline function yOf(cell: i32): f64 { return originY + <f64>(cell / columns) * step; }
 
+/** For the next `findWay`: an area that it keeps away from, as far as the feet are wide, because whoever follows a way with the keys is never exactly on it. */
+export function avoid(area: i32): void { avoided.push(area); }
+
+function listShapes(mask: i32): void {
+  inTheWay.length = apart.length = 0;
+  for (let i = 0; i < wallsThere(); i++) {
+    const wall = wallAt(i);
+    if ((int(int(wall, Int.parent), Int.layer) & mask) == 0) continue;
+    inTheWay.push(wall);
+    apart.push(0);
+  }
+  for (let i = 0; i < avoided.length; i++) {
+    for (let child = int(avoided[i], Int.first); child >= 0; child = int(child, Int.after)) {
+      if (int(child, Int.kind) != Kind.Shape) continue;
+      inTheWay.push(child);
+      apart.push(radius);
+    }
+  }
+  avoided.length = 0;
+}
+
 /** Finds a way to a place in the world, or to within a distance of it. Says how it went, and leaves the corners in `way`. */
 export function findWay(character: i32, toX: f64, toY: f64, near: f64): i32 {
   prepare(character);
   way.length = 0;
   const feet = feetOf(character);
-  if (feet < 0) return Found.stuck;
-  mask = int(character, Int.mask);
-  radius = num(feet, Num.radius) * num(feet, Num.worldScale);
+  radius = feet < 0 ? 0 : num(feet, Num.radius) * num(feet, Num.worldScale);
+  listShapes(int(character, Int.mask));
   if (!(radius > 0)) return Found.stuck;
   // The way is measured at the feet, and told for the character.
   const offsetX = num(feet, Num.worldX) - num(character, Num.worldX), offsetY = num(feet, Num.worldY) - num(character, Num.worldY);
@@ -98,7 +125,7 @@ function search(fromX: f64, fromY: f64, toX: f64, toY: f64, near: f64): i32 {
       pushCell(next, length + max<f64>(0, left));
     }
   }
-  if (end < 0) return nearest(xOf(best), yOf(best), occupied ? Found.occupied : Found.closed);
+  if (end < 0) return nearest(xOf(best), yOf(best), occupied ? Found.occupied : cut ? Found.large : Found.closed);
   straighten(fromX, fromY, end, toX, toY, near == 0);
   return Found.way;
 }
@@ -133,17 +160,27 @@ function straighten(fromX: f64, fromY: f64, end: i32, toX: f64, toY: f64, exact:
   }
 }
 
-/** Marks where the character fits. False if the part of the world to look at is too large. */
+/** Marks where the character fits. False if the start and the goal are too far from each other. */
 function makeGrid(fromX: f64, fromY: f64, toX: f64, toY: f64): bool {
   let left = min(fromX, toX), right = max(fromX, toX), top = min(fromY, toY), bottom = max(fromY, toY);
-  for (let i = 0; i < wallsThere(); i++) {
-    const wall = wallAt(i);
-    if ((int(int(wall, Int.parent), Int.layer) & mask) == 0) continue;
+  for (let i = 0; i < inTheWay.length; i++) {
+    const wall = unchecked(inTheWay[i]);
     left = min(left, num(wall, Num.left)); right = max(right, num(wall, Num.right));
     top = min(top, num(wall, Num.top)); bottom = max(bottom, num(wall, Num.bottom));
   }
   // Around everything there is room to walk.
   const around = radius * 4;
+  // With what rounding can add.
+  const edge = around * 2 + radius * 3, whole = (right - left + edge) * (bottom - top + edge) / (radius * radius);
+  cut = !(whole <= <f64>CELLS);
+  if (cut) {
+    // Only the part around the start and the goal, the same distance on each side of them.
+    const wide = Math.abs(toX - fromX) + edge, high = Math.abs(toY - fromY) + edge, room = <f64>CELLS * 0.99 * radius * radius;
+    if (!(wide * high <= room)) return false;
+    const more = (Math.sqrt((wide + high) * (wide + high) + 4 * (room - wide * high)) - wide - high) / 4;
+    left = max(left, min(fromX, toX) - more); right = min(right, max(fromX, toX) + more);
+    top = max(top, min(fromY, toY) - more); bottom = min(bottom, max(fromY, toY) + more);
+  }
   let count: f64 = Infinity;
   for (step = radius / 2; step <= radius; step *= 2) {
     const before = Math.ceil((fromX - left + around) / step), above = Math.ceil((fromY - top + around) / step);
@@ -170,11 +207,10 @@ function makeGrid(fromX: f64, fromY: f64, toX: f64, toY: f64): bool {
     unchecked(cameFrom[i] = -1);
     unchecked(done[i] = false);
   }
-  for (let i = 0; i < wallsThere(); i++) {
-    const wall = wallAt(i);
-    if ((int(int(wall, Int.parent), Int.layer) & mask) == 0) continue;
+  for (let i = 0; i < inTheWay.length; i++) {
+    const wall = unchecked(inTheWay[i]);
     const x = num(wall, Num.worldX), y = num(wall, Num.worldY);
-    const reach = radius + num(wall, Num.radius) * num(wall, Num.worldScale), count = int(wall, Int.count), start = int(wall, Int.points);
+    const reach = radius + unchecked(apart[i]) + num(wall, Num.radius) * num(wall, Num.worldScale), count = int(wall, Int.count), start = int(wall, Int.points);
     if (count == 0) mark(x, y, x, y, reach);
     for (let corner = 0; corner < count; corner++) {
       const a = (start + corner) * 2, b = (start + (corner + 1) % count) * 2;
@@ -203,13 +239,13 @@ function mark(ax: f64, ay: f64, bx: f64, by: f64, reach: f64): void {
 
 /** Whether the character can go straight from one place to another. */
 function isClear(ax: f64, ay: f64, bx: f64, by: f64): bool {
-  const left = min(ax, bx) - radius, right = max(ax, bx) + radius, top = min(ay, by) - radius, bottom = max(ay, by) + radius;
-  for (let i = 0; i < wallsThere(); i++) {
-    const wall = wallAt(i);
-    if (right <= num(wall, Num.left) || left >= num(wall, Num.right) || bottom <= num(wall, Num.top) || top >= num(wall, Num.bottom)) continue;
-    if ((int(int(wall, Int.parent), Int.layer) & mask) == 0) continue;
+  const left = min(ax, bx), right = max(ax, bx), top = min(ay, by), bottom = max(ay, by);
+  for (let i = 0; i < inTheWay.length; i++) {
+    const wall = unchecked(inTheWay[i]);
+    const far = radius + unchecked(apart[i]);
+    if (right + far <= num(wall, Num.left) || left - far >= num(wall, Num.right) || bottom + far <= num(wall, Num.top) || top - far >= num(wall, Num.bottom)) continue;
     const x = num(wall, Num.worldX), y = num(wall, Num.worldY);
-    const reach = radius + num(wall, Num.radius) * num(wall, Num.worldScale) - 2 * TOUCHING, count = int(wall, Int.count), start = int(wall, Int.points);
+    const reach = radius + unchecked(apart[i]) + num(wall, Num.radius) * num(wall, Num.worldScale) - 2 * TOUCHING, count = int(wall, Int.count), start = int(wall, Int.points);
     if (count == 0 && distanceToLine(x, y, ax, ay, bx, by) < reach) return false;
     for (let corner = 0; corner < count; corner++) {
       const c = (start + corner) * 2, d = (start + (corner + 1) % count) * 2;

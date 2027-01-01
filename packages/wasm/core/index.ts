@@ -8,7 +8,7 @@ import { way } from "./way";
 
 export { create, reserve } from "./nodes";
 export { contains, move, takeBack } from "./collide";
-export { findWay } from "./way";
+export { avoid, findWay } from "./way";
 export { addAnimation, addFrame, play, showFrame } from "./animate";
 export { draw } from "./draw";
 

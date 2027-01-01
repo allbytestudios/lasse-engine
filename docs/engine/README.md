@@ -28,6 +28,7 @@ A 2D engine for games that are **made and played in the browser**. The core is W
 | `REMEMBERING.md` | What the game remembers and for how long, how people and things follow from it, and **who has the keys** |
 | `WORKSPACE.md` | One frame for a project: its files, tabs and breadcrumbs, what a project looks like, and how to show one on a page |
 | `INTERFACE.md` | Text, bars and buttons as nodes: their properties, who hears a tap, and how tests use them |
+| `MCP.md` | **A program plays:** the commands over MCP, how an action ends, the log, and how a game says what can be done in it |
 | `PLAYER.md` | Playing a project's scenes from its own files: Run, builds, mistakes, endless loops, who gets the keys, settings and reports of a scene, taps, and which camera counts |
 | `LOOKS.md` | How things look, move over time and sound: turning, see-through, tints, backdrops, tweens, sounds, and pictures that load for each room |
 | `TALKING.md` | Conversations: lines, portraits, answers, how the box looks, and why it is HTML |
@@ -54,7 +55,8 @@ and the example at `#room` and `#editor` in `apps/playground`.
 | Events from files, made of objects that a game can add to, and commands in the middle of a text (`EVENTS.md`) | Built and tested. The editor keeps them and has no fields for them yet |
 | Text, bars and buttons as nodes (`INTERFACE.md`) | Built and tested. The editor doesn't show them yet |
 | The frame for a project, with notebooks as tabs (`WORKSPACE.md`) | Built and tested, with code and running scenes as tabs, and up to three splits with their own tabs. The editor isn't in it yet |
-| Scenes that run alone from their own files, builds, settings and reports, taps, and stopping endless loops (`PLAYER.md`) | Built and tested, also scenes in notebooks with sliders. The tree of a scene's nodes comes next |
+| Scenes that run alone from their own files, builds, settings and reports, taps, and stopping endless loops (`PLAYER.md`) | Built and tested, also scenes in notebooks with sliders. A scene's nodes as a tree, with their values, picked and changed while it runs |
+| The interface for programs, over MCP (`MCP.md`) | Built and tested, with the room at `?mcp#room` in the playground. Autoplay on top of it comes next, and menus |
 | Everything else | Not built. The owner said yes to the triggers and finding a way (2026-12-31), and decides about the rest |
 
 ## Proposed order of work
@@ -64,7 +66,7 @@ The owner hasn't approved this order yet.
 1. **Finish the triggers** (`TRIGGERS.md`): what was started is done and tested. Next is what is missing.
 2. **Fix the known problems** below.
 3. **Commands and one file for each scene** (`AI.md`, sections 2 and 7). The editor, AI and tests then use the same ones.
-4. **A game that can be read and played by a program** (`LAYERS.md`). Chance from a seed, playing without pictures and recordings are built. Numbered actions with their moments and `walkTo` are not.
+4. **A game that can be read and played by a program** (`LAYERS.md`). Chance from a seed, playing without pictures and recordings are built. Numbered actions, walking and using things over MCP too (`MCP.md`).
 5. **The connection over MCP,** then a first Autoplay.
 6. **Own scripts in the editor,** then fields for what `LOOKS.md` describes.
 7. **Game UI.** For a conversation, HTML was measured and is faster (`TALKING.md`). An inventory still has to be measured (`CHOICES.md`).

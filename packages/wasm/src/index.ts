@@ -17,6 +17,7 @@ interface Exports {
   move(character: number, dx: number, dy: number): void;
   contains(area: number, x: number, y: number): number;
   takeBack(area: number, other: number): void;
+  avoid(area: number): void;
   findWay(character: number, x: number, y: number, near: number): number;
   wayAt(): number;
   wayLength(): number;
@@ -80,6 +81,12 @@ export class Core {
     this.points.set(corners, start * 2);
   }
 
+  /** The corners of an outline, or none for a circle. */
+  outlineOf(shape: number): { x: number; y: number }[] {
+    const start = this.whole[wholeAt(shape, Int.points)]! * 2, count = this.whole[wholeAt(shape, Int.count)]!;
+    return Array.from({ length: count }, (_, i) => ({ x: this.points[start + i * 2]!, y: this.points[start + i * 2 + 1]! }));
+  }
+
   addAnimation(sheet: number, frames: readonly { cell: number; seconds: number }[], { mirrored = false, repeat = true } = {}): number {
     const animation = this.wasm.addAnimation(sheet, Number(mirrored), Number(repeat));
     for (const { cell, seconds } of frames) this.wasm.addFrame(animation, cell, seconds);
@@ -114,7 +121,8 @@ export class Core {
   }
 
   /** Looks for a way to a place in the world, or to within a distance of it. `found` is one of `Found`, and `corners` has x and y by turns. */
-  findWay(character: number, x: number, y: number, near: number): { found: number; corners: number[] } {
+  findWay(character: number, x: number, y: number, near: number, avoid: readonly number[] = []): { found: number; corners: number[] } {
+    for (const area of avoid) this.wasm.avoid(area);
     const found = this.wasm.findWay(character, x, y, near);
     const corners = [...new Float64Array(this.wasm.memory.buffer, this.wasm.wayAt(), this.wasm.wayLength())];
     // Its tables may have made the memory grow, and then the views are empty.

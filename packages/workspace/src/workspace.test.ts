@@ -2,10 +2,18 @@ import { FileText } from "lucide";
 import { describe, expect, it } from "vitest";
 import { kindOf, type Kind } from "./kinds";
 import { beside, closed, fitted, foldersOf, layoutOf, moved, opened, remembered, resized, type Layout } from "./layout";
+import { branchesOf } from "./nodes";
 import { arrangedAs, byRealNames, placesIn, readProject, resolve, type ProjectEntry } from "./project";
 
 const file = (id: string, more = {}) => ({ id, title: id.toUpperCase(), path: `${id}.txt`, ...more });
 const project = (files: unknown[], more = {}) => ({ project: 1, title: "Mine", files, ...more });
+
+it("knows the nodes of a scene again after the next run", () => {
+  const nodes = [[0, "room"], [1, "wall"], [2, "Shape"], [2, "Shape"], [1, "fox"], [2, "Shape"]].map(([depth, name], id) => ({ id, depth, name, kind: "Node", visible: true, scripts: [] }) as never);
+  expect(branchesOf(nodes).map(({ key, parent, has }) => [key, parent, has])).toEqual([
+    ["", undefined, true], ["/wall", "", true], ["/wall/Shape", "/wall", false], ["/wall/Shape#2", "/wall", false], ["/fox", "", true], ["/fox/Shape", "/fox", false],
+  ]);
+});
 
 describe("a project", () => {
   it("has files in folders, also ones that aren't there yet", () => {

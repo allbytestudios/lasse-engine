@@ -5,6 +5,7 @@
 // E2E_AT_ONCE=1 does one part at a time instead of three, to leave the computer some room.
 // E2E_PORT=4183 uses another port, so that two runs don't get in each other's way.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
@@ -38,7 +39,7 @@ async function settled(locator) {
 const pagesOfPart = new AsyncLocalStorage();
 
 /** Opens the playground in its own page, with helpers for using it. */
-async function open({ wasm = false } = {}) {
+async function open({ wasm = false, relay = undefined } = {}) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   pagesOfPart.getStore()?.push(page);
   const errors = [];
@@ -46,7 +47,7 @@ async function open({ wasm = false } = {}) {
   page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
   // Everything must come from the site itself.
   page.on("request", (request) => {
-    if (![`${SITE}/`, "data:", "blob:", "about:"].some((start) => request.url().startsWith(start))) errors.push(`Outside request: ${request.url()}`);
+    if (![`${SITE}/`, "data:", "blob:", "about:", ...(relay ? [relay] : [])].some((start) => request.url().startsWith(start))) errors.push(`Outside request: ${request.url()}`);
   });
   // E2E_SLOW=4 makes the processor four times slower, like a small build machine.
   if (process.env.E2E_SLOW) await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.E2E_SLOW) });
@@ -1895,6 +1896,43 @@ async function repeatsAGame() {
   await page.close();
 }
 
+/** A program plays the room over MCP, from the relay to the picture. */
+async function playsByProgram() {
+  const port = 8171, relay = `http://127.0.0.1:${port}`, passing = spawn(process.execPath, ["scripts/mcp.mjs"], { env: { ...process.env, LASSE_MCP_PORT: String(port) }, stdio: ["ignore", "pipe", "inherit"] });
+  try {
+    await new Promise((resolve, reject) => { passing.stdout.once("data", resolve); passing.once("exit", () => reject(new Error("the relay has stopped"))); });
+    let count = 0;
+    const post = (body, headers = {}) => fetch(`${relay}/mcp`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+    const rpc = async (method, params) => (await (await post({ jsonrpc: "2.0", id: ++count, method, params })).json()).result;
+    const call = async (name, given = {}) => { const { content } = await rpc("tools/call", { name, arguments: given }); return { ...JSON.parse(content[0].text), image: content[1] }; };
+    assert.equal((await post({}, { Origin: "https://example.com" })).status, 403, "other websites stay out");
+    assert.match((await call("look")).setup, /no game is connected/);
+
+    const { page, errors, shot } = await open({ wasm: true, relay });
+    await page.goto(`${SITE}/?mcp=${port}#room`);
+    await page.waitForFunction(() => window.room);
+    while ((await rpc("tools/list")).tools.length === 0) await page.waitForTimeout(50);
+    const { can } = await call("look", { ways: true });
+    assert.deepEqual(can.filter(({ way }) => way === true).map(({ does }) => does).sort(), ["open", "talk"]);
+    assert.equal((await call("use", { thing: can.find(({ does }) => does === "open").thing })).ok, true);
+    assert.equal(await page.evaluate(() => window.room.reports.includes("chest opened")), true);
+    assert.equal((await call("use", { thing: can.find(({ does }) => does === "talk").thing })).state.keys, "talk");
+    // First the rest of the line, which is still appearing.
+    const { happened } = await call("next");
+    assert.ok(happened.some(({ happened, text }) => happened === "says" && text.length > 0), JSON.stringify(happened));
+    assert.equal((await call("picture")).image.mimeType, "image/png");
+    assert.equal((await call("walk", { to: [0, 0] })).why, "not now");
+    await shot("program");
+    await call("release");
+    assert.equal((await call("state")).holder, "person");
+    assert.deepEqual(errors, []);
+    await page.close();
+    while (!(await call("state")).setup) await new Promise((resolve) => setTimeout(resolve, 50));
+  } finally {
+    passing.kill();
+  }
+}
+
 async function walksInARoom() {
   const { page, errors, shot } = await open({ wasm: true });
   await page.goto(`${SITE}/#room`);
@@ -2465,6 +2503,90 @@ async function usesButtonsInAGame() {
   await page.close();
 }
 
+/** The nodes of a running scene: in its own view, in a tab and in a notebook. */
+async function looksAtNodes() {
+  const { page, errors, shot } = await open({ wasm: true });
+  await page.goto(`${SITE}/#play`);
+  const files = page.getByRole("navigation", { name: "Files" }), file = (name) => files.getByRole("button", { name, exact: true });
+  await page.getByRole("tab", { name: "rules.ts", exact: true }).waitFor();
+  await file("duel.scene").click();
+  const panel = page.getByRole("tabpanel", { name: "duel.scene", exact: true }), nodes = panel.getByRole("button", { name: "Nodes", exact: true }), run = panel.getByRole("button", { name: "Run", exact: true });
+  const tree = panel.getByRole("tree"), item = (name) => tree.getByRole("treeitem", { name }), value = (name) => panel.getByRole("group", { name: /^Values of/ }).getByLabel(name, { exact: true });
+  await run.click();
+  await panel.getByText(/duel · build 1/).waitFor();
+  const frame = panel.frameLocator("iframe:not([data-starting]):not([data-closing])"), picture = frame.locator("canvas");
+  assert.deepEqual([await tree.isVisible(), await frame.locator("svg").count()], [false, 0], "folded at first, and nothing is added to the scene");
+  await nodes.click();
+  await item("fox Sprite").waitFor();
+  assert.equal(await tree.getByRole("treeitem").count(), 9);
+  // Choosing one marks it in the picture, and its values can be changed.
+  await item("bear Sprite").click();
+  await value("x").waitFor();
+  assert.equal(await value("x").inputValue(), "130");
+  const mark = () => frame.locator("svg path").last().getAttribute("d"), marked = await mark();
+  assert.ok(marked.length > 40);
+  await shot("nodes-tab");
+  await value("x").fill("60");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(150);
+  assert.notEqual(await mark(), marked, "the mark moves along");
+  await value("alpha").fill("3");
+  await page.keyboard.press("Tab");
+  await panel.getByText(/from 0 to 1/).waitFor();
+  assert.equal(await value("alpha").inputValue(), "1", "what was refused isn't kept");
+  // The keyboard.
+  await item("bear Sprite").focus();
+  await page.keyboard.press("ArrowUp");
+  assert.equal(await item("fox Sprite").getAttribute("aria-selected"), "true");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await tree.getByRole("treeitem").count(), 1);
+  await page.keyboard.press("ArrowRight");
+  // Values of the game, as they are now.
+  assert.equal(await value("left").inputValue(), "20");
+  await frame.getByRole("button", { name: "Attack" }).click({ force: true });
+  await page.waitForFunction(() => [...document.querySelectorAll(".ws-values label")].some((label) => label.textContent === "left" && label.querySelector("input").value !== "20"));
+  // Choosing in the picture isn't playing.
+  const left = await value("left").inputValue(), box = await settled(picture);
+  await panel.getByRole("button", { name: "Choose in the picture" }).click();
+  await frame.locator("svg").click({ position: { x: box.x - (await panel.locator(".ws-stage iframe").last().boundingBox()).x + box.width * (1 / 2 - 80 / 640), y: box.y - (await panel.locator(".ws-stage iframe").last().boundingBox()).y + box.height / 2 + (130 / 640) * box.width } });
+  await panel.getByRole("group", { name: "Values of attack" }).waitFor();
+  assert.equal(await item("attack Button").getAttribute("aria-selected"), "true");
+  await item(/^duel/).click();
+  await value("left").waitFor();
+  assert.equal(await value("left").inputValue(), left);
+  await panel.getByRole("button", { name: "Choose in the picture" }).click();
+  // The next run begins anew, with the same node chosen.
+  await item("bear Sprite").click();
+  await value("x").waitFor();
+  await run.click();
+  await page.waitForFunction(() => document.querySelector(".ws-values label input")?.value === "130");
+  // The script of a node is one click away.
+  await item(/^duel/).click();
+  await panel.getByRole("button", { name: "Duel", exact: true }).click();
+  await page.getByRole("tabpanel", { name: "duel.ts", exact: true }).locator(".cm-content").waitFor();
+
+  // In a notebook, two scenes have a tree each. A scene that is placed in another one is a line that can be opened.
+  await file("notes.jnote").click();
+  const notes = page.getByRole("tabpanel", { name: "notes.jnote", exact: true }), cell = notes.locator(".nb-cell").first(), scene = cell.locator(".nb-scene").first();
+  await cell.locator(".cm-content").click();
+  await page.keyboard.press("Control+Enter");
+  await scene.getByText(/animals\/bear · build/).waitFor();
+  const before = await settled(scene.locator(".ws-stage"));
+  await scene.getByRole("button", { name: "Nodes", exact: true }).click();
+  await scene.getByRole("treeitem", { name: "picture Sprite" }).click();
+  await scene.getByRole("group", { name: "Values of picture" }).waitFor();
+  await shot("nodes-notebook");
+  const list = await settled(scene.locator(".ws-nodes")), after = await settled(scene.locator(".ws-stage"));
+  assert.ok(after.width > 200 && after.height > 100, `the scene stays visible beside its nodes: ${JSON.stringify({ before, after, list })}`);
+  await page.setViewportSize({ width: 480, height: 900 });
+  await page.waitForTimeout(300);
+  await scene.locator(".ws-nodes").scrollIntoViewIfNeeded();
+  await shot("nodes-narrow");
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 /** Making, renaming, moving and deleting files of a project, with everything that names them. */
 async function arrangesFiles() {
   const { page, errors, shot } = await open({ wasm: true });
@@ -2855,7 +2977,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [arrangesFiles, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame]
+  const parts = [playsByProgram, looksAtNodes, arrangesFiles, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   // A few at a time, to go easy on memory.

@@ -4,6 +4,8 @@ import { Emitter, GameLoop, KeyInput, PointerInput, type KeyBindings, type Point
 import { createRenderer, type RendererOptions } from "@lasse-engine/render";
 import { ButtonKeys } from "./button-keys";
 import { defaultKeys } from "./default-keys";
+import { Hands } from "./hands";
+import type { CellOf } from "./inspect";
 import type { Recording } from "./recording";
 import { TalkBox } from "./talk-box";
 import { World, type WorldOptions } from "./world";
@@ -14,8 +16,13 @@ export interface GameView {
   readonly loop: GameLoop;
   /** For volumes and mute: `audio.setVolume("music", 0.5)`. The sorts are in `soundGroups`. */
   readonly audio: AudioPlayer;
+  /** Who has the controls, and how a program presses keys. */
+  readonly hands: Hands;
+  readonly canvas: HTMLCanvasElement;
   /** Whether the pictures of this room are there. While the room changes, the game waits for them in the dark. */
   readonly loaded: boolean;
+  /** For tools: how large one cell of a sheet is, once its picture is there. */
+  readonly cellOf: CellOf;
   destroy(): void;
 }
 
@@ -51,13 +58,14 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
   let pointer: PointerInput | undefined;
   // Taps are only known once there is a picture, which needs the world first.
   const taps = new Emitter<{ tap: Point }>();
+  const hands = new Hands(keys.actions, { keys, taps });
   let renderer, box: TalkBox | undefined, buttons: ButtonKeys | undefined;
   // A game without its font still works, with a usual one.
   const letters = Object.entries(fonts).map(([name, { url }]) => new FontFace(name, `url(${JSON.stringify(url)})`));
   const noLetters = () => { for (const font of letters) document.fonts.delete(font); };
   try {
     await Promise.all(letters.map((font) => font.load().then(() => document.fonts.add(font), reportError)));
-    const world = await (replay ? World.replay({ ...options, keys, taps }, replay) : World.open({ ...options, keys, taps, screen }));
+    const world = await (replay ? World.replay({ ...options, keys: hands.keys, taps: hands.taps }, replay) : World.open({ ...options, keys: hands.keys, taps: hands.taps, screen }));
     renderer = await createRenderer(screen);
     const { canvas } = renderer;
     canvas.setAttribute("role", "img");
@@ -177,8 +185,9 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
     });
     loop.start();
     return {
-      world, loop, audio,
+      world, loop, audio, hands, canvas,
       get loaded() { return loaded; },
+      cellOf: (sheet) => layer.cellOf(world.sheets.indexOf(sheet)),
       destroy() {
         closed = true;
         loop.stop();

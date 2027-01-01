@@ -76,7 +76,15 @@ scene("animals/bear", { health: slider(20, 1, 40), armor: 2 }, { name: "A strong
 
 On the owner's computer, with the example: from Run to the running scene 0.11 to 0.15 s, and 0.36 s the first time, when the engine itself is loaded. In a notebook, 3 scenes were there after 0.3 s and 6 after 0.6 s, and the page kept about 58 pictures a second with 6 of them.
 
-## 9. Not yet
+## 9. Looking at the nodes
+
+The Nodes button beside a running scene shows its nodes as a tree, in a tab and in a notebook alike.
+
+- Choose one in the tree, or pick it in the picture. Its outline is drawn over the game.
+- Its values can be changed while it runs, also while it is paused. They go through `World.prepare`, so a recording has them too. Nothing is written to the files: the next Run starts from them.
+- The frame with the game sends its nodes only while someone looks (`packages/player/src/inspector.ts`).
+
+## 10. Not yet
 
 - Types aren't checked in code tabs, and following a name stays in its file.
 - The number of a build begins at 1 again after the page is loaded again.

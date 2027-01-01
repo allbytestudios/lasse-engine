@@ -71,5 +71,8 @@ it("accepts only well-formed messages from the frame", () => {
   expect(readFromFrame({ type: "running", settings: { a: 1, b: { c: 1 }, d: ["x"] }, extra: 1 })).toEqual({ type: "running", settings: { a: 1, d: ["x"] } });
   expect(readFromFrame({ type: "error", message: "Oops", path: "a.ts", line: "3", seconds: NaN })).toEqual({ type: "error", message: "Oops", path: "a.ts", seconds: 0 });
   expect(readFromFrame({ type: "active", active: 1 })).toEqual({ type: "active", active: false });
-  for (const bad of [null, "ready", [], { type: "log" }, { type: "report", name: 1 }, { type: "run" }, { type: "running" }]) expect(readFromFrame(bad)).toBeUndefined();
+  const node = { id: 3, depth: 1, name: "fox", kind: "Node", visible: 1, scripts: ["Runner", 5], extra: 1 };
+  expect(readFromFrame({ type: "nodes", nodes: [node, { ...node, id: -1 }, "x"], files: { Runner: "fight.ts", Other: 1 } })).toEqual({ type: "nodes", nodes: [{ id: 3, depth: 1, name: "fox", kind: "Node", visible: false, scripts: ["Runner"] }], files: { Runner: "fight.ts" } });
+  expect(readFromFrame({ type: "node", id: 3, values: [{ name: "x", value: 5, open: true }, { name: "y", value: {} }] })).toEqual({ type: "node", id: 3, values: [{ name: "x", value: 5, open: true }] });
+  for (const bad of [null, "ready", { type: "nodes" }, { type: "picked", id: "3" }, { type: "refused" }, [], { type: "log" }, { type: "report", name: 1 }, { type: "run" }, { type: "running" }]) expect(readFromFrame(bad)).toBeUndefined();
 });

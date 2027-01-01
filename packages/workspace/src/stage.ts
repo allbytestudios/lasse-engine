@@ -3,6 +3,7 @@ import { BuildError, folderOf, Player, sceneName, type Mistake, type Settings } 
 import { button, element } from "@lasse-engine/studio/src/parts";
 import { Pause, Play, StepForward } from "lucide";
 import type { Bench } from "./bench";
+import { createNodes } from "./nodes";
 
 const MAX_LINES = 300;
 
@@ -31,10 +32,12 @@ export function createStage(bench: Bench, { title, openFile, onAgain }: StageOpt
   };
   const player = new Player(place, {
     title, onAgain,
+    onInspect: (news) => nodes.hear(news),
     onLog: (message, seconds) => write("", seconds, message),
     onReport: (name, value, seconds) => write("ws-report", seconds, value === undefined ? name : `${name}: ${value}`),
     onClosed: () => {
       tell({ message: "This scene was closed, because many others are open. Run starts it again." });
+      nodes.began();
       update();
     },
     onMistake: (mistake) => {
@@ -42,6 +45,8 @@ export function createStage(bench: Bench, { title, openFile, onAgain }: StageOpt
       bench.show(mistake);
     },
   });
+
+  const nodes = createNodes({ title, player, openFile }), view = element("div", "ws-view", element("div", "ws-sides", place, nodes.place));
 
   /** Shows a mistake with the way to its line. */
   function tell(mistake?: Mistake, more = ""): void {
@@ -93,6 +98,7 @@ export function createStage(bench: Bench, { title, openFile, onAgain }: StageOpt
       else {
         place.style.setProperty("--ratio", String(width / height));
         for (const line of lines) line.remove();
+        nodes.began();
         pauseIt(false);
       }
     } catch (error) {
@@ -107,7 +113,8 @@ export function createStage(bench: Bench, { title, openFile, onAgain }: StageOpt
   const off = files.on("change", update);
   update();
   return {
-    place, output, wrong, buttons: [pause, resume, step], news: element("div", "ws-news-line", about, changed), player, run,
+    /** The picture, with the nodes next to it. */
+    view, output, wrong, buttons: [pause, resume, step, nodes.toggle], news: element("div", "ws-news-line", about, changed), player, run,
     /** Lets it stand still while nobody can see it. */
     see(is: boolean) {
       if (is === seen) return;

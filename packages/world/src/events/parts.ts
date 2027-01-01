@@ -120,7 +120,8 @@ export abstract class Command {
 export abstract class Trigger {
   static readonly fields: Fields = {};
   /** Calls `start` each time it happens. That says whether the event begins: its conditions may not be so, or something else is going on. */
-  abstract listen(stage: Stage, start: () => boolean): void;
+  /** `start` begins the event if everything it needs is so, and `can` says whether it is. */
+  abstract listen(stage: Stage, start: () => boolean, can: () => boolean): void;
 }
 
 /** Something that has to be so for an event to begin. */

@@ -77,5 +77,11 @@ export async function mountRoom(host: HTMLElement): Promise<GameView> {
     while (world.replaying) world.update(0);
     return { recording, differs: world.differs, room: world.room, player: world.player?.worldPosition };
   };
+  // `?mcp#room` lets a program play, through `npm run mcp`. A number is the port of another relay.
+  const relay = new URLSearchParams(location.search).get("mcp");
+  if (relay !== null) {
+    const { connectGame } = await import("@lasse-engine/interface");
+    connectGame(view, { build: "playground", ...(relay && { relay: `http://127.0.0.1:${Number(relay)}` }) });
+  }
   return Object.assign(window, { room: { ...view, reports, again } }).room;
 }

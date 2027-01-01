@@ -16,6 +16,7 @@ import { Script, type AnyScript, type Scripts } from "./script";
 import { Button, covers, Drawn, type Piece, type Placed } from "./interface";
 import { lookOf, plain, type Change as FromOutside, type Plain, type Recording } from "./recording";
 import { readSaved, type Place, type Saved } from "./saves";
+import { Offers, type Offer } from "./offers";
 import { Sounds } from "./sounds";
 import { sheetsIn } from "./needs";
 import { States } from "./states";
@@ -62,8 +63,8 @@ export interface WorldOptions {
 interface Change { scene: string; at: string; who: Character | undefined; saved?: Saved; kept?: Record<string, Plain> }
 
 /** A game that is running: its nodes, their scripts, and what they need to know. It draws nothing itself. It says `room` when another room is there,
- * `event` when one begins or ends, `report` when a script reports something to whoever shows the scene, and `differs` when a recording that is played again doesn't give the same game any more. */
-export class World extends Emitter<{ room: string; event: { name: string; what: "begins" | "ends" }; report: { name: string; value: unknown }; differs: number }> {
+ * `used` when the player does something that a script offers, `step` after each step, `event` when one begins or ends, `report` when a script reports something to whoever shows the scene, and `differs` when a recording that is played again doesn't give the same game any more. */
+export class World extends Emitter<{ room: string; used: Offer; step: number; event: { name: string; what: "begins" | "ends" }; report: { name: string; value: unknown }; differs: number }> {
   private top!: AnyNode;
   private current: string;
   private next: Change | undefined;
@@ -75,6 +76,8 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
   readonly memory: Memory;
   /** For the scenes: how things are follows from what the game remembers. */
   readonly states: States;
+  /** What the player can do in this room. */
+  readonly offers = new Offers(this);
   /** What happens in the rooms, from the files of the project. */
   readonly events: Events;
   /** All commands, triggers and conditions that events can use. `describe(world.kinds)` says what can be written in a file. */
@@ -115,7 +118,7 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
   /** What the scene was started with. */
   private settings: Record<string, Plain>;
   private readonly cameras = new Set<Camera>();
-  private readonly placed = new WeakSet<AnyNode>();
+  private readonly placed = new WeakMap<AnyNode, string>();
   /** The names of the sheets. Their place in this list is their number in the core. */
   readonly sheets: readonly string[];
   private readonly layerNames: readonly string[];
@@ -143,7 +146,10 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
     this.controls = new Controls(options.keys ?? noKeys, options.taps, replay?.entries);
     const { controls } = this;
     controls.begin(0);
-    this.control = new Control(controls, () => this.next !== undefined, (action) => this.place.emit("press", action));
+    this.control = new Control(controls, () => this.next !== undefined, (action) => {
+      this.place.emit("press", action);
+      return action === "use" && this.keysOf === "player" && this.offers.use();
+    });
     const { control } = this;
     // Scripts only see them while they belong to the player.
     this.keys = { isDown: (action) => control.owner === "player" && controls.isDown(action), on: (_, listener) => control.onPress(listener as (action: string) => void) };
@@ -395,7 +401,9 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
   }
 
   /** For building scenes: this node is a whole scene that was placed in another one. */
-  markPlaced(node: AnyNode): void { this.placed.add(node); }
+  markPlaced(node: AnyNode, scene: string): void { this.placed.set(node, scene); }
+  /** Which scene a node is, if it was placed here as one. */
+  sceneOf(node: AnyNode): string | undefined { return this.placed.get(node); }
 
   attach(node: AnyNode, script: AnyScript): void {
     Object.assign(script, { node, world: this });
@@ -439,6 +447,7 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
       this.tweens.cancel(script);
       this.talk.cancel(script);
       this.stories.cancel(script);
+      this.offers.forget(script);
       for (const hold of this.holds.get(script) ?? []) hold.release();
       this.holds.delete(script);
     }
@@ -476,6 +485,7 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
   }
 
   private afterStep(): void {
+    this.emit("step", this.count);
     const { count, replay, controls } = this;
     this.memory.keep(this.keeper, this.run);
     if (count > 0 && count % MARK === 0) this.marks.push([count, this.looks()]);
@@ -496,7 +506,7 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
   }
 
   private carryOut(change: FromOutside): void {
-    if (change.do === "set") changeNode(this, this.root.find(change.node), change.values, change.node);
+    if (change.do === "set") changeNode(this, change.node === "" ? this.root : this.root.find(change.node), change.values, change.node || this.root.name);
     else if (change.do === "remember") this.memory.set(change.key, plain(change.value));
     else if (change.do === "settings") {
       // They also count when this scene begins anew.
@@ -518,6 +528,7 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
       const who = this.player;
       this.go(change.room, { ...(change.at !== undefined && { at: change.at }), ...(who && { who }) });
     }
+    this.drawn = false;
     this.controls.write("change", plain(change));
   }
 

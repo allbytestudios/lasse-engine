@@ -19,7 +19,7 @@ export function buildScene(world: World, name: string, parent: AnyNode | World, 
   if (scenes.includes(name)) throw new FileError(name, `this scene is inside itself: ${[...scenes, name].join(" in ")}`);
   const file = object(named(world.project.scenes, name, "scene", scenes.at(-1) ?? "start"), name);
   const node = build(world, { name: lastPart(name), ...file }, parent, { where: name, scenes: [...scenes, name] });
-  if (parent !== world) world.markPlaced(node);
+  if (parent !== world) world.markPlaced(node, name);
   return node;
 }
 
@@ -91,7 +91,7 @@ export function applySettings(world: World, top: AnyNode, settings: Values, wher
   }
 }
 
-const fieldsOf = (script: AnyScript) => Object.entries(script).filter(([key, value]) => key !== "node" && key !== "world" && (["number", "string", "boolean"].includes(typeof value) || Array.isArray(value))).map(([key]) => key);
+export const fieldsOf = (script: AnyScript) => Object.entries(script).filter(([key, value]) => key !== "node" && key !== "world" && (["number", "string", "boolean"].includes(typeof value) || Array.isArray(value))).map(([key]) => key);
 
 function assign(script: AnyScript, field: string, value: unknown, where: string): void {
   const before = (script as unknown as Values)[field];

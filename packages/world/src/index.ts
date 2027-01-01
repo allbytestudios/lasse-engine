@@ -10,7 +10,10 @@ export { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, 
 export { browserSaves, readSaved, type Place, type Saved, type Saves } from "./saves";
 export { Script, type AnyScript, type ScriptClass, type Scripts } from "./script";
 export { defaultKeys } from "./default-keys";
-export { lookAt, lookInside, type Inside, type Look, type Says, type Seen } from "./look";
+export { edgesOf, edgesWithin, listNodes, nodesAt, placeOf, setValue, valuesOf, type CellOf, type Listed, type Simple, type Value } from "./inspect";
+export { lookAt, lookInside, pathOf, type Inside, type Look, type Says, type Seen } from "./look";
+export { Hands } from "./hands";
+export { Offers, type Offer, type OfferOptions } from "./offers";
 export { Play, PlayError, type PlayOptions } from "./play";
 export { readRecording, type Change, type Entry, type Plain, type Recording } from "./recording";
 export { showGame, type GameOptions, type GameView } from "./show";

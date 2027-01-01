@@ -1,6 +1,5 @@
-import { isFacing } from "@lasse-engine/core";
-import { Area, type AnyNode } from "../nodes";
-import { Walk } from "../walk";
+import { Area } from "../nodes";
+import { reachOf } from "../offers";
 import { fields, Trigger, triggerWith, type TriggerKind } from "./parts";
 import type { Stage } from "./stage";
 
@@ -19,10 +18,10 @@ class Reached extends Trigger {
 
 /** The player walks into an area, or is in it when the room begins. */
 class WalkInto extends triggerWith({ area: fields.node }) {
-  listen(stage: Stage, start: () => boolean) {
+  listen(stage: Stage, start: () => boolean, can: () => boolean) {
     const area = stage.find(this.area);
     if (!(area instanceof Area)) throw new Error(`"${this.area}" is a ${area.kind}, not an Area, so nobody can walk into it`);
-    area.on("enter", (who) => { if (who === stage.world.player) start(); });
+    stage.offer({ does: "walk into", by: "enter", thing: area, area, atStart: true, seen: false, can, then: start }, true);
   }
 }
 
@@ -30,29 +29,28 @@ class WalkInto extends triggerWith({ area: fields.node }) {
 abstract class Near extends Trigger {
   protected abstract readonly what: string;
   protected abstract readonly looking: boolean;
-  listen(stage: Stage, start: () => boolean) {
-    const node = stage.find(this.what), reach = reachOf(node);
+  protected abstract readonly does: string;
+  listen(stage: Stage, start: () => boolean, can: () => boolean) {
+    const thing = stage.find(this.what), reach = reachOf(thing);
     if (!reach) throw new Error(`"${this.what}" needs an Area called "reach", so that the player can be near it`);
-    stage.on("press", (action) => {
-      const { player } = stage.world;
-      if (action !== "use" || !player || node.removed || !reach.visitors.has(player)) return;
-      if (!this.looking || isFacing(player.worldPosition, player.script(Walk).facing, node.worldPosition)) start();
-    });
+    // Nobody can notice an event that isn't due.
+    stage.offer({ does: this.does, thing, area: reach, looking: this.looking, can, seen: can, then: start }, true);
   }
 }
-const reachOf = (node: AnyNode) => (node instanceof Area ? node : node.children.find((child) => child instanceof Area && child.name === "reach") as Area | undefined);
 
 class Use extends Near {
   static override readonly fields = { thing: fields.node, facing: fields.optional(fields.yesNo) };
   declare readonly thing: string;
   /** Whether they have to look at it. Default true. */
   declare readonly facing: boolean | undefined;
+  protected readonly does = "use";
   protected get what() { return this.thing; }
   protected get looking() { return this.facing ?? true; }
 }
 class Talk extends Near {
   static override readonly fields = { who: fields.node };
   declare readonly who: string;
+  protected readonly does = "talk";
   protected get what() { return this.who; }
   protected get looking() { return true; }
 }

@@ -230,6 +230,11 @@ export class Shape extends Node {
   /** Whether it is a circle. */
   get round(): boolean { return this.number(Num.radius) > 0 && this.int(Int.count) === 0; }
 
+  /** Its corners in order, and how far it reaches around them. A circle has no corners, and a capsule has the two ends of its line. */
+  get form(): { radius: number; corners: Point[] } {
+    return { radius: this.number(Num.radius), corners: this.removed ? [] : this.world.core.outlineOf(this.id) };
+  }
+
   setCircle(radius: number): void {
     if (!(radius > 0)) throw new Error(`The circle "${this.name}" needs a radius above 0`);
     if (this.removed) return;
@@ -277,7 +282,7 @@ export class Solid extends Node {
  * How looking for a way went. `path` has the places to go to in a straight line, one after the other, without the one to start from.
  * Without a way, `why` says what is wrong, and `nearest` is the place nearest to the goal that can be reached:
  * `stuck` when the character already stands in something solid, `occupied` when it can't stand at the goal, `closed` when nothing leads there,
- * and `too large` when the room is too large to look through for someone so small.
+ * and `too large` when the goal is too far for someone so small, or when only the part around them could be looked through and there is no way in it.
  */
 export type Way = { found: true; path: Point[] } | { found: false; why: "stuck" | "occupied" | "closed" | "too large"; nearest: Point };
 const reasons = { [Found.stuck]: "stuck", [Found.occupied]: "occupied", [Found.closed]: "closed", [Found.large]: "too large" } as const;
@@ -310,10 +315,10 @@ export class Character extends Node {
    * Looks for a way to a place in the world, around the solids that stop it and as wide as it is. With `near` it's enough to come that close, such as to a chest that is solid itself.
    * It doesn't walk, and it doesn't know about areas or other characters.
    */
-  findWay({ x, y }: Point, near = 0): Way {
+  findWay({ x, y }: Point, near = 0, { avoid = [] as readonly Area[] } = {}): Way {
     if (![x, y, near].every(Number.isFinite) || near < 0) throw new Error(`"${this.name}" can't look for a way to x ${x}, y ${y}, near ${near}`);
     if (this.removed) return { found: false, why: "stuck", nearest: this.worldPosition };
-    const { found, corners } = this.world.core.findWay(this.id, x, y, near);
+    const { found, corners } = this.world.core.findWay(this.id, x, y, near, avoid.filter((area) => !area.removed).map((area) => area.id));
     const path = Array.from({ length: corners.length / 2 }, (_, i) => ({ x: corners[i * 2]!, y: corners[i * 2 + 1]! }));
     return found === Found.way ? { found: true, path } : { found: false, why: reasons[found as keyof typeof reasons], nearest: path[0] ?? this.worldPosition };
   }

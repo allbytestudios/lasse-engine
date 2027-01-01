@@ -4,11 +4,15 @@ import { describe } from "@lasse-engine/studio/src/debug/recorder";
 import { EndlessLoop, LoopGuard } from "@lasse-engine/studio/src/debug/guard";
 import { Modules, type Exports } from "@lasse-engine/studio/src/sandbox/modules";
 import * as world from "@lasse-engine/world";
+import { Inspector } from "./inspector";
 import type { FromFrame, Settings, ToFrame } from "./messages";
 
 const MAX_LOGS = 1000;
 const send = (message: FromFrame) => parent.postMessage(message, "*");
 
+let inspector: Inspector | undefined;
+/** The file of every script of the project, by its name. */
+const scriptFiles = new Map<string, string>();
 let view: world.GameView | undefined, folder = "", scenes: Record<string, unknown> = {}, failed = false;
 const seconds = () => view?.world.time ?? 0;
 
@@ -50,6 +54,7 @@ function partsOf(files: Iterable<[string, Exports]>) {
     if (known !== undefined && known !== value) throw new Error(`There are two scripts called "${name}", in ${from.get(known)} and ${path}. Give one of them another name.`);
     parts[sort][name] = value as never;
     from.set(value, path);
+    if (sort === "scripts") scriptFiles.set(name, path);
   }
   return { ...parts, scripts: { Walk: world.Walk, ...parts.scripts } as world.Scripts };
 }
@@ -65,6 +70,7 @@ async function run({ build, scene, settings, title }: ToFrame & { type: "run" })
     background: !document.hidden, onError: fail,
   });
   const { world: game, loop, audio } = view;
+  inspector = new Inspector(view, (script) => scriptFiles.get(script), send);
   if (failed) return loop.pause(); // something that it started went wrong already
   document.addEventListener("visibilitychange", () => (loop.background = !document.hidden));
   game.on("report", ({ name, value }) => send({ type: "report", name, ...(value !== undefined && { value: typeof value === "string" ? value : describe(value).text }), seconds: seconds() }));
@@ -98,6 +104,8 @@ addEventListener("message", (event) => {
       (document.querySelector("canvas")?.getContext("webgl2") as WebGL2RenderingContext | null | undefined)?.getExtension("WEBGL_lose_context")?.loseContext();
       send({ type: "closed" });
     }
+    // Also after a mistake, which is when someone wants to know how things are.
+    else if (message.type === "inspect" || message.type === "choose" || message.type === "pick" || message.type === "value") inspector?.hear(message);
     else if (!view || failed) return;
     else if (message.type === "pause") message.paused ? view.loop.pause() : view.loop.resume();
     else if (message.type === "step") view.loop.stepOnce();

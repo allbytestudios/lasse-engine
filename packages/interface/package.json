@@ -1,0 +1,12 @@
+{
+  "name": "@lasse-engine/interface",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@lasse-engine/core": "0.1.0",
+    "@lasse-engine/world": "0.1.0"
+  }
+}

@@ -48,6 +48,8 @@ export interface Layer {
   draw(rows: Float64Array, count: number, piecesOf?: (cell: number) => readonly Piece[]): void;
   /** Gives a sheet its picture, or takes it away. The memory is free once no sheet uses the picture. */
   setPicture(sheet: number, picture: HTMLCanvasElement | undefined): void;
+  /** How large one cell of a sheet is in its own size, and its point that is put at a place. Only known while it has its picture. */
+  cellOf(sheet: number): { width: number; height: number; feet: { x: number; y: number } } | undefined;
   /** Puts this place in the middle of the screen, enlarged `zoom` times. */
   lookAt(x: number, y: number, zoom: number): void;
   destroy(): void;
@@ -111,7 +113,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
       return new Texture({ source, frame: new Rectangle(box.x * detail, box.y * detail, box.width * detail, box.height * detail) });
     });
     for (const cell of cells) cutOut.add(cell);
-    return { picture, cells, detail, anchorX: feet ? feet[0] / width : 0.5, anchorY: feet ? feet[1] / height : 0.5 };
+    return { picture, cells, detail, width, height, anchorX: feet ? feet[0] / width : 0.5, anchorY: feet ? feet[1] / height : 0.5 };
   }
 
   function add<T extends Container>(node: T, x: number, y: number): T {
@@ -212,6 +214,10 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
           if (looks.some((look) => look?.picture === before.picture)) return;
           textures.get(before.picture)?.destroy(true);
           textures.delete(before.picture);
+        },
+        cellOf(sheet) {
+          const look = looks[sheet];
+          return look && { width: look.width, height: look.height, feet: { x: look.anchorX * look.width, y: look.anchorY * look.height } };
         },
         lookAt(x, y, zoom) {
           zoomed = zoom;

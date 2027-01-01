@@ -4,4 +4,5 @@ export { Files, type ChangeStore, type FileHere, type FilesOptions, type Moves }
 export { afterMoves, namesIn, type Doubt, type Named } from "./names";
 export { around, lastOf, linkTo, resolve } from "./paths";
 export type { Settings } from "./messages";
-export { Player, type PlayerOptions, type Run } from "./player";
+export type { Listed, Simple, Value } from "@lasse-engine/world";
+export { Player, type Inspected, type PlayerOptions, type Run } from "./player";

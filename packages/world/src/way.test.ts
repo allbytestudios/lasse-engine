@@ -1,7 +1,7 @@
 import type { Point } from "@lasse-engine/core";
 import { describe, expect, it } from "vitest";
 import type { NodeFile } from "./files";
-import { Character, Solid } from "./nodes";
+import { Area, Character, Solid } from "./nodes";
 import { World } from "./world";
 
 type Corners = [number, number][];
@@ -79,6 +79,31 @@ describe("finding a way", () => {
     const way = narrow.hero.findWay({ x: 50, y: 0 });
     expect(way).toMatchObject({ found: false, why: "closed" });
     if (!way.found) expect([way.nearest.x < 0, follow(narrow.hero, pathOf(narrow.hero, way.nearest)) < 0.001]).toEqual([true, true]);
+  });
+
+  it("keeps away from areas when it is asked to, and only then", async () => {
+    const { world, hero } = await open([{ kind: "Area", name: "door", x: 50, children: [{ kind: "Shape", box: [20, 60] }] }]);
+    const door = world.root.find("door", Area), to = { x: 100, y: 0 };
+    let inside = false;
+    door.on("enter", () => (inside = true));
+    expect(hero.findWay(to)).toEqual({ found: true, path: [to] });
+    const way = hero.findWay(to, 0, { avoid: [door] });
+    if (!way.found) throw new Error(way.why);
+    for (const corner of way.path) {
+      const { x, y } = hero.worldPosition, far = Math.hypot(corner.x - x, corner.y - y);
+      for (let gone = 0; gone < far; gone += 2) { hero.move(((corner.x - x) / far) * 2, ((corner.y - y) / far) * 2); world.update(1 / 60); }
+    }
+    expect([inside, Math.hypot(hero.x - 100, hero.y) < 5]).toEqual([false, true]);
+    hero.x = hero.y = 0;
+    expect(hero.findWay(to)).toEqual({ found: true, path: [to] });
+  });
+
+  it("isn't stopped by something far away, and doesn't say `closed` when it couldn't look everywhere", async () => {
+    const far = wall("parked", { circle: 5 }, { x: 90_000, y: 90_000 }), post = wall("post", { box: [20, 100] }, { x: 50 });
+    const open1 = await open([far, post]);
+    expect(follow(open1.hero, pathOf(open1.hero, { x: 100, y: 0 }))).toBeLessThan(0.001);
+    const closed = await open([far, room(100, 100)]), way = closed.hero.findWay({ x: 300, y: 0 });
+    expect(way).toMatchObject({ found: false, why: "too large" });
   });
 
   it("says why there is no way", async () => {

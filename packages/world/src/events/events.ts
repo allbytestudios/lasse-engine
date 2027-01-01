@@ -136,7 +136,7 @@ export class Events {
   /** For the stage: the room is there, and from now on its events can happen. */
   listen(stage: Stage): void {
     this.running = undefined;
-    for (const event of this.inRoom()) for (const trigger of event.triggers) trigger.listen(stage, () => this.start(event, stage));
+    for (const event of this.inRoom()) for (const trigger of event.triggers) trigger.listen(stage, () => this.start(event, stage), () => event.isSo(this.world));
   }
 
   private inRoom(): readonly GameEvent[] { return this.all.filter(({ room }) => room === this.world.room); }
