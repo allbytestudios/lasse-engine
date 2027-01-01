@@ -27,12 +27,14 @@ A 2D engine for games that are **made and played in the browser**. The core is W
 | `EVENTS.md` | What happens in a room, as data: what sets it off, its commands, commands inside texts (`@`), and how a game adds its own |
 | `REMEMBERING.md` | What the game remembers and for how long, how people and things follow from it, and **who has the keys** |
 | `WORKSPACE.md` | One frame for a project: its files, tabs and breadcrumbs, what a project looks like, and how to show one on a page |
+| `INTERFACE.md` | Text, bars and buttons as nodes: their properties, who hears a tap, and how tests use them |
+| `PLAYER.md` | Playing a project's scenes from its own files: Run, builds, mistakes, endless loops, who gets the keys, settings and reports of a scene, taps, and which camera counts |
 | `LOOKS.md` | How things look, move over time and sound: turning, see-through, tints, backdrops, tweens, sounds, and pictures that load for each room |
 | `TALKING.md` | Conversations: lines, portraits, answers, how the box looks, and why it is HTML |
 | `TRIGGERS.md` | Areas and events: the rules, all types of triggers, and what is missing |
 | `specs/` | What Godot and Estella do: 3,702 specs with sources. Look things up by number; don't read it from start to end |
 
-Code: `packages/wasm` (core), `packages/world` (nodes, scripts, scenes, rooms), `packages/render` (PixiJS), `packages/core` (keys, events, loop), `packages/audio`, `packages/assets`, `packages/editor`, `packages/workspace` (files and tabs), `packages/notebook`,
+Code: `packages/wasm` (core), `packages/world` (nodes, scripts, scenes, rooms), `packages/render` (PixiJS), `packages/core` (keys, events, loop), `packages/audio`, `packages/assets`, `packages/editor`, `packages/workspace` (files and tabs), `packages/player` (running scenes), `packages/notebook`,
 and the example at `#room` and `#editor` in `apps/playground`.
 
 ## State on 2026-12-31
@@ -50,7 +52,9 @@ and the example at `#room` and `#editor` in `apps/playground`.
 | Conversations with portraits and answers (`Script.talk`, `TALKING.md`) | Built and tested. The editor has no fields for their look yet |
 | Facts that last for a save, a playthrough or a session, states of people and things, and one owner for the keys (`REMEMBERING.md`) | Built and tested. The editor has no fields for them yet |
 | Events from files, made of objects that a game can add to, and commands in the middle of a text (`EVENTS.md`) | Built and tested. The editor keeps them and has no fields for them yet |
-| The frame for a project, with notebooks as tabs (`WORKSPACE.md`) | First step built and tested. Code, the running game and scenes as tabs come later |
+| Text, bars and buttons as nodes (`INTERFACE.md`) | Built and tested. The editor doesn't show them yet |
+| The frame for a project, with notebooks as tabs (`WORKSPACE.md`) | Built and tested, with code and running scenes as tabs, and up to three splits with their own tabs. The editor isn't in it yet |
+| Scenes that run alone from their own files, builds, settings and reports, taps, and stopping endless loops (`PLAYER.md`) | Built and tested, also scenes in notebooks with sliders. The tree of a scene's nodes comes next |
 | Everything else | Not built. The owner said yes to the triggers and finding a way (2026-12-31), and decides about the rest |
 
 ## Proposed order of work

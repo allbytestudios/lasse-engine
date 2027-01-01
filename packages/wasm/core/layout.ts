@@ -1,7 +1,7 @@
 // Where everything is in the core's memory. The core and the TypeScript side both use this file, so they can't disagree.
 // Each node is one row in two tables: `Num` has its numbers with decimals and `Int` its whole numbers.
 
-export enum Kind { None, Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound }
+export enum Kind { None, Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Text, Bar, Button }
 
 export enum Num {
   /** Measured from the parent. */
@@ -57,7 +57,7 @@ export enum Flag {
   changed = 32,
 }
 
-/** One row for each picture to draw, in drawing order. */
+/** One row for each picture to draw, in drawing order. For text, bars and buttons, `sheet` is -1 and `cell` is the node. */
 export enum Draw { sheet, cell, x, y, scaleX, scaleY, turn, alpha, tint, size }
 
 /** How looking for a way went. `stuck`: the character already stands in something. `occupied`: it can't stand at the goal. `closed`: nothing leads there. `large`: too much to look at. */

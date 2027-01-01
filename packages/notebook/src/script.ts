@@ -1,13 +1,17 @@
 // Turns a program of a notebook into a script for the sandbox, and reads what comes back.
 import { neededPrograms, compile } from "@lasse-engine/studio/src/tools";
 import { read } from "./read";
+import { readScenes, type SceneCall } from "./scenes";
 import { parse, parseExpressionAt, type Expression, type ModuleDeclaration, type Node, type Pattern, type Statement } from "acorn";
 import { transform } from "sucrase";
 import worker from "./generated/program";
+import type { Linked } from "./linked";
 
 export interface Problem {
   message: string;
   line?: number;
+  /** The file it is in, when that is another one than the one that was run or tested. */
+  path?: string;
 }
 
 export interface Value {
@@ -22,6 +26,8 @@ export interface ProgramResult {
   output: string[];
   /** What its own variables held at the end. Empty when it didn't get there. */
   values: Record<string, Value>;
+  /** The scenes it wants to show. */
+  scenes: SceneCall[];
   /** Why it could not start, or why it stopped. */
   error?: Problem;
   /** The values to compare with, and the answers to the questions, in the order in which they were given. */
@@ -39,8 +45,8 @@ export interface Changes {
   expected?: string[];
   /** Questions about the program's variables. */
   questions?: string[];
-  /** It is a file of a project, so it may export things. */
-  isFile?: boolean;
+  /** It is a file of a project, so it may export things, and import what is in here. */
+  linked?: Linked | undefined;
   /** Whether it may use a single `&` or `|`. Default true. */
   bits?: boolean;
 }
@@ -57,12 +63,12 @@ const statementsOf = (code: string): Statements => parse(code, { ecmaVersion: "l
 const countLines = (text: string) => text.split("\n").length;
 
 /** Makes a script, or says what is wrong. `above` are the programs that this one can use: they run first, without printing. */
-export function toScript(source: string, above: string[] = [], { given = {}, swaps = {}, expected = [], questions = [], isFile = false, bits = true }: Changes = {}): Script | { error: Problem } {
+export function toScript(source: string, above: string[] = [], { given = {}, swaps = {}, expected = [], questions = [], linked, bits = true }: Changes = {}): Script | { error: Problem } {
   const compiled = read(source, { bits });
   if ("error" in compiled) return { error: { message: compiled.error, ...(compiled.line && { line: compiled.line }) } };
-  const own = isFile ? withoutExports(toJs(source)) : toJs(source);
+  const { code: own, head } = linked ? joined(toJs(source), linked) : { code: toJs(source), head: "" };
   if (statementsOf(own).some(({ type }) => /^(Import|Export)/.test(type))) {
-    return { error: { message: isFile ? "A test can't try a file yet that imports others or exports a list of names." : "A program in a notebook is a single file, so it can't use import or export." } };
+    return { error: { message: linked ? "A test can't try a file yet that has `export default`, or that exports something from another file." : "A program in a notebook is a single file, so it can't use import or export." } };
   }
   const needed = neededPrograms(source, above);
   if (needed.some((other) => "error" in read(other, { bits }))) {
@@ -88,18 +94,54 @@ export function toScript(source: string, above: string[] = [], { given = {}, swa
   let start = "";
   for (const other of programs) start += `${applyEdits(other.code, other.edits).code}\nreturn (() => {`; // each in a function, so that a name can be made again further down
   const names = [...new Set(statementsOf(own).flatMap(namesOf))];
-  const before = countLines(worker) + countLines(start) - 1;
+  let prefix = `${worker}\n__jqRun(0,function(__jqReady){"use strict";${start}__jqReady();`;
+  /** The line of the script where each of the other files begins. */
+  const begins: { path: string; line: number; lines: number }[] = [];
+  for (const { path, code: text, links } of linked?.files ?? []) {
+    prefix += `__jqFile(${JSON.stringify(path)},${JSON.stringify(links)},function(require,exports){`;
+    begins.push({ path, line: countLines(prefix), lines: countLines(text) });
+    prefix += `${text}\n});`;
+  }
+  prefix += head;
+  const before = countLines(prefix) - 1;
+  const placeOf = (line: number): Pick<Problem, "line" | "path"> => {
+    const file = begins.find((one) => line + before >= one.line && line + before < one.line + one.lines);
+    if (file) return { path: file.path, line: line + before - file.line + 1 };
+    const mine = line > 0 ? lineOf(line) : undefined;
+    return mine === undefined ? {} : { line: mine };
+  };
   const ask = (list: string[]) => `[${list.map((item) => `() => (${toJs(`(${item})`).trim().replace(/;$/, "")})`).join(",")}]`;
   return {
-    code: `${worker}\n__jqRun(${before},function(__jqReady){"use strict";${start}__jqReady();${code}\nreturn {values:{${names.join(",")}},questions:${ask(questions)}};${"})();".repeat(programs.length)}},${ask(expected)});`,
-    read: (data) => readResult(data, lineOf),
+    code: `${prefix.replace("\n__jqRun(0,", () => `\n__jqRun(${before},`)}${code}\nreturn {values:{${names.join(",")}},questions:${ask(questions)}};${"})();".repeat(programs.length)}},${ask(expected)});`,
+    read: (data) => readResult(data, lineOf, placeOf),
   };
 }
 
-/** Leaves out the word in front of what a file exports. Everything stays on its line. */
-function withoutExports(code: string): string {
-  const starts = statementsOf(code).flatMap((node) => (node.type === "ExportNamedDeclaration" && node.declaration ? [[node.start, node.declaration.start] as const] : []));
-  return starts.reverse().reduce((text, [from, to]) => text.slice(0, from) + text.slice(from, to).replace(/[^\n]/g, " ") + text.slice(to), code);
+/** Makes a file into a part of a function: `head` comes first and gets what it imports. Everything else stays on its line. */
+function joined(code: string, { path, links }: Linked): { code: string; head: string } {
+  const gone: [number, number][] = [], exported: [as: string, name: string][] = [];
+  let head = "";
+  const nameOf = (node: Node) => (node.type === "Literal" ? String((node as Node & { value?: unknown }).value) : (node as Node & { name: string }).name);
+  for (const node of statementsOf(code)) {
+    if (node.type === "ImportDeclaration") {
+      gone.push([node.start, node.end]);
+      const file = `__jqNeed(${JSON.stringify(links[String(node.source.value)])})`, parts: string[] = [];
+      for (const one of node.specifiers) {
+        if (one.type === "ImportNamespaceSpecifier") head += `const ${one.local.name}=${file};`;
+        else parts.push(`${one.type === "ImportDefaultSpecifier" ? "default" : JSON.stringify(nameOf(one.imported))}:${one.local.name}`);
+      }
+      head += parts.length > 0 ? `const {${parts.join(",")}}=${file};` : `${file};`;
+    } else if (node.type === "ExportNamedDeclaration" && node.declaration) {
+      gone.push([node.start, node.declaration.start]);
+      exported.push(...namesOf(node.declaration).map((name): [string, string] => [name, name]));
+    } else if (node.type === "ExportNamedDeclaration" && !node.source) {
+      gone.push([node.start, node.end]);
+      exported.push(...node.specifiers.map((one): [string, string] => [nameOf(one.exported), nameOf(one.local)]));
+    }
+  }
+  // Another file can import this one too. It gets each thing when it asks for it, because it may not be there at first.
+  const own = `__jqOwn(${JSON.stringify(path)},{${exported.map(([as, name]) => `get ${JSON.stringify(as)}(){return ${name}}`).join(",")}});`;
+  return { code: gone.reduceRight((text, [from, to]) => text.slice(0, from) + text.slice(from, to).replace(/[^\n]/g, " ") + text.slice(to), code), head: own + head };
 }
 
 /** What a program calls, such as `addTax` and `counter.increase`. Comments and text don't count. Empty when it can't be read. */
@@ -211,25 +253,25 @@ function declared(pattern: Pattern): string[] {
 
 // ---- Reading a result ----
 
-export const failed = (message: string, line?: number): ProgramResult => ({ output: [], values: {}, expected: [], answers: [], error: { message, ...(line && { line }) } });
+export const failed = (message: string, line?: number): ProgramResult => ({ output: [], values: {}, scenes: [], expected: [], answers: [], error: { message, ...(line && { line }) } });
 
 /** The result comes from a place where anyone's code runs, so it could be anything. */
-function readResult(data: unknown, lineOf: (line: number) => number | undefined): ProgramResult {
+function readResult(data: unknown, lineOf: (line: number) => number | undefined, placeOf: (line: number) => Pick<Problem, "line" | "path">): ProgramResult {
   if (data === "timeout") return failed("This program took too long, so we stopped it. Is there a loop that never ends?");
   if (data === "stopped") return failed("Stopped.");
-  const { output, values, expected, answers, error } = (typeof data === "object" && data !== null ? data : {}) as Record<string, any>;
+  const { output, values, scenes, expected, answers, error } = (typeof data === "object" && data !== null ? data : {}) as Record<string, any>;
   if (typeof error === "string") return failed(error.slice(0, 300)); // the script itself could not start
   if (!Array.isArray(output) || !output.every((line) => typeof line === "string")) return failed("We couldn't run this program.");
   const lines = output.slice(0, 201).map((line) => line.slice(0, 1000));
   if (error !== undefined) {
     if (error?.above === true) return failed(`This program needs one of the programs above, and that one stops with an error: ${String(error.message).slice(0, 300)}`);
-    const line = Number.isInteger(error?.line) && error.line > 0 ? lineOf(error.line) : undefined;
-    return { ...failed(String(error?.message).slice(0, 300), line), output: lines };
+    const place = Number.isInteger(error?.line) ? placeOf(error.line) : {};
+    return { ...failed(""), error: { message: String(error?.message).slice(0, 300), ...place }, output: lines };
   }
   if (![values, expected, answers].every(Array.isArray)) return failed("We couldn't run this program.");
   const valueOf = (item: any): Value => ({ text: String(item?.text).slice(0, 1000), ...(typeof item === "object" && item !== null && "value" in item && { value: item.value }) });
   return {
-    output: lines,
+    output: lines, scenes: readScenes(scenes, lineOf),
     values: Object.fromEntries(values.filter((item: any) => typeof item?.[0] === "string").map(([name, item]: [string, unknown]) => [name, valueOf(item)])),
     expected: expected.map(valueOf),
     answers: answers.map((item: any) => ({ yes: item?.yes === true, ...(typeof item?.error === "string" && { error: item.error.slice(0, 300) }) })),

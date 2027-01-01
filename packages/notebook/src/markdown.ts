@@ -94,9 +94,9 @@ export function readInline(text: string): Inline[] {
   return parts;
 }
 
-/** Only pages over https, notebooks beside this one, and titles. Anything else, such as `javascript:`, isn't a link. */
+/** Only pages over https, files of the project, and titles. Behind a code file, the name is what it makes: `rules.ts#damageOf`, `fight.ts#Battle.attack`. Anything else, such as `javascript:`, isn't a link. */
 function readAddress(address: string): { kind: "page"; address: string } | { kind: "open"; file?: string; name?: string } | undefined {
   if (/^https:\/\/[^\s/]/.test(address) && URL.canParse(address)) return { kind: "page", address };
-  const [, file, name] = /^([\w-]+(?:\/[\w-]+)*\.jnote)?(?:#([\w-]+))?$/.exec(address) ?? [];
+  const [, file, name] = /^([\w-]+(?:\/[\w-]+)*\.(?:jnote|ts|scene|json))?(?:#([\w$.-]+))?$/.exec(address) ?? [];
   return file || name ? { kind: "open", ...(file && { file }), ...(name && { name }) } : undefined;
 }

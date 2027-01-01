@@ -1,0 +1,123 @@
+// The place of one running scene with what belongs to it: pause, which build it is, its mistakes and its output. Tabs and notebooks use the same one.
+import { BuildError, folderOf, Player, sceneName, type Mistake, type Settings } from "@lasse-engine/player";
+import { button, element } from "@lasse-engine/studio/src/parts";
+import { Pause, Play, StepForward } from "lucide";
+import type { Bench } from "./bench";
+
+const MAX_LINES = 300;
+
+interface StageOptions {
+  title: string;
+  /** Shows a line of a file of the project. */
+  openFile(path: string, at?: string): void;
+  /** Someone pressed Ctrl+Enter in the scene. */
+  onAgain(): void;
+}
+
+export function createStage(bench: Bench, { title, openFile, onAgain }: StageOptions) {
+  const { files } = bench;
+  const place = element("div", "ws-stage"), output = element("div", "ws-output"), about = element("p", "ws-about"), changed = element("p", "ws-changed"), wrong = element("div", "ws-mistake");
+  output.setAttribute("role", "log");
+  output.setAttribute("aria-label", "Output");
+  about.setAttribute("role", "status");
+  changed.setAttribute("role", "status");
+  wrong.setAttribute("role", "alert");
+
+  const write = (className: string, seconds: number, text: string) => {
+    const atEnd = output.scrollTop + output.clientHeight > output.scrollHeight - 10;
+    output.append(element("p", className, element("span", "ws-time", `${seconds.toFixed(1)} s`), " ", text));
+    while (output.childElementCount > MAX_LINES) output.firstChild!.remove();
+    if (atEnd) output.scrollTop = output.scrollHeight;
+  };
+  const player = new Player(place, {
+    title, onAgain,
+    onLog: (message, seconds) => write("", seconds, message),
+    onReport: (name, value, seconds) => write("ws-report", seconds, value === undefined ? name : `${name}: ${value}`),
+    onClosed: () => {
+      tell({ message: "This scene was closed, because many others are open. Run starts it again." });
+      update();
+    },
+    onMistake: (mistake) => {
+      tell(mistake, "The scene stands still.");
+      bench.show(mistake);
+    },
+  });
+
+  /** Shows a mistake with the way to its line. */
+  function tell(mistake?: Mistake, more = ""): void {
+    wrong.replaceChildren();
+    if (!mistake) return;
+    const { message, path, line } = mistake;
+    if (path !== undefined) {
+      const link = element("button", "ws-link", line === undefined ? path : `${path}, line ${line}`);
+      link.type = "button";
+      link.addEventListener("click", () => openFile(`/${path}`, line === undefined ? undefined : String(line)));
+      wrong.append(link, " ");
+    }
+    wrong.append(more === "" ? message : `${/[.!?]$/.test(message) ? message : `${message}.`} ${more}`);
+  }
+
+  /** Whether someone paused it. One that can't be seen also stands still, but that isn't shown. */
+  let paused = false, seen = true;
+  const pauseIt = (is: boolean) => {
+    paused = is;
+    player.pause(paused || !seen);
+    update();
+  };
+  const pause = button({ icon: Pause, label: "Pause", iconOnly: true, onClick: () => pauseIt(true) });
+  const resume = button({ icon: Play, label: "Go on", iconOnly: true, onClick: () => pauseIt(false) });
+  const step = button({ icon: StepForward, label: "One step", hint: "One step of the clock, then stand still", iconOnly: true, onClick: () => { paused = true; player.step(); update(); } });
+
+  function update(): void {
+    const { current } = player;
+    for (const one of [pause, resume, step]) one.hidden = !current;
+    if (current) {
+      pause.hidden = paused;
+      resume.hidden = !paused;
+    }
+    about.textContent = current ? `${current.scene} · build ${current.build.number}` : "";
+    const names = current ? files.changedSince(current.build) : [];
+    changed.title = names.join(", ");
+    changed.textContent = names.length === 0 ? "" : `${names.map((name) => name.slice(name.lastIndexOf("/") + 1)).join(", ")} ${names.length === 1 ? "has" : "have"} changed since this run`;
+  }
+
+  /** Runs a scene from its start, by the path of its file. Gives the mistake that kept it from starting. */
+  async function run(path: string, settings: Settings = {}): Promise<Mistake | "replaced" | undefined> {
+    const keep = () => (player.current ? "The scene before it is still there." : "");
+    let mistake: Mistake | "replaced" | undefined;
+    try {
+      const build = await bench.build(path), lines = [...output.children], { width, height } = build.game.screen ?? { width: 800, height: 600 };
+      mistake = await player.run({ build, scene: sceneName(path, folderOf(path, files.paths)), settings });
+      if (mistake === "replaced") return mistake;
+      if (mistake) bench.show(mistake);
+      else {
+        place.style.setProperty("--ratio", String(width / height));
+        for (const line of lines) line.remove();
+        pauseIt(false);
+      }
+    } catch (error) {
+      if (!(error instanceof BuildError)) throw error;
+      mistake = error.mistake;
+    }
+    tell(mistake, mistake && keep());
+    update();
+    return mistake;
+  }
+
+  const off = files.on("change", update);
+  update();
+  return {
+    place, output, wrong, buttons: [pause, resume, step], news: element("div", "ws-news-line", about, changed), player, run,
+    /** Lets it stand still while nobody can see it. */
+    see(is: boolean) {
+      if (is === seen) return;
+      seen = is;
+      player.see(is);
+      player.pause(paused || !seen);
+    },
+    destroy() {
+      off();
+      player.destroy();
+    },
+  };
+}

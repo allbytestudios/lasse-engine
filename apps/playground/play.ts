@@ -1,0 +1,29 @@
+// A small game as a project, with its code and its scenes side by side. Open it at `#play`.
+import { browserKeep, browserStore } from "@lasse-engine/notebook";
+import { Files } from "@lasse-engine/player";
+import { Bench, code, forgetWorkspace, mountWorkspace, notebooks, placesIn, readProject, scenes, startAgain } from "@lasse-engine/workspace";
+import bear from "./play/animals/bear.scene?raw";
+import field from "./play/field.scene?raw";
+import duel from "./play/duel.scene?raw";
+import duelScript from "./play/duel.ts?raw";
+import fight from "./play/fight.ts?raw";
+import game from "./play/game.json?raw";
+import list from "./play/project.json";
+import notes from "./play/notes.jnote?raw";
+import rules from "./play/rules.ts?raw";
+
+const texts: Record<string, string> = { "notes.jnote": notes, "rules.ts": rules, "fight.ts": fight, "duel.scene": duel, "duel.ts": duelScript, "field.scene": field, "animals/bear.scene": bear, "game.json": game };
+
+export async function mountPlay(page: HTMLElement): Promise<{ destroy(): void }> {
+  const project = readProject(list), paths = placesIn(project).flatMap(({ file: { path } }) => path ?? []);
+  const files = new Files({ paths, load: async (path) => texts[path]!, store: await browserKeep<string>("files/play") }), bench = new Bench(files);
+  page.replaceChildren();
+  const workspace = mountWorkspace(page, {
+    project, remember: "play", load: ({ path }) => files.open(path!),
+    kinds: [notebooks({ store: await browserStore("play"), bench }), ...code(bench), scenes(bench)],
+    actions: [startAgain(bench)],
+    home: { label: "Playground", onClick: () => (location.hash = "") },
+  });
+  Object.assign(window, { play: { workspace, files, forget: () => forgetWorkspace("play") } }); // for the browser checks
+  return workspace;
+}

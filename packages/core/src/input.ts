@@ -9,10 +9,10 @@ export interface Point {
 export class PointerInput extends Emitter<{ tap: Point }> {
   private readonly onClick = (event: MouseEvent) => {
     const box = this.element.getBoundingClientRect();
-    this.emit("tap", {
-      x: ((event.clientX - box.left) / box.width) * this.width,
-      y: ((event.clientY - box.top) / box.height) * this.height,
-    });
+    // Where the element has another form than the game, the picture is in the middle of it, as large as it fits.
+    const size = Math.min(box.width / this.width, box.height / this.height);
+    const x = (event.clientX - box.left - box.width / 2) / size + this.width / 2, y = (event.clientY - box.top - box.height / 2) / size + this.height / 2;
+    if (x >= 0 && y >= 0 && x <= this.width && y <= this.height) this.emit("tap", { x, y });
   };
 
   constructor(

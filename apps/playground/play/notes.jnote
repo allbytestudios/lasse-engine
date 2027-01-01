@@ -1,0 +1,28 @@
+---
+jnote: 1
+id: notes
+title: Trying out the bear
+---
+
+Run it, tap the bear, and move the sliders.
+
+```ts
+scene("animals/bear", { health: slider(20, 1, 40), armor: slider(2, 0, 6) });
+```
+
+Several next to each other:
+
+```ts
+for (const armor of [0, 3, 6]) {
+  scene("animals/bear", { armor, health: slider(20, 1, 40) }, { name: `armor ${armor}` });
+}
+```
+
+## The rules {#rules}
+
+The rules have tests too. They are in [rules.ts](rules.ts#damageOf):
+
+```test rules.ts
+armor is subtracted
+  expect damageOf(7, 2) === 5
+```

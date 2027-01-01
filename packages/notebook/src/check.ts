@@ -2,6 +2,8 @@
 import { compile } from "@lasse-engine/studio/src/tools";
 import { outlineOf } from "./closed";
 import { readNotebook, type Mistake, type Notebook } from "./file";
+import { linksOf } from "./later";
+import { placeIn } from "./places";
 import { fileTestsOf, programsOf } from "./programs";
 import { runTest, type Runner, type TestResult } from "./run";
 import { isExpression, makesOnly } from "./script";
@@ -14,7 +16,17 @@ export interface CheckedNotebook {
   unchecked: Mistake[];
 }
 
-export async function checkNotebook(source: string, runner: Runner): Promise<CheckedNotebook> {
+/** Gives a file of the project by the path that a test has for it. */
+type Open = (path: string) => string | undefined | Promise<string | undefined>;
+
+export interface CheckOptions {
+  /** The files as the project starts with them. Without it, tests for files aren't checked. */
+  file?: Open;
+  /** The files as they are when everything is done. What isn't there is the same as at the start. */
+  finished?: Open;
+}
+
+export async function checkNotebook(source: string, runner: Runner, { file: start, finished }: CheckOptions = {}): Promise<CheckedNotebook> {
   const { notebook, mistakes } = readNotebook(source);
   if (!notebook) return { mistakes, unchecked: [] };
   const wrong = (line: number, message: string) => void mistakes.push({ line, message });
@@ -40,14 +52,43 @@ export async function checkNotebook(source: string, runner: Runner): Promise<Che
     if (solutions.length > 0 && first!.passed) wrong(program.line, "This program already passes its test, before anyone has changed it.");
     if (solutions.length === 0 && !first!.passed) wrong(program.line, `This program doesn't pass its test, and there is no solution that shows how it can. ${why(first!)}`);
   }));
-  return {
-    notebook, mistakes: mistakes.sort((a, b) => a.line - b.line),
-    unchecked: files.map(({ file, test }) => ({ line: test.line, message: `This test is for \`${file}\`, a file of the project.` })),
-  };
+  const unchecked: Mistake[] = [], { types, bits } = notebook.about;
+  if (mistakes.length === 0 || !start) await Promise.all(files.map(async ({ file, test }) => {
+    const tryWith = async (open: Open) => {
+      const text = await open(file);
+      return text === undefined ? undefined : runTest(runner, text, test.cases, { types, bits, file: { path: file, open } });
+    };
+    if (!start) return void unchecked.push({ line: test.line, message: `This test is for \`${file}\`, a file of the project.` });
+    const first = await tryWith(start), last = finished && await tryWith(async (path) => (await finished(path)) ?? start(path));
+    if (!first) return wrong(test.line, `This test is for \`${file}\`, and the project has no such file.`);
+    if (last && !last.passed) wrong(test.line, `The finished \`${file}\` doesn't pass this test. ${why(last)}`);
+    if (last && first.passed) wrong(test.line, `\`${file}\` already passes this test, before anyone has changed it.`);
+    if (!last && !first.passed) unchecked.push({ line: test.line, message: `\`${file}\` doesn't pass this test yet, and there are no finished files that show how it can. ${why(first)}` });
+  }));
+  const titlesIn = (one: Notebook) => one.parts.flatMap((part) => (part.kind === "title" && part.name !== undefined ? [part.name] : []));
+  for (const { line, file = "", name } of linksOf(notebook)) {
+    if (file === "") {
+      if (!titlesIn(notebook).includes(name!)) wrong(line, `This link leads to \`#${name}\`, and no title has that name.`);
+      continue;
+    }
+    if (!start) continue;
+    const text = await start(file), isNotebook = file.endsWith(".jnote");
+    // A lesson that isn't written yet is shown as plain text, and not as a link.
+    if (text === undefined) (isNotebook ? unchecked : mistakes).push({ line, message: `This link leads to \`${file}\`, and the project has no such file.` });
+    else if (name !== undefined && isNotebook) {
+      const other = readNotebook(text).notebook;
+      if (other && !titlesIn(other).includes(name)) wrong(line, `This link leads to \`${file}#${name}\`, and no title there has that name.`);
+    } else if (name !== undefined) {
+      const { error } = placeIn(text, name);
+      if (error !== undefined) wrong(line, `This link leads to \`${file}#${name}\`, but ${error}.`);
+    }
+  }
+  const inOrder = (all: Mistake[]) => all.sort((a, b) => a.line - b.line);
+  return { notebook, mistakes: inOrder(mistakes), unchecked: inOrder(unchecked) };
 }
 
 function why({ problem, cases }: TestResult): string {
-  if (problem) return `${problem.line ? `Line ${problem.line}: ` : ""}${problem.message}`;
+  if (problem) return `${problem.path === undefined ? "" : `${problem.path}: `}${problem.line ? `Line ${problem.line}: ` : ""}${problem.message}`;
   const { name, detail } = cases.find(({ passed }) => !passed)!;
   return `"${name}": ${detail}`;
 }

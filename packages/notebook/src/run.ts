@@ -1,5 +1,7 @@
 // Runs programs and their tests. Where they run is up to the `Runner`: a sandboxed frame on a page (page.ts), or a worker in Node (node.ts).
 import { isSame, type TypeReport, type TypeRequest, neededPrograms } from "@lasse-engine/studio/src/tools";
+import { linkedFiles, type FilesAround } from "./linked";
+import { sceneTypes } from "./scenes";
 import { callsIn, failed, toScript, type Changes, type Problem, type ProgramResult, type Script } from "./script";
 import type { Case, Step } from "./test-cell";
 
@@ -43,16 +45,18 @@ export async function runProgram(runner: Runner, source: string, { above = [], s
 }
 
 /** Runs a program for every case, and says which ones pass. With `types`, it also may not have type errors. */
-export async function runTest(runner: Runner, source: string, cases: Case[], { above = [], signal, types = false, isFile = false, bits = true }: RunOptions & { types?: boolean; /** It is a file of a project, so it may export things. */ isFile?: boolean } = {}): Promise<TestResult> {
-  const plain = toScript(source, above, { isFile, bits });
+export async function runTest(runner: Runner, source: string, cases: Case[], { above = [], signal, types = false, file, bits = true }: RunOptions & { types?: boolean; /** It is a file of a project, so it may export things and import others. */ file?: FilesAround } = {}): Promise<TestResult> {
+  const linked = file && await linkedFiles(source, file, { bits });
+  if (linked && "error" in linked) return { passed: false, cases: [], problem: linked.error };
+  const plain = toScript(source, above, { linked, bits });
   if ("error" in plain) return { passed: false, cases: [], problem: plain.error };
 
   const tries = cases.flatMap(({ steps }) => steps.flatMap((step) => (step.kind === "allows" || step.kind === "refuses" ? [step.code] : [])));
-  const report = types || tries.length > 0 ? await runner.types({ source, above: neededPrograms(source, above), lines: tries }) : undefined;
+  const report = types || tries.length > 0 ? await runner.types({ source, above: sceneTypes(source, neededPrograms(source, above)), lines: tries, ...(linked && { path: linked.path, files: Object.fromEntries(linked.files.map((one) => [one.path, one.source])) }) }) : undefined;
   const lines = [...(report?.lines ?? [])];
 
   const ran = cases.filter(needsRun);
-  const results = await runAll(runner, source, above, ran.map((one) => ({ ...changesOf(one), isFile, bits })), signal);
+  const results = await runAll(runner, source, above, ran.map((one) => ({ ...changesOf(one), linked, bits })), signal);
   const calls = callsIn(source);
   const outcomes = cases.map((one) => judge(one, ran.includes(one) ? results[ran.indexOf(one)] : undefined, lines, calls));
   const [first] = report?.problems ?? [];
@@ -97,7 +101,7 @@ function judge({ name, steps }: Case, result: ProgramResult | undefined, lines: 
   if (missing.length > 0) problems.push(`The program should still call ${missing.map((one) => `\`${one}\``).join(" and ")}.`);
   // Without its name, because finding it can be the task.
   else if (unwanted.some((one) => calls.has(one))) problems.push("The program still has a call that shouldn't be there.");
-  if (result?.error) problems.push(result.error.message);
+  if (result?.error) problems.push(`${result.error.path === undefined ? "" : `${result.error.path}, line ${result.error.line}: `}${result.error.message}`);
   else if (result) {
     holds.forEach((step, i) => {
       const found = Object.hasOwn(result.values, step.name) ? result.values[step.name]! : undefined;

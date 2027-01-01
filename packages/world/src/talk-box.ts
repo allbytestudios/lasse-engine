@@ -84,7 +84,7 @@ export class TalkBox {
   /** Where someone's feet are on the screen. */
   private onScreen(node: AnyNode): { x: number; y: number } | undefined {
     if (node.removed) return undefined;
-    const { camera, screen } = this.world, zoom = camera?.zoom ?? 1, middle = camera?.center ?? { x: screen.width / 2, y: screen.height / 2 };
+    const { screen, view: middle } = this.world, { zoom } = middle;
     const { x, y } = node.worldPosition;
     return { x: screen.width / 2 + (x - middle.x) * zoom, y: screen.height / 2 + (y - middle.y) * zoom };
   }

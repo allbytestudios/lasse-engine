@@ -456,5 +456,3 @@ function turned({ x, y }: Point, degrees: number): Point {
   return { x: x * across - y * down, y: x * down + y * across };
 }
 
-/** The kinds a scene file can use. */
-export const kinds = { Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound };

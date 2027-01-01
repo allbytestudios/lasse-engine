@@ -8,6 +8,7 @@
     "@lasse-engine/core": "0.1.0",
     "@lasse-engine/editor": "0.1.0",
     "@lasse-engine/notebook": "0.1.0",
+    "@lasse-engine/player": "0.1.0",
     "@lasse-engine/studio": "0.1.0",
     "@lasse-engine/workspace": "0.1.0",
     "@lasse-engine/world": "0.1.0"

@@ -1,5 +1,6 @@
 import { parse } from "acorn";
 import { transform } from "sucrase";
+import { guardLoops } from "./debug/guard";
 import { instrument } from "./debug/instrument";
 
 export type CompileResult =
@@ -9,14 +10,15 @@ export type CompileResult =
 
 /**
  * Turns a TypeScript file into JavaScript that uses `require` and `exports`, keeping line numbers. Finds syntax
- * errors but does not check types. With `debug`, the code also records what it does.
+ * errors but does not check types. With `true`, the code also records what it does, for debugging. With `"loops"`, endless loops can be stopped (see `LoopGuard`).
  */
-export function compile(source: string, debug = false): CompileResult {
+export function compile(source: string, extra: boolean | "loops" = false): CompileResult {
   try {
     let { code } = transform(source, { transforms: ["typescript"], disableESTransforms: true });
     let lines = new Set<number>();
     const program = parse(code, { ecmaVersion: "latest", sourceType: "module", locations: true, preserveParens: true });
-    if (debug) ({ code, lines } = instrument(code, program));
+    if (extra === true) ({ code, lines } = instrument(code, program));
+    if (extra === "loops") code = guardLoops(code, program);
     return { code: transform(code, { transforms: ["imports"], disableESTransforms: true }).code, lines };
   } catch (error) {
     const text = error instanceof Error ? error.message : String(error);

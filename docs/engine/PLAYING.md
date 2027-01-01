@@ -29,7 +29,7 @@ Every game records itself: `world.recording` is plain data with the seed, what t
 - **It notices when the game is another one.** Once a second it notes how the game looks: what is drawn, where the characters are, and where chance is. `differs` is the first of these steps that isn't the same. The project has changed since, or a script uses something from outside, such as `Math.random` or the clock of the computer.
 - **`world.prepare` is for tools and tests:** it sets properties, goes to a room, or makes the game remember something. It is marked as a change in the recording, so nobody takes it for something a player did. What a tool changes without it is missing in the recording.
 - A recording belongs to one browser engine. Sine and cosine can differ in the last digit in others. This hasn't been tried.
-- Taps and the mouse aren't recorded yet, because nodes don't react to them yet.
+- Taps are recorded, as places on the screen (`world.taps`, `Play.tap`). Moving the mouse isn't.
 
 ## 4. Scripts that play
 

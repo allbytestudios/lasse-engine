@@ -5,7 +5,7 @@ Screens, menus, buttons and text on top of a game, and text in several languages
 Prefixes: `UI` placing, input, focus and looks, `WIDGET` ready-made parts, `TEXT` text and fonts, `LANG` translations.
 
 Godot calls every part of a screen a `Control`. The order of clicks, focus and dragging comes from the source code of the viewport, and the order of signals inside the widgets from the source code of each widget.
-Lasse has no user interface inside a game yet: only a label of one line that code can draw, and a way to cover the screen with one colour. Its own editor and studio are web pages.
+Lasse has text, bars and buttons as nodes since 2027-01-01 (`../INTERFACE.md`). The tables below are from before that. Its own editor and studio are web pages.
 
 # UI: placing, input, focus and looks
 

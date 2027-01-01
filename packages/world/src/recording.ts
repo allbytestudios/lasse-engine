@@ -1,6 +1,6 @@
 import type { Random } from "@lasse-engine/core";
 import { Draw } from "@lasse-engine/wasm";
-import { FileError, list, number, object, only, text, wholeNumber, type Values } from "./files";
+import { FileError, list, number, object, only, point, text, wholeNumber, type Values } from "./files";
 import type { AnyNode } from "./nodes";
 import { checkPlace, type Place, type Saved } from "./saves";
 
@@ -16,11 +16,13 @@ export type Change =
   | { do: "set"; node: string; values: { [key: string]: Plain } }
   | { do: "go"; room: string; at?: string }
   | { do: "remember"; key: string; value: Plain }
+  /** Other values for what the scene was started with, such as `{ enemy: "bear" }`. */
+  | { do: "settings"; values: { [key: string]: Plain } }
   /** `kept` is what was remembered of its playthrough besides the saved game, if that is another one. The world fills it in. */
   | { do: "load"; saved: Saved; kept?: { [key: string]: Plain } };
 
-/** What reached the game, and in which step: a key that went down or up, a press, another length of the steps, or a change before that step. */
-export type Entry = [step: number, what: "down" | "up" | "press", action: string] | [step: number, what: "seconds", length: number] | [step: number, what: "change", change: Change];
+/** What reached the game, and in which step: a key that went down or up, a press, a tap on the screen, another length of the steps, or a change before that step. */
+export type Entry = [step: number, what: "down" | "up" | "press", action: string] | [step: number, what: "tap", at: [x: number, y: number]] | [step: number, what: "seconds", length: number] | [step: number, what: "change", change: Change];
 
 /** Everything that is needed to play a game again exactly: how it began, and what reached it since. It is plain data, for a file. */
 export interface Recording {
@@ -34,6 +36,8 @@ export interface Recording {
   memory: { [key: string]: Plain };
   /** Which playthrough it is. Only older recordings don't say it. */
   playthrough?: string;
+  /** What the scene was started with. */
+  settings?: { [key: string]: Plain };
   /** Where the player stood, if it began with a saved game. */
   place?: Place;
   /** How many steps it has. */
@@ -55,13 +59,14 @@ export function readRecording(source: string): Recording {
   }
   const file = object(read, "recording");
   if (file.recording !== 1) throw new FileError("recording", `this is version ${JSON.stringify(file.recording)}, and only version 1 can be read`);
-  only(file, ["recording", "start", "seed", "screen", "memory", "playthrough", "place", "steps", "entries", "marks"], "recording");
+  only(file, ["recording", "start", "seed", "screen", "memory", "playthrough", "place", "settings", "steps", "entries", "marks"], "recording");
   text(file.start, "recording, start");
   if (typeof file.seed !== "string") number(file.seed, "recording, seed");
   const screen = object(file.screen, "recording, screen");
   number(screen.width, "recording, screen"), number(screen.height, "recording, screen");
   object(file.memory, "recording, memory");
   if (file.playthrough !== undefined) text(file.playthrough, "recording, playthrough");
+  if (file.settings !== undefined) object(file.settings, "recording, settings");
   if (file.place !== undefined) checkPlace(file.place, "recording, place");
   const steps = wholeNumber(file.steps, "recording, steps", 0);
   let last = 0;
@@ -71,6 +76,7 @@ export function readRecording(source: string): Recording {
     last = step as number;
     if (what === "down" || what === "up" || what === "press") text(data, where);
     else if (what === "seconds") number(data, where);
+    else if (what === "tap") point(data, where);
     else if (what === "change") checkChange(object(data, where), where);
     else throw new FileError(where, `there is no kind ${JSON.stringify(what)}`);
   }
@@ -82,6 +88,7 @@ function checkChange(change: Values, where: string): void {
   if (change.do === "set") text(change.node, where), object(change.values, where);
   else if (change.do === "go") text(change.room, where), change.at !== undefined && text(change.at, where);
   else if (change.do === "remember") text(change.key, where);
+  else if (change.do === "settings") object(change.values, where);
   else if (change.do === "load") {
     object(change.saved, where);
     if (change.kept !== undefined) object(change.kept, where);

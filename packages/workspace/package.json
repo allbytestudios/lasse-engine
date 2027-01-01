@@ -7,6 +7,7 @@
   "types": "src/index.ts",
   "dependencies": {
     "@lasse-engine/notebook": "0.1.0",
+    "@lasse-engine/player": "0.1.0",
     "@lasse-engine/studio": "0.1.0",
     "lucide": "^1.96.0"
   }

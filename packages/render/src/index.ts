@@ -36,10 +36,16 @@ export interface Sheet extends Grid {
   smooth?: boolean;
 }
 
+/** A box or words, drawn by themselves and not from a sheet. Places are measured from the middle of what they belong to. A color can have how much is seen as its last two of eight digits. */
+export type Piece =
+  | { kind: "box"; x: number; y: number; width: number; height: number; color: string; round: number; edge?: string }
+  | { kind: "words"; x: number; y: number; text: string; size: number; color: string; align: "left" | "center" | "right"; width: number; font?: string };
+
 /** A part of the game world with a camera. */
 export interface Layer {
   /** Draws `count` pictures from back to front. Each is nine numbers: sheet, cell, x, y, the scale each way (below 0 for a mirrored one), how far it is turned in degrees, how much can be seen (0 to 1), and a color to multiply with. */
-  draw(rows: Float64Array, count: number): void;
+  /** A row with the sheet -1 isn't a picture: its cell is a number that `piecesOf` knows. As long as that gives the same list, nothing is made again. */
+  draw(rows: Float64Array, count: number, piecesOf?: (cell: number) => readonly Piece[]): void;
   /** Gives a sheet its picture, or takes it away. The memory is free once no sheet uses the picture. */
   setPicture(sheet: number, picture: HTMLCanvasElement | undefined): void;
   /** Puts this place in the middle of the screen, enlarged `zoom` times. */
@@ -151,16 +157,32 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
 
     layer(sheets, onMissing) {
       const looks = sheets.map(cellsOf);
-      const world = app.stage.addChild(new Container());
+      // Pictures and pieces lie in one pile, and `zIndex` is their row.
+      const world = app.stage.addChild(new Container({ sortableChildren: true }));
+      let zoomed = 1;
+      /** By their number, and how many with that number came before in the same frame: a backdrop can show one several times. */
+      const drawnPieces = new Map<string, Pieces>();
       // Sprites are used again for whatever is drawn next, so none are made while a game is running.
       const sprites: Sprite[] = [];
       return {
-        draw(rows, count) {
-          while (sprites.length < count) sprites.push(world.addChild(new Sprite()));
+        draw(rows, count, piecesOf) {
+          while (sprites.length < count) sprites.push(world.addChild(new Sprite({ zIndex: sprites.length })));
+          const used = new Map<number, number>(), now = new Set<Pieces>();
           for (const [i, sprite] of sprites.entries()) {
             const at = i * 9, look = i < count ? looks[rows[at]!] : undefined;
             sprite.visible = look !== undefined;
-            if (i < count && !look) onMissing?.(rows[at]!);
+            if (i < count && rows[at] === -1) {
+              const cell = rows[at + 1]!, copy = used.get(cell) ?? 0, key = `${cell} ${copy}`;
+              used.set(cell, copy + 1);
+              let made = drawnPieces.get(key);
+              if (!made) drawnPieces.set(key, (made = new Pieces(world)));
+              now.add(made);
+              made.show(piecesOf?.(cell) ?? [], i, app.renderer.resolution * rows[at + 5]! * zoomed);
+              made.node.position.set(rows[at + 2]!, rows[at + 3]!);
+              made.node.scale.set(rows[at + 5]!);
+              made.node.angle = rows[at + 6]!;
+              made.node.alpha = rows[at + 7]!;
+            } else if (i < count && !look) onMissing?.(rows[at]!);
             if (!look) continue;
             const { cells, detail, anchorX, anchorY } = look;
             sprite.texture = cells[rows[at + 1]!]!;
@@ -170,6 +192,11 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
             sprite.angle = rows[at + 6]!;
             sprite.alpha = rows[at + 7]!;
             sprite.tint = rows[at + 8]!;
+          }
+          for (const [key, one] of drawnPieces) {
+            if (now.has(one)) continue;
+            one.node.destroy({ children: true });
+            drawnPieces.delete(key);
           }
         },
         setPicture(sheet, picture) {
@@ -187,6 +214,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
           textures.delete(before.picture);
         },
         lookAt(x, y, zoom) {
+          zoomed = zoom;
           world.scale.set(zoom);
           world.position.set(options.width / 2 - x * zoom, options.height / 2 - y * zoom);
         },
@@ -209,6 +237,48 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
       for (const texture of textures.values()) texture.destroy(true);
     },
   };
+}
+
+/** The boxes and words of one node. Only what is different is made again. */
+class Pieces {
+  readonly node: Container;
+  private readonly boxes = new Graphics();
+  private readonly words: Text[] = [];
+  private shown: readonly Piece[] | undefined;
+
+  constructor(parent: Container) {
+    this.node = parent.addChild(new Container());
+    this.node.addChild(this.boxes);
+  }
+
+  /** `detail` is how many pixels of the screen one unit has, so that letters are sharp at any size. */
+  show(pieces: readonly Piece[], row: number, detail: number): void {
+    if (this.node.zIndex !== row) this.node.zIndex = row;
+    // Not for every small step of a zoom, because each makes the letters again.
+    const sharp = Math.min(8, Math.max(1, Math.ceil(detail)));
+    for (const one of this.words) if (one.resolution !== sharp) one.resolution = sharp;
+    if (pieces === this.shown) return;
+    this.shown = pieces;
+    this.boxes.clear();
+    let count = 0;
+    for (const piece of pieces) {
+      const { x, y, color } = piece;
+      if (piece.kind === "box") {
+        const { width, height, round, edge } = piece;
+        this.boxes.roundRect(x - width / 2, y - height / 2, width, height, round).fill(color);
+        if (edge !== undefined) this.boxes.stroke({ color: edge, width: 2, alignment: 1 });
+        continue;
+      }
+      const { text, size, align, width, font } = piece;
+      const one = (this.words[count++] ??= this.node.addChild(new Text({ resolution: sharp })));
+      const style = { fontFamily: `${font === undefined ? "" : `${JSON.stringify(font)}, `}system-ui, sans-serif`, fontWeight: "600" as const, fontSize: size, fill: color, align, lineHeight: size * 1.25, wordWrap: width > 0, ...(width > 0 && { wordWrapWidth: width }) };
+      if (one.text !== text) one.text = text;
+      Object.assign(one.style, style);
+      one.anchor.set(align === "left" ? 0 : align === "right" ? 1 : 0.5, 0.5);
+      one.position.set(x, y);
+    }
+    for (const one of this.words.splice(count)) one.destroy();
+  }
 }
 
 function drawable(node: Container): Drawable {

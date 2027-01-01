@@ -1,0 +1,7 @@
+{
+  "sorted": true,
+  "children": [
+    { "name": "bear", "scene": "animals/bear", "x": 120 },
+    { "name": "fox", "x": -120, "children": [{ "kind": "Sprite", "name": "picture", "sheet": "fox" }], "scripts": { "Runner": {} } }
+  ]
+}

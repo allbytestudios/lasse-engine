@@ -2035,6 +2035,432 @@ async function walksInARoom() {
   await page.close();
 }
 
+/** A game as a project: its code and a running scene side by side, and what happens when something is wrong. */
+async function changesAGame() {
+  const { page, errors, shot } = await open({ wasm: true });
+  await page.goto(`${SITE}/#play`);
+  const tab = (name) => page.getByRole("tab", { name, exact: true }), panel = (name) => page.getByRole("tabpanel", { name, exact: true });
+  const code = (name) => panel(name).locator(".cm-content"), scene = panel("field.scene");
+  const output = scene.getByRole("log"), wrong = scene.getByRole("alert"), picture = scene.frameLocator("iframe:not([data-starting]):not([data-closing])").locator("canvas");
+  const write = async (name, text) => {
+    await code(name).click();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.insertText(text);
+  };
+  const active = () => scene.locator(".player").evaluate((node) => node.hasAttribute("data-active"));
+  /** Taps the bear, which is at 120, 0 from the middle of 640 by 400. */
+  const tap = async () => {
+    const box = await settled(picture);
+    await picture.click({ position: { x: ((320 + 120) / 640) * box.width, y: box.height / 2 } });
+  };
+  const rules = (body) => `export function damageOf(strength: number, armor: number): number {\n  ${body}\n}\n`;
+
+  // Run opens the scene beside the code, and gives it the keys.
+  await code("rules.ts").click();
+  await page.keyboard.press("Control+Enter");
+  await scene.getByText("field · build 1").waitFor();
+  assert.equal(await panel("rules.ts").isVisible(), true);
+  await page.waitForFunction(() => document.querySelector(".player").hasAttribute("data-active"));
+  await tap();
+  await output.getByText("The bear has 15 health left.").waitFor();
+  await shot("play");
+
+  // Nothing changes while someone types, but the scene says that it is older than the code.
+  const size = await settled(picture);
+  await write("rules.ts", rules("return strength * 2;"));
+  assert.equal(await active(), false, "the code has the keys");
+  await scene.getByText("rules.ts has changed since this run").waitFor();
+  assert.deepEqual(await settled(picture), size, "the scene stays where it is");
+  await tap();
+  await output.getByText("The bear has 10 health left.").waitFor();
+  await code("rules.ts").click();
+  await page.keyboard.press("Control+Enter");
+  await scene.getByText("field · build 2").waitFor();
+  assert.equal(await scene.getByText("has changed since").count(), 0);
+  await tap();
+  await output.getByText("The bear has 6 health left.").waitFor();
+  assert.equal(await output.getByText("10 health").count(), 0, "the output of the run before is gone");
+  await tap();
+  await output.getByText("finished: the fox has won").waitFor();
+
+  // Escape gives the keys back to where they were.
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.activeElement.classList.contains("cm-content"));
+  assert.equal(await active(), false);
+
+  // Code that can't be read: the scene before it goes on, and both sides name the line.
+  await write("rules.ts", rules("return strength - ;"));
+  await page.keyboard.press("Control+Enter");
+  await wrong.getByText("rules.ts, line 2").waitFor();
+  await panel("rules.ts").getByRole("alert").getByText(/^Line 2:/).waitFor();
+  await wrong.getByText("The scene before it is still there.").waitFor();
+  await page.waitForFunction(() => document.querySelectorAll(".player iframe").length === 1);
+  await scene.getByText("field · build 2").waitFor();
+
+  // A mistake while it plays: it stands still, and a click leads to the line.
+  await write("rules.ts", rules("return (armor as any).a.b;"));
+  await page.keyboard.press("Control+Enter");
+  await scene.getByText("field · build 3").waitFor();
+  await tap();
+  await wrong.getByText(/Cannot read properties.*The scene stands still/).waitFor();
+  await shot("play-mistake");
+  await wrong.getByRole("button", { name: "rules.ts, line 2" }).click();
+  await page.waitForFunction(() => document.activeElement.classList.contains("cm-content"));
+
+  // An endless loop is stopped, and the page can still be used.
+  await write("rules.ts", rules("while (true) armor++;"));
+  await page.keyboard.press("Control+Enter");
+  await scene.getByText("field · build 4").waitFor();
+  await tap();
+  await wrong.getByText("rules.ts, line 2").waitFor();
+  await wrong.getByText("This loop didn't end").waitFor();
+  // The same while the files are loaded: the scene before it stays.
+  await write("rules.ts", `while (true) {}\n${rules("return 1;")}`);
+  await page.keyboard.press("Control+Enter");
+  await wrong.getByText("rules.ts, line 1").waitFor();
+  await scene.getByText("field · build 4").waitFor();
+
+  // The file as it was at first.
+  await panel("rules.ts").getByRole("button", { name: "Start again" }).click();
+  await code("rules.ts").getByText("return strength - armor;").waitFor();
+
+  // Any scene runs alone from its own file, with the same code. It opens beside the code, where the keys were last.
+  // The list shows the real names, in folders that open.
+  const files = page.getByRole("navigation", { name: "Files" });
+  assert.deepEqual((await files.getByRole("listitem").filter({ visible: true }).allInnerTexts()).map((text) => text.trim()), ["animals", "duel.scene", "duel.ts", "field.scene", "fight.ts", "game.json", "notes.jnote", "rules.ts"]);
+  await files.getByRole("button", { name: "animals" }).click();
+  await files.getByRole("button", { name: "bear.scene" }).click();
+  const bear = panel("bear.scene");
+  await bear.getByRole("button", { name: "Run", exact: true }).click();
+  await bear.getByText(/animals\/bear · build \d/).waitFor();
+  assert.deepEqual([await scene.isVisible(), await bear.isVisible(), await panel("rules.ts").isVisible()], [true, true, false]);
+  const box = await settled(bear.frameLocator("iframe").locator("canvas"));
+  await bear.frameLocator("iframe").locator("canvas").click({ position: { x: box.width / 2, y: box.height / 2 } });
+  await bear.getByRole("log").getByText("The bear has 15 health left.").waitFor();
+  assert.equal(await active(), false, "only one scene has the keys");
+  // Its file can be changed here.
+  await bear.getByRole("button", { name: "File" }).click();
+  await write("bear.scene", '{ "children": [], "scripts": { "Enemi": {} } }');
+  await page.keyboard.press("Control+Enter");
+  await bear.getByRole("alert").getByText(/there is no script "Enemi"/).waitFor();
+  await bear.getByRole("alert").getByRole("button", { name: "animals/bear.scene" }).waitFor();
+
+  // Standing still, and one step at a time.
+  await bear.getByRole("button", { name: "Pause" }).click();
+  await bear.getByRole("button", { name: "Go on" }).waitFor();
+  await bear.getByRole("button", { name: "One step" }).click();
+
+  // After a reload, the places of the files and the changes are there.
+  await page.reload();
+  await panel("bear.scene").waitFor();
+  await scene.waitFor();
+  await scene.getByRole("button", { name: "Run", exact: true }).click();
+  await wrong.getByText(/there is no script "Enemi"/).waitFor();
+  await tab("bear.scene").click();
+  await bear.getByRole("button", { name: "File" }).click();
+  await page.evaluate(() => window.play.files.reset("animals/bear.scene"));
+  await bear.locator(".cm-content").getByText('"Enemy"').waitFor();
+
+  // On a narrow screen one thing is shown at a time, and Run brings the scene to the front.
+  await page.setViewportSize({ width: 375, height: 700 });
+  const list = page.getByRole("combobox", { name: "Open files" });
+  await list.selectOption({ label: "rules.ts" });
+  await panel("rules.ts").getByRole("button", { name: "Run", exact: true }).click();
+  await scene.getByText(/field · build/).waitFor();
+  assert.equal(await panel("rules.ts").isVisible(), false);
+  await shot("play-narrow");
+  await page.evaluate(() => window.play.forget());
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+/** Scenes below the programs of a notebook, and controls that change them and the code. */
+async function triesScenesInANotebook() {
+  const { page, errors, shot } = await open({ wasm: true });
+  await page.goto(`${SITE}/#play`);
+  await page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: "notes.jnote" }).click();
+  const notes = page.getByRole("tabpanel", { name: "notes.jnote", exact: true }), cell = (n) => notes.locator(".nb-cell").nth(n), code = (n) => cell(n).locator(".cm-content");
+  const scene = (n, i = 0) => cell(n).locator(".nb-scene").nth(i), picture = (n, i = 0) => scene(n, i).frameLocator("iframe:not([data-starting]):not([data-closing])").locator("canvas");
+  /** Taps the bear in the middle. */
+  const tap = async (n, i = 0) => {
+    const box = await settled(picture(n, i));
+    await picture(n, i).click({ position: { x: box.width / 2, y: box.height / 2 } });
+  };
+  const slide = async (n, name, value) => cell(n).getByRole("slider", { name, exact: true }).first().fill(String(value));
+
+  await code(0).waitFor();
+  assert.equal(await notes.getByText("This file has mistakes").count(), 0);
+  await code(0).click();
+  await page.keyboard.press("Control+Enter");
+  await scene(0).getByText(/animals\/bear · build 1/).waitFor();
+  await page.waitForFunction(() => document.querySelector(".nb-scene .player").hasAttribute("data-active"));
+  // The picture and its controls are seen together.
+  await page.setViewportSize({ width: 1400, height: 800 });
+  const [seen, last] = [await settled(picture(0)), await settled(cell(0).getByRole("slider", { name: "armor", exact: true }))];
+  assert.ok(last.y + last.height - seen.y < 560, `from the picture to the last slider: ${last.y + last.height - seen.y}`);
+  // A slider changes the running scene and the code, and the scene isn't started again.
+  await tap(0);
+  await scene(0).getByText("The bear has 15 health left.").waitFor();
+  await slide(0, "armor", 5);
+  await code(0).getByText("armor: slider(5, 0, 6)").waitFor();
+  assert.equal(await cell(0).getByText("Something has changed since this ran").isVisible(), false);
+  await tap(0);
+  await scene(0).getByText("The bear has 13 health left.").waitFor();
+  await shot("notebook-scene");
+  // The number field does the same, and Ctrl+Z in the code takes it back.
+  await cell(0).getByRole("spinbutton", { name: "health, as a number" }).fill("30");
+  await page.keyboard.press("Enter");
+  await code(0).getByText("health: slider(30, 1, 40)").waitFor();
+
+  // A wrong name has its line, and the scene from before stays.
+  await code(0).click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.insertText('// Armor\nscene("animals/bear", { armour: 3 });');
+  await page.keyboard.press("Control+Enter");
+  await cell(0).locator(".nb-problem").getByText(/Line 2:.*there is no "armour"/).waitFor();
+  assert.equal(await cell(0).getByText("armour").count(), 2, "once in the code, and once below it");
+  await page.waitForFunction(() => document.querySelectorAll(".nb-scene iframe").length === 1);
+  await page.keyboard.press("Control+A");
+  await page.keyboard.insertText('scene("animals/wolf");');
+  await page.keyboard.press("Control+Enter");
+  await cell(0).locator(".nb-problem").getByText(/Line 1:.*There's no scene "animals\/wolf"\. There is "field", "animals\/bear"/).waitFor();
+
+  // Several next to each other, each with its own control. One line makes them all, so the code stays.
+  const before = await code(1).innerText();
+  await cell(1).getByRole("button", { name: "Run", exact: true }).click();
+  for (const i of [0, 1, 2]) await scene(1, i).getByText(/build 1/).waitFor();
+  const boxes = await Promise.all([0, 1, 2].map((i) => scene(1, i).boundingBox()));
+  assert.ok(boxes[0].x < boxes[1].x && boxes[1].x < boxes[2].x && boxes[0].y === boxes[2].y, "side by side");
+  await slide(1, "health", 7);
+  await tap(1, 0);
+  await scene(1, 0).getByText("The bear has 0 health left.").waitFor();
+  await tap(1, 2);
+  await scene(1, 2).getByText("The bear has 19 health left.").waitFor();
+  assert.equal(await cell(1).locator(".player[data-active]").count(), 1, "one scene has the keys");
+  assert.equal(await code(1).innerText(), before);
+  await shot("notebook-scenes");
+
+  // In a small scene, nothing is cut off.
+  const fits = () => cell(1).locator(".nb-scene").evaluateAll((all) => all.every((one) => [...one.querySelectorAll(".nb-control *")].every((part) => part.getBoundingClientRect().right <= one.getBoundingClientRect().right)));
+  assert.equal(await fits(), true, "controls fit");
+
+  // The test is for the same file that the scenes use, as it is now.
+  await cell(2).getByRole("button", { name: "Check" }).click();
+  await cell(2).getByText("It does everything it should:").waitFor();
+  await page.evaluate(() => window.play.files.write("rules.ts", "export function damageOf(strength: number, armor: number): number {\n  return strength;\n}\n"));
+  await cell(2).getByRole("button", { name: "Check" }).click();
+  await cell(2).getByText("This isn't true: damageOf(7, 2) === 5.").waitFor();
+  await scene(1, 0).getByText("rules.ts has changed since this run").waitFor();
+
+  // A tested file can import others. A mistake in one of them has its file and line.
+  const write = (path, text) => page.evaluate(([path, text]) => window.play.files.write(path, text), [path, text]);
+  await page.evaluate(() => window.play.files.open("fight.ts"));
+  await write("rules.ts", 'import { least } from "./fight";\nexport function damageOf(strength: number, armor: number): number {\n  return Math.max(least, strength - armor);\n}\n');
+  const fight = await page.evaluate(() => window.play.files.textOf("fight.ts"));
+  await write("fight.ts", "export const least = 0;\n");
+  await cell(2).getByRole("button", { name: "Check" }).click();
+  await cell(2).getByText("It does everything it should:").waitFor();
+  await write("fight.ts", "export const least = 0;\nconst = 1;\n");
+  await cell(2).getByRole("button", { name: "Check" }).click();
+  await cell(2).getByText("fight.ts, line 2:").waitFor();
+  await write("fight.ts", fight);
+
+  // A link to a file opens it next to the notebook, at the function.
+  await notes.getByRole("link", { name: "rules.ts" }).or(notes.getByRole("button", { name: "rules.ts" })).first().click();
+  const rules = page.getByRole("tabpanel", { name: "rules.ts", exact: true });
+  await rules.waitFor();
+  assert.deepEqual([await rules.isVisible(), await notes.isVisible()], [true, true]);
+  assert.match(await rules.locator(".cm-activeLine").first().innerText(), /damageOf/);
+
+  await page.evaluate(() => window.play.workspace.show("scripts", "Enemy.hit"));
+  const shown = page.getByRole("tabpanel", { name: "fight.ts", exact: true });
+  await shown.locator(".cm-activeLine").getByText("private hit").waitFor();
+  await page.evaluate(() => window.play.workspace.show("notes"));
+
+  // The whole project starts again, after a question.
+  const again = page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: "Start the project again" });
+  await again.click();
+  const question = page.locator("wa-dialog");
+  await question.getByRole("button", { name: "Start again" }).waitFor();
+  assert.match(await question.textContent(), /the first version of rules\.ts\. Your changes to it are lost/);
+  assert.ok(await question.evaluate((node) => node.closest(".wa-dark") !== null && /^#[0-3]/.test(getComputedStyle(node).getPropertyValue("--wa-color-surface-raised").trim())), "a dark question");
+  await shot("start-again");
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await question.waitFor({ state: "detached" });
+  assert.match(await rules.locator(".cm-content").innerText(), /least/);
+  await again.click();
+  await question.getByRole("button", { name: "Start again" }).click();
+  await rules.locator(".cm-content").getByText("return strength - armor").waitFor();
+
+  // The other controls, with two settings that the bear doesn't have yet. A tap prints them.
+  await page.evaluate(async () => window.play.files.write("fight.ts", (await window.play.files.open("fight.ts")).replace("  armor = 0;", '  armor = 0;\n  loud = true;\n  tint = "#000000";').replace("console.log(`", "console.log(`${this.loud} ${this.tint} `); console.log(`")));
+  await code(0).click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.insertText('scene("animals/bear", { health: choice(20, 9), loud: toggle(true), tint: color("#ff0000") });');
+  await page.keyboard.press("Control+Enter");
+  await scene(0).getByText(/build 2/).waitFor();
+  await cell(0).getByRole("combobox", { name: "health" }).selectOption("9");
+  await cell(0).getByRole("checkbox", { name: "loud" }).uncheck();
+  await cell(0).getByLabel("tint").fill("#00ff00");
+  await code(0).getByText('choice(9, 20), loud: toggle(false), tint: color("#00ff00")').waitFor();
+  await tap(0);
+  await scene(0).getByText("false #00ff00").waitFor();
+
+  await page.setViewportSize({ width: 375, height: 700 });
+  assert.equal(await notes.evaluate((node) => node.scrollWidth <= node.clientWidth), true, "nothing scrolls sideways");
+  assert.equal(await fits(), true, "controls fit on a phone");
+  await shot("notebook-scene-narrow");
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+/** Splits: each has its own tabs, which can be moved by dragging or with a menu, and a scene goes on meanwhile. */
+async function movesTabs() {
+  const { page, errors, shot } = await open({ wasm: true });
+  await page.setViewportSize({ width: 1500, height: 800 });
+  await page.goto(`${SITE}/#play`);
+  const rows = page.getByRole("tablist"), tab = (name) => page.getByRole("tab", { name, exact: true }), panel = (name) => page.getByRole("tabpanel", { name, exact: true });
+  /** The tabs of each split, with * for the one in front. */
+  const splits = () => rows.evaluateAll((all) => all.map((row) => [...row.querySelectorAll("[role=tab]")].map((one) => one.textContent + (one.ariaSelected === "true" ? "*" : "")).join(" ")));
+  const choose = async (name, entry) => {
+    await tab(name).click({ button: "right" });
+    await page.getByRole("menuitem", { name: entry }).click();
+  };
+  await tab("field.scene").waitFor();
+  assert.deepEqual(await splits(), ["rules.ts* field.scene"]);
+  await panel("rules.ts").getByRole("button", { name: "Run", exact: true }).click();
+  const field = panel("field.scene");
+  await field.getByText("field · build 1").waitFor();
+  assert.deepEqual(await splits(), ["rules.ts*", "field.scene*"]);
+  // Each tab is above what it shows.
+  const above = async (name) => {
+    const [a, b] = [await settled(tab(name)), await settled(panel(name))];
+    assert.ok(a.x >= b.x - 1 && a.x + a.width <= b.x + b.width + 1, `${name} is above what it shows`);
+  };
+  await above("rules.ts");
+  await above("field.scene");
+
+  // The scene is hit once. It still knows that wherever it goes, so it was never started again.
+  const picture = field.frameLocator("iframe").locator("canvas");
+  const tap = async () => {
+    const box = await settled(picture);
+    await picture.click({ position: { x: (440 / 640) * box.width, y: box.height / 2 } });
+  };
+  await tap();
+  await field.getByText("The bear has 15 health left.").waitFor();
+
+  // Dragged to the row of the code, and then to the left edge.
+  const onto = async (name, to, x, y) => {
+    const [from, box] = [await settled(tab(name)), await settled(to)];
+    await page.mouse.move(from.x + 15, from.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 40, from.y + 14, { steps: 4 });
+    await page.mouse.move(box.x + x * box.width, box.y + y * box.height, { steps: 8 });
+    // A scene lets the mouse through from the next picture on. A real mouse takes longer than that, and repeats its place all the time.
+    await page.waitForTimeout(200);
+    for (const more of [2, 4]) await page.mouse.move(box.x + x * box.width + more, box.y + y * box.height);
+    await page.waitForTimeout(100);
+    await shot(`split-drag-${name}`);
+    await page.mouse.up();
+  };
+  await onto("field.scene", rows.first(), 0.9, 0.5);
+  assert.deepEqual(await splits(), ["rules.ts field.scene*"]);
+  await onto("field.scene", field, 0.05, 0.5);
+  assert.deepEqual(await splits(), ["field.scene*", "rules.ts*"]);
+  await above("field.scene");
+  await onto("field.scene", tab("rules.ts"), 0.1, 0.5);
+  assert.deepEqual(await splits(), ["field.scene* rules.ts"]);
+
+  // The same with the keyboard, and a third split.
+  await tab("field.scene").focus();
+  await page.keyboard.press("Shift+F10");
+  const menu = page.getByRole("menu", { name: "field.scene" });
+  await menu.waitFor();
+  assert.equal(await menu.getByRole("menuitem", { name: "Move left" }).isEnabled(), true);
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached" });
+  assert.equal(await tab("field.scene").evaluate((node) => node === document.activeElement), true);
+  // With the arrow keys in the menu, and the keyboard stays with the tab.
+  await page.keyboard.press("Shift+F10");
+  await menu.waitFor();
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), "Move right");
+  await page.keyboard.press("Enter");
+  assert.equal(await tab("field.scene").evaluate((node) => node === document.activeElement), true);
+  assert.deepEqual(await splits(), ["rules.ts*", "field.scene*"]);
+  await tab("rules.ts").click();
+  await page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: "notes.jnote" }).click();
+  assert.deepEqual(await splits(), ["rules.ts notes.jnote*", "field.scene*"]);
+  await choose("notes.jnote", "New split");
+  assert.deepEqual(await splits(), ["rules.ts*", "notes.jnote*", "field.scene*"]);
+  for (const name of ["rules.ts", "notes.jnote", "field.scene"]) await above(name);
+  await tap();
+  await field.getByText("The bear has 10 health left.").waitFor();
+  await shot("splits");
+
+  // The bar between two of them, with the arrow keys.
+  const width = (await settled(panel("field.scene"))).width;
+  await page.getByRole("separator", { name: "Resize the splits" }).last().press("ArrowLeft");
+  assert.ok((await settled(panel("field.scene"))).width > width + 20);
+
+  // With less room, the last ones share a place. With more, they are back.
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.waitForFunction(() => document.querySelectorAll("[role=tablist]").length === 2);
+  assert.deepEqual((await splits())[0], "rules.ts*");
+  await page.setViewportSize({ width: 1500, height: 800 });
+  await page.waitForFunction(() => document.querySelectorAll("[role=tablist]").length === 3);
+  await page.reload();
+  await panel("field.scene").waitFor();
+  assert.deepEqual(await splits(), ["rules.ts*", "notes.jnote*", "field.scene*"]);
+  await page.getByRole("button", { name: "Close notes.jnote" }).click();
+  assert.deepEqual(await splits(), ["rules.ts*", "field.scene*"]);
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+/** Text, bars and buttons in a scene, with a mouse and with only the keyboard. */
+async function usesButtonsInAGame() {
+  const { page, errors, shot } = await open({ wasm: true });
+  await page.goto(`${SITE}/#play`);
+  await page.getByRole("tab", { name: "rules.ts", exact: true }).waitFor();
+  await page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: "duel.scene" }).click();
+  const panel = page.getByRole("tabpanel", { name: "duel.scene", exact: true });
+  await panel.getByRole("button", { name: "Run", exact: true }).click();
+  await panel.getByText(/duel · build 1/).waitFor();
+  const frame = panel.frameLocator("iframe:not([data-starting]):not([data-closing])"), picture = frame.locator("canvas"), box = await settled(picture);
+  const attack = frame.getByRole("button", { name: "Attack" }), again = frame.getByRole("button", { name: "Again" });
+  /** A place in the scene, on the picture. */
+  const at = (x, y) => ({ x: box.width / 2 + (x / 640) * box.width, y: box.height / 2 + (y / 640) * box.width });
+  await shot("duel-start");
+  await picture.hover({ position: at(-80, 130) });
+  assert.equal(await picture.evaluate((node) => node.style.cursor), "pointer");
+  await picture.hover({ position: at(0, 0) });
+  assert.equal(await picture.evaluate((node) => node.style.cursor), "");
+  const before = await picture.screenshot();
+  await picture.click({ position: at(-80, 130) });
+  await page.waitForTimeout(600);
+  assert.ok(!before.equals(await picture.screenshot()), "the picture shows the hit");
+  await shot("duel-hit");
+  // The real button is exactly over the drawn one.
+  const [real, wanted] = [await settled(attack), at(-80, 130)];
+  assert.ok(Math.abs(real.x + real.width / 2 - box.x - wanted.x) < 2 && Math.abs(real.y + real.height / 2 - box.y - wanted.y) < 2);
+  const size = await settled(picture);
+  // Three more hits with the keyboard end the fight.
+  await attack.focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press(i === 1 ? "Space" : "Enter");
+  await panel.getByText("finished: fox").waitFor();
+  assert.deepEqual(await settled(picture), size, "the picture keeps its size when something is printed");
+  assert.equal(await attack.getAttribute("aria-disabled"), "true");
+  await page.keyboard.press("Tab");
+  assert.equal(await again.evaluate((node) => node === document.activeElement), true);
+  await shot("duel-over");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(100);
+  assert.deepEqual([await attack.getAttribute("aria-disabled"), await again.getAttribute("aria-disabled")], ["false", "true"]);
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 /** The frame around a project: files, tabs, breadcrumbs, links, coming back, a narrow screen, and the keyboard alone. */
 async function opensAProject() {
   const { page, errors, shot } = await open();
@@ -2285,7 +2711,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame]
+  const parts = [changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   // A few at a time, to go easy on memory.

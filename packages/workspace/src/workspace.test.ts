@@ -1,8 +1,8 @@
 import { FileText } from "lucide";
 import { describe, expect, it } from "vitest";
 import { kindOf, type Kind } from "./kinds";
-import { closed, foldersOf, opened, remembered } from "./layout";
-import { placesIn, readProject, resolve } from "./project";
+import { beside, closed, fitted, foldersOf, layoutOf, moved, opened, remembered, resized, type Layout } from "./layout";
+import { byRealNames, placesIn, readProject, resolve, type ProjectEntry } from "./project";
 
 const file = (id: string, more = {}) => ({ id, title: id.toUpperCase(), path: `${id}.txt`, ...more });
 const project = (files: unknown[], more = {}) => ({ project: 1, title: "Mine", files, ...more });
@@ -47,29 +47,125 @@ describe("a project", () => {
   });
 });
 
+/** Short for a layout: "a *b* | c" is two splits, with b in front of the first one. ">" is before the active one. */
+const short = ({ splits, active }: Layout) => splits.map(({ tabs, front }, i) => `${i === active ? ">" : ""}${tabs.map((id) => (id === front ? `*${id}*` : id)).join(" ")}`).join(" | ");
+const sizes = ({ splits }: Layout) => splits.map(({ size }) => Math.round(size * 100));
+const one = (front = "a") => opened(layoutOf([["a", "b", "c"]]), front), two = () => layoutOf([["a", "b"], ["c"]]), three = () => layoutOf([["a"], ["b"], ["c"]]);
+
 describe("the open files", () => {
   it("open behind the one in front, once", () => {
-    expect(opened({ tabs: [] }, "a")).toEqual({ tabs: ["a"], front: "a" });
-    expect(opened({ tabs: ["a", "b"], front: "a" }, "c")).toEqual({ tabs: ["a", "c", "b"], front: "c" });
-    expect(opened({ tabs: ["a", "b"], front: "a" }, "b")).toEqual({ tabs: ["a", "b"], front: "b" });
+    expect(short(opened({ splits: [], active: 0 }, "a"))).toBe(">*a*");
+    expect(short(opened(one(), "d"))).toBe(">a *d* b c");
+    expect(short(opened(one(), "b"))).toBe(">a *b* c");
+    expect(short(opened(two(), "c"))).toBe("*a* b | >*c*");
+    expect(short(opened(opened(two(), "c"), "d"))).toBe("*a* b | >c *d*");
   });
 
   it("close, and a neighbour comes to the front", () => {
-    const tabs = ["a", "b", "c"];
-    expect(closed({ tabs, front: "b" }, "b")).toEqual({ tabs: ["a", "c"], front: "c" });
-    expect(closed({ tabs, front: "c" }, "c")).toEqual({ tabs: ["a", "b"], front: "b" });
-    expect(closed({ tabs, front: "a" }, "c")).toEqual({ tabs: ["a", "b"], front: "a" });
+    expect(short(closed(one("b"), "b"))).toBe(">a *c*");
+    expect(short(closed(one("c"), "c"))).toBe(">a *b*");
+    expect(short(closed(one("a"), "c"))).toBe(">*a* b");
+    expect(closed(layoutOf([["a"]]), "a").splits).toEqual([]);
   });
 
-  it("come back at the next visit, without what is gone or broken", () => {
-    const known = ["a", "b"];
-    expect(remembered('{"tabs":["b","x","a","b"],"front":"a"}', known)).toEqual({ tabs: ["b", "a"], front: "a" });
-    expect(remembered('{"tabs":["b"],"front":"x"}', known)).toEqual({ tabs: ["b"], front: "b" });
-    for (const broken of [null, "", "[]", "null", '{"tabs":"a"}', '{"tabs":["x"]}']) expect(remembered(broken, known)).toEqual({ tabs: [] });
+  it("take their split with them when they were alone in it", () => {
+    expect([short(closed(opened(two(), "c"), "c")), sizes(closed(two(), "c"))]).toEqual([">*a* b", [100]]);
+    expect([short(closed(opened(three(), "c"), "a")), sizes(closed(three(), "a"))]).toEqual(["*b* | >*c*", [67, 33]]);
+    expect(short(closed(opened(three(), "b"), "b"))).toBe(">*a* | *c*");
+  });
+});
+
+describe("moving a tab", () => {
+  it("to another split, in front of a tab or at the end", () => {
+    expect(short(moved(two(), "a", { split: 1 }))).toBe("*b* | >c *a*");
+    expect(short(moved(two(), "a", { split: 1, before: "c" }))).toBe("*b* | >*a* c");
+    expect(short(moved(two(), "c", { split: 0 }))).toBe(">a b *c*");
+    expect(short(moved(three(), "a", { split: 2 }))).toBe("*b* | >c *a*");
+    expect(short(moved(one(), "c", { split: 0, before: "a" }))).toBe(">*c* a b");
+    expect(short(moved(one(), "a", { split: 0 }))).toBe(">b c *a*");
   });
 
-  it("know which folders were open", () => {
-    expect(foldersOf('{"folders":["a",1]}')).toEqual(["a"]);
-    for (const none of [null, "", "{}", '{"folders":"a"}']) expect(foldersOf(none)).toBeUndefined();
+  it("to a new split, which takes half of the room there", () => {
+    const right = moved(one(), "a", { at: 1 });
+    expect([short(right), sizes(right)]).toEqual(["*b* c | >*a*", [50, 50]]);
+    expect(short(moved(one(), "b", { at: 0 }))).toBe(">*b* | *a* c");
+    const middle = moved(two(), "a", { at: 1 });
+    expect([short(middle), sizes(middle)]).toEqual(["*b* | >*a* | *c*", [25, 25, 50]]);
+    expect(short(moved(three(), "a", { at: 3 }))).toBe("*b* | *c* | >*a*");
+    expect(short(moved(three(), "c", { at: 0 }))).toBe(">*c* | *a* | *b*");
   });
+
+  it("changes nothing when there is no room, or nowhere to go", () => {
+    const full = layoutOf([["a", "d"], ["b"], ["c"]]);
+    expect(moved(full, "a", { at: 1 })).toBe(full);
+    const same = two();
+    for (const target of [{ split: 1 }, { at: 1 }, { at: 2 }, { split: 5 }]) expect(moved(same, "c", target)).toBe(same);
+    expect(moved(same, "x", { split: 0 })).toBe(same);
+    expect(moved(same, "a", { at: 1 }, 2)).toBe(same);
+  });
+
+  it("keeps all of the width, whatever is done", () => {
+    let layout = layoutOf([["a", "b", "c", "d"]]), seed = 7;
+    const chance = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    for (let i = 0; i < 2000; i++) {
+      const id = "abcd"[chance(4)]!;
+      layout = [() => moved(layout, id, { at: chance(layout.splits.length + 1) }), () => moved(layout, id, { split: chance(layout.splits.length) }), () => opened(layout, id),
+        () => (layout.splits.length > 1 ? resized(layout, chance(layout.splits.length - 1), chance(100) / 100) : layout)][chance(4)]!();
+      expect(layout.splits.flatMap(({ tabs }) => tabs).sort()).toEqual(["a", "b", "c", "d"]);
+      expect(layout.splits.reduce((sum, { size }) => sum + size, 0)).toBeCloseTo(1);
+      expect(layout.splits.length).toBeLessThanOrEqual(3);
+      expect(layout.splits.every(({ tabs, front, size }) => tabs.includes(front) && size > 0)).toBe(true);
+      expect(layout.splits[layout.active]).toBeDefined();
+    }
+  });
+});
+
+describe("a file next to another one", () => {
+  it("goes to the split beside it, and the other one stays in use", () => {
+    expect(short(beside(one(), "d", "a"))).toBe(">*a* b c | *d*");
+    expect(short(beside(one(), "c", "a"))).toBe(">*a* b | *c*");
+    expect(short(beside(two(), "d", "b"))).toBe(">a *b* | c *d*");
+    expect(short(beside(two(), "d", "c"))).toBe("a b *d* | >*c*");
+    expect(short(beside(two(), "c", "b"))).toBe(">a *b* | *c*");
+  });
+});
+
+describe("how it looks", () => {
+  it("shares a place where there isn't room for all", () => {
+    expect([short(fitted(three(), 2)), sizes(fitted(three(), 2))]).toEqual([">*a* | *b* c", [33, 67]]);
+    expect(short(fitted(opened(three(), "c"), 2))).toBe("*a* | >b *c*");
+    expect(short(fitted(opened(three(), "b"), 1))).toBe(">a *b* c");
+    expect(short(fitted(three(), 3))).toBe(">*a* | *b* | *c*");
+  });
+
+  it("is remembered, without what isn't there any more", () => {
+    const again = (layout: unknown, known = ["a", "b", "c"]) => short(remembered(JSON.stringify(layout), known));
+    expect(again(opened(two(), "c"))).toBe("*a* b | >*c*");
+    expect(sizes(remembered(JSON.stringify(resized(two(), 0, 0.3)), ["a", "b", "c"]))).toEqual([30, 70]);
+    expect([again(opened(two(), "c"), ["a", "b"]), sizes(remembered(JSON.stringify(two()), ["a", "b"]))]).toEqual([">*a* b", [100]]);
+    // From before there were splits.
+    expect(again({ tabs: ["a", "b"], front: "b" })).toBe(">a *b*");
+    for (const bad of [null, "", "[]", "{", '{ "tabs": 3 }', '{ "splits": [3, null] }', '{ "splits": [{ "tabs": [1] }] }']) expect(remembered(bad, ["a"]).splits).toEqual([]);
+  });
+
+  it("knows which folders were open", () => {
+    expect([foldersOf('{ "folders": ["a", 1] }'), foldersOf("{}"), foldersOf("x"), foldersOf(null)]).toEqual([["a"], undefined, undefined, undefined]);
+  });
+});
+
+it("a project can say what is next to each other at first", () => {
+  const files = ["a", "b", "c"].map((id) => file(id));
+  expect(readProject(project(files, { open: [["a", "b"], ["c"]] })).open).toEqual([["a", "b"], ["c"]]);
+  const wrong = (open: unknown) => () => readProject(project(files, { open }));
+  expect(wrong(["a", ["b"]])).toThrow("only ids, or only a list");
+  expect(wrong([["a"], ["a"]])).toThrow("twice");
+  expect(wrong([["a"], ["x"]])).toThrow('no file with the id "x"');
+});
+
+it("a project can show its files as they really are", () => {
+  const entry = (path: string) => ({ id: path, title: "A title", number: "1", path });
+  const list = readProject(project([{ title: "Lessons", files: [entry("lesson10.jnote"), entry("lesson2.jnote")] }, entry("game.json"), entry("enemies/big/bear.scene"), entry("enemies/all.ts"), { id: "later", title: "Later" }], { names: "files" }));
+  const names = (entries: ProjectEntry[]): unknown[] => entries.map((one) => ("files" in one ? [one.title, one.id, names(one.files)] : one.title));
+  expect(names(byRealNames(list).files)).toEqual([["enemies", "enemies/", [["big", "enemies/big/", ["bear.scene"]], "all.ts"]], "game.json", "lesson2.jnote", "lesson10.jnote", "Later"]);
+  expect(() => readProject(project([entry("a.ts")], { names: "paths" }))).toThrow('"titles" or "files"');
 });

@@ -10,11 +10,11 @@ Prefixes: `CAM` the camera, `BACK` backdrops (parallax).
 
 | # | Spec | Source | Lasse |
 |---|---|---|---|
-| CAM-001 | One `Camera2D` at a time is current in a viewport. The canvas is moved so that this camera's view fills the screen. | `C:Camera2D`, `S:scene/2d/camera_2d.cpp:47-60` | yes: the first camera in the tree |
+| CAM-001 | One `Camera2D` at a time is current in a viewport. The canvas is moved so that this camera's view fills the screen. | `C:Camera2D`, `S:scene/2d/camera_2d.cpp:47-60` | yes: the camera in the fewest scenes inside each other |
 | CAM-002 | A camera that enters the tree becomes current by itself when it is `enabled` (default true) and there is no current camera yet. So the first one wins. | `S:scene/2d/camera_2d.cpp:354-356`, `C:Camera2D.enabled` | yes |
 | CAM-003 | `make_current` switches to a camera, at once. It is an error for a camera that isn't enabled or isn't in the tree. | `S:scene/2d/camera_2d.cpp:584-593` | no: no switching |
 | CAM-004 | When the current camera is disabled or removed, the first enabled camera of that viewport in tree order takes over. | `S:scene/2d/camera_2d.cpp:374-379`, `S:scene/2d/camera_2d.cpp:532-536`, `S:scene/main/viewport.cpp:4408-4429` | partly: the next one in the tree is used after a camera is removed, but a camera can't be turned off |
-| CAM-005 | Without any camera, the canvas isn't moved: 0, 0 of the world is at the top left of the screen. | `S:scene/main/viewport.cpp:4426-4428` | yes |
+| CAM-005 | Without any camera, the canvas isn't moved: 0, 0 of the world is at the top left of the screen. | `S:scene/main/viewport.cpp:4426-4428` | otherwise, on purpose: 0, 0 is in the middle |
 | CAM-006 | The camera moves only the normal canvas. Items on a `CanvasLayer` stay where they are on the screen, unless the layer follows the viewport. | `C:CanvasLayer`, `M:tutorials/2d/canvas_layers.rst` | no: no layers, so nothing can stay on the screen |
 | CAM-007 | `custom_viewport` lets a camera work for another viewport than the one it is in. | `C:Camera2D.custom_viewport`, `S:scene/2d/camera_2d.cpp:807-839` | no |
 | CAM-008 | Limits, smoothing and margins aren't used in the editor's own view. The editor can draw the camera's frame (on by default), its limits and its margins (off). | `C:Camera2D.editor_draw_screen`, `C:Camera2D.editor_draw_limits`, `S:scene/2d/camera_2d.cpp:387-450` | partly: the editor has a room view, but doesn't draw what the camera shows |

@@ -5,7 +5,7 @@ import type { World } from "./world";
 export interface Seen {
   /** Its name, with the names of what it is in: `things/chest/picture`. */
   node: string;
-  /** The animation it plays, or its sheet and cell. */
+  /** The animation it plays, or its sheet and cell. A text is in quotes, a bar is `12 of 20`, and a button is `button "Attack"`, with `, off` when it can't be tapped. */
   shows: string;
   /** Where its feet are in the room, rounded. */
   x: number;
@@ -68,8 +68,11 @@ function* all(node: AnyNode, path = "", visible = true, near = false): Generator
   }
 }
 
+/** Its name, with the names of what it is in. The root isn't one of them. */
+export const pathOf = ({ parent, name }: AnyNode): string => (parent?.parent ? `${pathOf(parent)}/${name}` : name);
+
 export function lookAt(world: World): Look {
-  const { room, steps: step, time, player, camera, ready, screen } = world;
+  const { room, steps: step, time, player, view: middle, ready, screen } = world, { zoom } = middle;
   const look: Look = { step, time: Math.round(time * 1000) / 1000, room, ready, keys: world.keysOf, sees: [], hears: world.sound.music ? [world.sound.music.sound] : [] };
   if (player) {
     const { x, y } = player.worldPosition;
@@ -82,13 +85,16 @@ export function lookAt(world: World): Look {
     look.says = { ...(who !== undefined && { who }), text, whole, ...(choices.length > 0 && { choices, chosen }) };
   }
   look.hears.push(...world.sound.around.filter(({ volume }) => volume >= 0.01).map(({ sound }) => sound));
-  const middle = camera?.center ?? { x: screen.width / 2, y: screen.height / 2 }, zoom = camera?.zoom ?? 1;
   for (const { node, path, visible } of all(world.root, "", true, true)) {
     if (!visible || node.alpha === 0 || !(node instanceof Sprite) || !node.sheet) continue;
     const { x, y } = node.worldPosition;
     const shows = node instanceof AnimatedSprite && node.animation ? node.animation : `${node.sheet} ${node.cell}`;
     const onScreen = Math.abs(x - middle.x) * zoom <= screen.width / 2 && Math.abs(y - middle.y) * zoom <= screen.height / 2;
     look.sees.push({ node: path, shows, x: round(x), y: round(y), onScreen });
+  }
+  for (const { node, x, y } of world.interface) {
+    const onScreen = Math.abs(x - middle.x) * zoom <= screen.width / 2 && Math.abs(y - middle.y) * zoom <= screen.height / 2;
+    look.sees.push({ node: pathOf(node), shows: node.says, x: round(x), y: round(y), onScreen });
   }
   return look;
 }

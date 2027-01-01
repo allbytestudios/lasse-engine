@@ -1,0 +1,16 @@
+{
+  "project": 1,
+  "title": "A small game",
+  "names": "files",
+  "open": ["rules", "field"],
+  "files": [
+    { "id": "notes", "title": "Notes", "path": "notes.jnote" },
+    { "id": "rules", "title": "rules.ts", "path": "rules.ts" },
+    { "id": "scripts", "title": "fight.ts", "path": "fight.ts" },
+    { "id": "field", "title": "Field", "path": "field.scene" },
+    { "id": "bear", "title": "Bear", "path": "animals/bear.scene" },
+    { "id": "duel", "title": "Duel", "path": "duel.scene" },
+    { "id": "duel-script", "title": "duel.ts", "path": "duel.ts" },
+    { "id": "game", "title": "game.json", "path": "game.json" }
+  ]
+}

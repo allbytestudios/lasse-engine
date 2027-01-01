@@ -1,7 +1,8 @@
 import { AssetLibrary, urlOf, type AssetManifest } from "@lasse-engine/assets";
 import { AudioPlayer } from "@lasse-engine/audio";
-import { GameLoop, KeyInput, type KeyBindings } from "@lasse-engine/core";
+import { Emitter, GameLoop, KeyInput, PointerInput, type KeyBindings, type Point } from "@lasse-engine/core";
 import { createRenderer, type RendererOptions } from "@lasse-engine/render";
+import { ButtonKeys } from "./button-keys";
 import { defaultKeys } from "./default-keys";
 import type { Recording } from "./recording";
 import { TalkBox } from "./talk-box";
@@ -18,7 +19,7 @@ export interface GameView {
   destroy(): void;
 }
 
-export interface GameOptions extends Omit<WorldOptions, "keys" | "screen"> {
+export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "screen"> {
   images: AssetManifest["images"];
   sounds?: AssetManifest["sounds"];
   /** Fonts by name, each with where to download it. A project uses them for its text. */
@@ -33,29 +34,36 @@ export interface GameOptions extends Omit<WorldOptions, "keys" | "screen"> {
   background?: boolean;
   /** Time went by that the game didn't play, in seconds. */
   onLost?(seconds: number): void;
+  /** Something went wrong in a step or while drawing. The game stands still then. Without this, the error goes to the console and the next step is tried. */
+  onError?(error: unknown): void;
   /** Shows this recording first. When it is over, the player goes on from there. */
   replay?: Recording;
 }
 
 /** Opens a game on a page and starts it. The keys work while the page has the focus. */
-export async function showGame(host: HTMLElement, { images, sounds = {}, fonts = {}, screen, label, keys: bindings = defaultKeys, browserMenu, background = false, onLost, replay, ...options }: GameOptions): Promise<GameView> {
+export async function showGame(host: HTMLElement, { images, sounds = {}, fonts = {}, screen, label, keys: bindings = defaultKeys, browserMenu, background = false, onLost, onError, replay, ...options }: GameOptions): Promise<GameView> {
   // Pixel art is kept at its own size, so that its pixels can be enlarged without blurring them.
   const sharp = new Set(Object.values(options.project.sheets).filter(({ smooth }) => !(smooth ?? !screen.pixelArt)).map(({ image }) => image));
   // Only a drawing in lines gets sharper when it is loaded larger.
   const detail = (image: string) => (sharp.has(image) || "url" in (images[image] ?? {}) ? 1 : 2);
   const assets = new AssetLibrary({ images, sounds }, detail), audio = new AudioPlayer(sounds);
   const keys = new KeyInput(window, bindings);
-  let renderer, box: TalkBox | undefined;
+  let pointer: PointerInput | undefined;
+  // Taps are only known once there is a picture, which needs the world first.
+  const taps = new Emitter<{ tap: Point }>();
+  let renderer, box: TalkBox | undefined, buttons: ButtonKeys | undefined;
   // A game without its font still works, with a usual one.
   const letters = Object.entries(fonts).map(([name, { url }]) => new FontFace(name, `url(${JSON.stringify(url)})`));
   const noLetters = () => { for (const font of letters) document.fonts.delete(font); };
   try {
     await Promise.all(letters.map((font) => font.load().then(() => document.fonts.add(font), reportError)));
-    const world = await (replay ? World.replay({ ...options, keys }, replay) : World.open({ ...options, keys, screen }));
+    const world = await (replay ? World.replay({ ...options, keys, taps }, replay) : World.open({ ...options, keys, taps, screen }));
     renderer = await createRenderer(screen);
     const { canvas } = renderer;
     canvas.setAttribute("role", "img");
     keys.watchMouse(canvas, browserMenu);
+    pointer = new PointerInput(canvas, screen.width, screen.height);
+    pointer.on("tap", (at) => taps.emit("tap", at));
     canvas.setAttribute("aria-label", label);
     // The canvas has more pixels than it needs, to stay sharp. Its size on the page is the size that was asked for, or less if that doesn't fit. Whatever the page does to that size, the picture keeps its form.
     Object.assign(canvas.style, { display: "block", width: `${screen.width}px`, maxWidth: "100%", height: "auto", objectFit: "contain" });
@@ -100,9 +108,21 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       letGo();
     });
     const drawn = renderer, shade = renderer.cover(screen.background), curtain = renderer.cover(screen.background);
-    const loop = new GameLoop({
+    let broken = false;
+    /** After a mistake nothing goes on, because the rest of that step is missing. */
+    const guarded = <In extends unknown[]>(run: (...given: In) => void) => onError === undefined ? run : (...given: In) => {
+      if (broken) return;
+      try {
+        run(...given);
+      } catch (error) {
+        broken = true;
+        loop.pause();
+        onError(error);
+      }
+    };
+    const loop: GameLoop = new GameLoop({
       background, ...(onLost && { onLost }),
-      update: (dt) => {
+      update: guarded((dt: number) => {
         // This happens between the steps, so a slow download changes nothing about the game or a recording of it.
         if (world.fade === 1 && !world.ready && !loaded) {
           if (failed === undefined) return;
@@ -116,20 +136,21 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
         if (world.ready || leaving) return;
         leaving = true;
         prepare().catch((error: unknown) => (failed = error));
-      },
-      render: () => {
-        const { camera } = world;
-        if (camera) layer.lookAt(camera.center.x, camera.center.y, camera.zoom);
+      }),
+      render: guarded(() => {
+        const { x, y, zoom } = world.view;
+        layer.lookAt(x, y, zoom);
         const { rows, count } = world.drawing;
-        layer.draw(rows, count);
+        layer.draw(rows, count, (node) => world.piecesOf(node));
         shade.color = world.stage.screen.color;
         shade.alpha = world.stage.screen.alpha;
         curtain.alpha = world.fade;
         drawn.render();
         box?.draw();
+        buttons?.draw();
         audio.setPaused(loop.paused);
         audio.setLoops(world.sound.around.map(({ by, sound, volume, side }) => ({ key: by, name: fileOf(sound), volume, side, group: groupOf(sound), speed: speedOf(sound) })));
-      },
+      }),
     });
     const fileOf = (sound: string) => world.sound.file(sound).file, groupOf = (sound: string) => world.sound.file(sound).group ?? "effects";
     const speedOf = (sound: string) => world.sound.file(sound).speed ?? 1;
@@ -148,6 +169,12 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
     document.addEventListener("visibilitychange", hidden);
     host.append(canvas);
     box = new TalkBox(canvas, world, (image) => images[image] && urlOf(images[image]), world.project.talk ?? {});
+    buttons = new ButtonKeys(canvas, world, (at) => taps.emit("tap", at));
+    canvas.addEventListener("pointermove", ({ offsetX, offsetY }) => {
+      const size = Math.min(canvas.clientWidth / screen.width, canvas.clientHeight / screen.height);
+      const at = { x: (offsetX - canvas.clientWidth / 2) / size + screen.width / 2, y: (offsetY - canvas.clientHeight / 2) / size + screen.height / 2 };
+      canvas.style.cursor = world.buttonAt(at)?.enabled ? "pointer" : "";
+    });
     loop.start();
     return {
       world, loop, audio,
@@ -159,13 +186,16 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
         document.removeEventListener("visibilitychange", hidden);
         audio.destroy();
         keys.destroy();
+        pointer?.destroy();
         box?.destroy();
+        buttons?.destroy();
         noLetters();
         drawn.destroy();
       },
     };
   } catch (error) {
     keys.destroy();
+    pointer?.destroy();
     audio.destroy();
     renderer?.destroy();
     noLetters();

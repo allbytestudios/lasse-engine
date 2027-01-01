@@ -1,8 +1,8 @@
-import { Emitter, Random, Timers } from "@lasse-engine/core";
-import { Core, Happened } from "@lasse-engine/wasm";
-import { buildNode, buildScene, changeNode } from "./build";
+import { Emitter, Random, Timers, type Point } from "@lasse-engine/core";
+import { Draw, Core, Happened } from "@lasse-engine/wasm";
+import { applySettings, buildNode, buildScene, changeNode } from "./build";
 import { Control, type Hold, type Owner } from "./control";
-import { Controls, type Keys } from "./controls";
+import { Controls, type Keys, type Taps } from "./controls";
 import { checkDialogues, Dialogues } from "./dialogue";
 import { Memory, type Keeper } from "./facts";
 import { Delay } from "./events/commands";
@@ -13,6 +13,7 @@ import { Stage } from "./events/stage";
 import { FileError, list, named, number, object, only, text, wholeNumber, yesNo, type AnimationFile, type ProjectFile, type SheetFile } from "./files";
 import { AnimatedSprite, Area, Camera, Character, Node, Sound, type AnyNode } from "./nodes";
 import { Script, type AnyScript, type Scripts } from "./script";
+import { Button, covers, Drawn, type Piece, type Placed } from "./interface";
 import { lookOf, plain, type Change as FromOutside, type Plain, type Recording } from "./recording";
 import { readSaved, type Place, type Saved } from "./saves";
 import { Sounds } from "./sounds";
@@ -35,11 +36,15 @@ export interface WorldOptions {
   /** The scene to begin with. */
   start: string;
   scripts?: Scripts;
+  /** Values for the scene it begins with: the settings of the scripts on its first node, such as `{ enemy: "bear" }`. */
+  settings?: Readonly<Record<string, Plain>>;
   /** What the events of this game can do besides the engine's own commands, by the name that the files use. Each is a class: see `commandWith`. */
   commands?: Readonly<Record<string, CommandKind>>;
   triggers?: Readonly<Record<string, TriggerKind>>;
   conditions?: Readonly<Record<string, ConditionKind>>;
   keys?: Keys;
+  /** Where taps and clicks come from, as places on the screen. */
+  taps?: Taps;
   /** The size of the screen, so that a camera knows how much it shows. */
   screen?: { width: number; height: number };
   /** Decides all chance in the game: the same seed, steps and keys give the same game. Without it, every game is different. */
@@ -57,8 +62,8 @@ export interface WorldOptions {
 interface Change { scene: string; at: string; who: Character | undefined; saved?: Saved; kept?: Record<string, Plain> }
 
 /** A game that is running: its nodes, their scripts, and what they need to know. It draws nothing itself. It says `room` when another room is there,
- * `event` when one begins or ends, and `differs` when a recording that is played again doesn't give the same game any more. */
-export class World extends Emitter<{ room: string; event: { name: string; what: "begins" | "ends" }; differs: number }> {
+ * `event` when one begins or ends, `report` when a script reports something to whoever shows the scene, and `differs` when a recording that is played again doesn't give the same game any more. */
+export class World extends Emitter<{ room: string; event: { name: string; what: "begins" | "ends" }; report: { name: string; value: unknown }; differs: number }> {
   private top!: AnyNode;
   private current: string;
   private next: Change | undefined;
@@ -97,7 +102,7 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
   private readonly controls: Controls;
   private readonly control: Control;
   private readonly holds = new Map<AnyScript, Set<Hold>>();
-  private readonly begun: Pick<Recording, "start" | "seed" | "memory" | "playthrough" | "place">;
+  private readonly begun: Pick<Recording, "start" | "seed" | "memory" | "playthrough" | "place" | "settings">;
   private readonly marks: Recording["marks"] = [];
   private seconds = 0;
   private inStep = false;
@@ -105,6 +110,12 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
   private different: number | undefined;
   /** Which keys are held down, and a `press` when one goes down. A press waits for the next step, so it always belongs to one. */
   readonly keys: Keys;
+  /** Says `tap` with the place in the room that was tapped or clicked. Not while the room changes, or during a conversation or a story. */
+  readonly taps = new Emitter<{ tap: Point }>();
+  /** What the scene was started with. */
+  private settings: Record<string, Plain>;
+  private readonly cameras = new Set<Camera>();
+  private readonly placed = new WeakSet<AnyNode>();
   /** The names of the sheets. Their place in this list is their number in the core. */
   readonly sheets: readonly string[];
   private readonly layerNames: readonly string[];
@@ -126,8 +137,10 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
     this.run = saved?.playthrough ?? options.playthrough ?? crypto.randomUUID();
     const { memory, keeper, run } = this;
     memory.begin(memory.fitting(keeper?.read("session"), "session"), memory.fitting(keeper?.read("playthrough", run), "playthrough"), saved ? memory.fitting(saved.memory, "save") : plain(options.memory ?? {}));
-    this.begun = { start, seed: this.random.seed, playthrough: run, memory: plain(Object.fromEntries(memory)) as Recording["memory"], ...(place && { place: plain(place) }) };
-    this.controls = new Controls(options.keys ?? noKeys, replay?.entries);
+    this.settings = plain(options.settings ?? {});
+    const { settings } = this;
+    this.begun = { start, ...(Object.keys(settings).length > 0 && { settings: plain(settings) }), seed: this.random.seed, playthrough: run, memory: plain(Object.fromEntries(memory)) as Recording["memory"], ...(place && { place: plain(place) }) };
+    this.controls = new Controls(options.keys ?? noKeys, options.taps, replay?.entries);
     const { controls } = this;
     controls.begin(0);
     this.control = new Control(controls, () => this.next !== undefined, (action) => this.place.emit("press", action));
@@ -149,6 +162,7 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
     this.events = new Events(this, about);
     this.current = start;
     this.top = buildScene(this, start, this);
+    applySettings(this, this.top, settings, `settings of ${start}`);
     this.states.begin();
     if (place) this.put(place, this.top);
     this.setStage();
@@ -168,9 +182,9 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
    * The same game as in the recording: each `update` does one of its steps, while `replaying` is true. After that the player goes on from there. `differs` says where
    * it isn't the same any more, which means that the project has changed since, or that something in the game doesn't come from its steps, keys and seed.
    */
-  static async replay(options: Pick<WorldOptions, "project" | "scripts" | "commands" | "triggers" | "conditions" | "keys">, recording: Recording): Promise<World> {
-    const { start, seed, screen, memory, playthrough } = recording;
-    return new World(await Core.open(), { ...options, start, seed, screen, memory, ...(playthrough !== undefined && { playthrough }) }, plain(recording));
+  static async replay(options: Pick<WorldOptions, "project" | "scripts" | "commands" | "triggers" | "conditions" | "keys" | "taps">, recording: Recording): Promise<World> {
+    const { start, seed, screen, memory, playthrough, settings } = recording;
+    return new World(await Core.open(), { ...options, start, seed, screen, memory, ...(settings && { settings }), ...(playthrough !== undefined && { playthrough }) }, plain(recording));
   }
 
   /** Whether it still follows a recording. */
@@ -282,6 +296,7 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
     this.startScripts();
     this.talk.advance(dt);
     this.control.press(pressed);
+    this.tap();
     this.timers.advance(dt);
     this.tweens.advance(dt);
     // A script may remove nodes that come later.
@@ -295,10 +310,54 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
     this.finish(dt);
   }
 
+  /** Text, bars and buttons as they are drawn now, from back to front. */
+  get interface(): Placed[] {
+    const { rows, count } = this.drawing, found: Placed[] = [];
+    for (let at = 0; at < count * Draw.size; at += Draw.size) {
+      if (rows[at + Draw.sheet]! >= 0) continue;
+      const node = this.nodes.get(rows[at + Draw.cell]!);
+      if (node instanceof Drawn) found.push({ node, x: rows[at + Draw.x]!, y: rows[at + Draw.y]!, scale: rows[at + Draw.scaleY]!, turn: rows[at + Draw.turn]! });
+    }
+    return found;
+  }
+
+  /** What to draw for a row that isn't a picture. */
+  piecesOf(node: number): readonly Piece[] {
+    const found = this.nodes.get(node);
+    return found instanceof Drawn ? found.pieces : [];
+  }
+
+  /** The topmost button at a place on the screen, also one that can't be tapped now. */
+  buttonAt(at: Point): Button | undefined {
+    const place = this.fromScreen(at);
+    return this.interface.filter((one) => covers(one, place)).at(-1)?.node as Button | undefined;
+  }
+
+  private fromScreen(at: Point): Point {
+    const { x, y, zoom } = this.view, { width, height } = this.screen;
+    return { x: x + (at.x - width / 2) / zoom, y: y + (at.y - height / 2) / zoom };
+  }
+
+  /** A tap goes to the button that is there, or else to the scripts, also to one that has taken the keys, such as a fight. */
+  private tap(): void {
+    for (const at of this.controls.tapped) {
+      if (["loading", "talk", "story"].includes(this.keysOf)) return;
+      const button = this.buttonAt(at);
+      if (!button) this.taps.emit("tap", this.fromScreen(at));
+      else if (button.enabled) button.emit("tap", undefined);
+    }
+  }
+
+  /** What is in the middle of the screen, and how much larger it is. Without a camera that is the point 0, 0. */
+  get view(): { x: number; y: number; zoom: number } {
+    const { camera } = this;
+    return camera ? { ...camera.center, zoom: camera.zoom } : { x: 0, y: 0, zoom: 1 };
+  }
+
   /** What the camera sees after the last step, from back to front. It is only worked out when someone asks. */
   get drawing(): { rows: Float64Array; count: number } {
     if (!this.drawn) {
-      const { camera, screen: { width, height } } = this, zoom = camera?.zoom ?? 1, { x, y } = camera?.center ?? { x: width / 2, y: height / 2 };
+      const { screen: { width, height }, view: { x, y, zoom } } = this;
       this.core.draw(this.root.id, x, y, width / zoom, height / zoom);
       this.drawn = true;
     }
@@ -320,10 +379,23 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
     return [...this.nodes.values()].filter((node) => node instanceof Sound);
   }
 
-  /** The first camera in the world. */
+  /** The camera that moves the picture: the one that is in the fewest scenes inside each other, so a room's own camera comes before one of a scene that is placed in it. */
   get camera(): Camera | undefined {
-    return firstOf(this.root, (node) => node instanceof Camera) as Camera | undefined;
+    let best: Camera | undefined, least = Infinity;
+    for (const camera of this.cameras) {
+      let node: AnyNode = camera, depth = this.placed.has(node) ? 1 : 0;
+      while (node.parent) {
+        node = node.parent;
+        if (this.placed.has(node)) depth++;
+      }
+      // While the room changes, the cameras of both are there.
+      if (node === this.top && depth < least) [best, least] = [camera, depth];
+    }
+    return best;
   }
+
+  /** For building scenes: this node is a whole scene that was placed in another one. */
+  markPlaced(node: AnyNode): void { this.placed.add(node); }
 
   attach(node: AnyNode, script: AnyScript): void {
     Object.assign(script, { node, world: this });
@@ -386,6 +458,7 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
 
   forget(node: AnyNode): void {
     this.nodes.delete(node.id);
+    if (node instanceof Camera) this.cameras.delete(node);
     this.states.forget(node);
     if (!(node instanceof Character || node instanceof Area)) return;
     for (const area of this.nodes.values()) if (area instanceof Area) this.left(area, node);
@@ -399,6 +472,7 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
   /** For the nodes: a new one says that it is there. */
   remember(node: AnyNode): void {
     this.nodes.set(node.id, node);
+    if (node instanceof Camera) this.cameras.add(node);
   }
 
   private afterStep(): void {
@@ -417,13 +491,18 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
 
   private looks(): number {
     const { line, text, choices, chosen } = this.talk.now ?? {};
-    const said = line ? JSON.stringify([line, text, choices, chosen]) : "";
+    const said = (line ? JSON.stringify([line, text, choices, chosen]) : "") + this.interface.map(({ node }) => node.says).join("");
     return lookOf(this.current + said, this.drawing, [...this.nodes.values()].filter((node) => node instanceof Character), this.random);
   }
 
   private carryOut(change: FromOutside): void {
     if (change.do === "set") changeNode(this, this.root.find(change.node), change.values, change.node);
     else if (change.do === "remember") this.memory.set(change.key, plain(change.value));
+    else if (change.do === "settings") {
+      // They also count when this scene begins anew.
+      if (this.current === this.begun.start) applySettings(this, this.top, change.values, `settings of ${this.current}`);
+      this.settings = { ...this.settings, ...plain(change.values) };
+    }
     else if (change.do === "load") {
       const saved = plain(readSaved(change.saved, this.project));
       // Even in the middle of something: whoever loads a game leaves this one.
@@ -458,6 +537,7 @@ export class World extends Emitter<{ room: string; event: { name: string; what: 
         this.run = saved.playthrough ?? run;
       }
       top = buildScene(this, scene, this);
+      if (scene === this.begun.start) applySettings(this, top, this.settings, `settings of ${scene}`);
       this.states.begin();
       if (saved) this.put(saved.player, top);
       else if (who) this.arrive(who, top, at);

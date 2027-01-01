@@ -81,6 +81,9 @@ export abstract class Script<On extends AnyNode = Node, Signals extends object =
     return this.world.takeKeys(this, name, press);
   }
 
+  /** Tells whoever shows this scene that something has happened, such as `this.report("finished", { winner: "fox" })`. */
+  report(name: string, value?: unknown): void { this.world.emit("report", { name, value }); }
+
   /** Once, when the whole scene is there. */
   ready(): void {}
   /** In every update. `dt` is how many seconds have passed. */

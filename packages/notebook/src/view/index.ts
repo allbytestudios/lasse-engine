@@ -8,6 +8,7 @@ import { pageRunner } from "../page";
 import { bookName, plainText, type Books } from "../later";
 import { read } from "../read";
 import type { Runner } from "../run";
+import { sceneTypes, type OpenScene } from "../scenes";
 import { Session, type Item, type NotebookStore, type Progress } from "../session";
 import { createCell, type Cell } from "./cell";
 import { readInline } from "../markdown";
@@ -16,6 +17,7 @@ import { mountCodeBox, type CodeBox, type CodeBoxOptions, type ProgramAbove } fr
 import { inline, showText, type OpenLink, type ShowLater } from "./markdown";
 import "./notebook.css";
 
+export { mountCodeBox, type CodeBox, type CodeBoxOptions } from "./code-box";
 export type { Books } from "../later";
 export { wordsFrom, type Explained, type Words, type WordTexts } from "../words";
 
@@ -30,6 +32,8 @@ export interface NotebookOptions {
   books?: Books;
   /** Gives the code of a file of the project, for tests that name one. Undefined when there is no such file. */
   file?(path: string): string | undefined | Promise<string | undefined>;
+  /** Shows the scenes that programs ask for with `scene(…)`. Without it, a program that does so gets a message. */
+  scenes?: OpenScene;
   /** Once at the start, and whenever a test passes for the first time. */
   onProgress?(progress: Progress): void;
   /** Someone followed a link to another notebook. Links to titles in this one work by themselves. */
@@ -149,10 +153,10 @@ export async function mountNotebook(parent: HTMLElement, source: string, options
     else now = item;
     const cell = createCell(place, item, {
       session, runner, topics, types: about.types, bits: about.bits,
-      ...(options.words && { words: options.words }), ...(options.file && { file: options.file }),
+      ...(options.words && { words: options.words }), ...(options.file && { file: options.file }), ...(options.scenes && { scenes: options.scenes }),
       findTypes: async (code) => {
         if ("error" in read(code, { bits: about.bits })) return undefined;
-        return (await findTypeErrors({ source: code, above: neededPrograms(code, session.aboveOf(item)) })).problems;
+        return (await findTypeErrors({ source: code, above: sceneTypes(code, neededPrograms(code, session.aboveOf(item))) })).problems;
       },
       above: () => item.above.map(boxOf),
       onChange() {

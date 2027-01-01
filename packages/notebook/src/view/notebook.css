@@ -78,3 +78,23 @@
 .nb-mistakes h2 { margin: 0.5em 0; padding: 0; border: 0; font-size: 17px; }
 @media (max-width: 500px) { .nb-page { padding: 16px 12px 60px; } .nb h1 { font-size: 25px; } }
 @media (prefers-reduced-motion: reduce) { .nb-fold > summary svg { transition: none; } }
+
+/* Scenes that a program shows, next to each other when there is room. */
+.nb-scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; padding: 0 12px 10px; }
+.nb-scenes:empty { display: none; }
+.nb-scene { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--nb-line); border-radius: 6px; overflow: hidden; background: #16191f; }
+.nb .nb-scene-title { margin: 0; padding: 4px 10px; font-size: 14px; font-weight: 600; }
+.nb-controls { display: grid; gap: 4px; padding: 6px 10px; }
+.nb-controls:empty { display: none; }
+.nb-control { display: flex; align-items: center; gap: 10px; min-height: 32px; font: 14px var(--nb-code-font); }
+.nb-control-name { flex: 0 1 110px; min-width: 30px; overflow-wrap: anywhere; }
+.nb-control input[type="range"] { flex: 1; min-width: 60px; accent-color: #8ab8ff; }
+.nb-control input[type="checkbox"] { width: 20px; height: 20px; accent-color: #8ab8ff; }
+.nb-control :is(select, input[type="number"]) { box-sizing: border-box; padding: 4px 6px; border: 1px solid var(--nb-line); border-radius: 4px; background: var(--nb-raised); color: inherit; font: inherit; }
+.nb-control input[type="number"] { flex: 0 1 78px; min-width: 48px; width: 78px; }
+/* With little room, the name goes above its control. */
+@container (max-width: 340px) {
+  .nb-control { flex-wrap: wrap; gap: 2px 10px; }
+  .nb-control-name { flex: 1 0 100%; }
+}
+.nb-control :is(input, select):focus-visible { outline: 2px solid #8ab8ff; outline-offset: 1px; }

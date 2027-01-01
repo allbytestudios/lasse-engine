@@ -15,6 +15,75 @@ console.log = (...values: unknown[]) => {
 
 const send = postMessage.bind(self);
 
+// ---- Scenes: what the program asks for is shown by the page. ----
+
+type Simple = string | number | boolean;
+/** A value that can be changed below the scene. In a calculation it counts as its value. */
+class Changeable {
+  constructor(readonly value: Simple, readonly control: object) {}
+  valueOf() { return this.value; }
+  toString() { return String(this.value); }
+}
+const scenes: object[] = [];
+const MOST_SCENES = 6;
+/** How many lines come before the program's own. */
+let linesBefore = 0;
+
+/** The lines of the program that an error went through, from the inside out. Those of what comes before the program are 0 or less. */
+const linesIn = (error: Error) => [...(error.stack ?? "").matchAll(/(?:blob:[^\s)]*?|\[worker eval\]|evalmachine\.[^\s)]*?):(\d+):\d+/g)].map(([, line]) => Number(line) - linesBefore);
+/** One of the words below was used in a wrong way. The mistake is where the program calls it. */
+class Misuse extends Error {}
+
+const numbers = (what: string, ...values: unknown[]) => {
+  if (!values.every(Number.isFinite)) throw new Misuse(`${what} needs numbers, such as ${what}(3, 0, 10).`);
+};
+Object.assign(self, {
+  slider(value: number, low = Math.min(0, value * 2), high = Math.max(10, value * 2), step?: number) {
+    step ??= [value, low, high].every(Number.isInteger) ? 1 : (high - low) / 100;
+    numbers("slider", value, low, high, step);
+    if (low >= high || value < low || value > high || step <= 0) throw new Misuse(`slider(${value}, ${low}, ${high}) doesn't fit: the value comes first, then the lowest and the highest.`);
+    return new Changeable(value, { kind: "slider", low, high, step });
+  },
+  toggle(value: boolean) {
+    if (typeof value !== "boolean") throw new Misuse("toggle needs true or false.");
+    return new Changeable(value, { kind: "toggle" });
+  },
+  choice(...options: Simple[]) {
+    if (options.length === 0 || !options.every((one) => ["string", "number", "boolean"].includes(typeof one))) throw new Misuse('choice needs the values to choose from, such as choice("bear", "wolf").');
+    return new Changeable(options[0]!, { kind: "choice", options });
+  },
+  color(value: string) {
+    if (!/^#[0-9a-f]{6}$/i.test(value)) throw new Misuse('color needs a color such as "#ffcc00".');
+    return new Changeable(value, { kind: "color" });
+  },
+  scene(name: string, settings: Record<string, unknown> = {}, { name: title }: { name?: string } = {}) {
+    if (!ready) return; // a program above, which has its own place to show it
+    if (typeof name !== "string") throw new Misuse('scene needs the name of a scene first, such as scene("battle/fight").');
+    if (scenes.length >= MOST_SCENES) throw new Misuse(`A program can show at most ${MOST_SCENES} scenes.`);
+    const line = linesIn(new Error()).find((at) => at > 0);
+    scenes.push({
+      scene: name, line, ...(title !== undefined && { title: String(title) }),
+      settings: Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, value instanceof Changeable ? { value: value.value, control: value.control } : { value: copy(value).value }])),
+    });
+  },
+});
+
+// ---- The files that a tested file imports ----
+
+type Exports = Record<string, unknown>;
+const files = new Map<string, { links: Record<string, string>; make(require: (to: string) => Exports, exports: Exports): void; exports?: Exports }>();
+Object.assign(self, {
+  __jqFile: (path: string, links: Record<string, string>, make: () => void) => void files.set(path, { links, make }),
+  /** The tested file itself, which others can import too. */
+  __jqOwn: (path: string, exports: Exports) => void files.set(path, { links: {}, make() {}, exports }),
+  __jqNeed: need,
+});
+function need(path: string): Exports {
+  const file = files.get(path)!;
+  if (!file.exports) file.make((to) => need(file.links[to]!), (file.exports = {}));
+  return file.exports;
+}
+
 interface Ended {
   values: Record<string, unknown>;
   /** The questions of a test, asked where the program's variables are. */
@@ -24,9 +93,11 @@ interface Ended {
 Object.assign(self, {
   /** `before` is how many lines come before the program's first line. `expected` gives the values that a test compares with. */
   __jqRun(before: number, program: (onReady: () => void) => Ended, expected: (() => unknown)[]) {
+    linesBefore = before;
     try {
       const { values, questions } = program(() => (ready = true));
       send({
+        scenes: [...scenes],
         output: [...output], // what a question prints doesn't count
         values: Object.entries(values).map(([name, value]) => [name, copy(value)]),
         expected: expected.map((value) => copy(value())),
@@ -39,8 +110,8 @@ Object.assign(self, {
         }),
       });
     } catch (error) {
-      const place = error instanceof Error ? error.stack?.match(/(?:blob:[^\s)]*?|\[worker eval\]|evalmachine\.[^\s)]*?):(\d+):\d+/) : undefined;
-      send({ output, error: { message: messageOf(error), ...(!ready && { above: true }), ...(place && { line: Number(place[1]) - before }) } });
+      const lines = error instanceof Error ? linesIn(error) : [], line = error instanceof Misuse ? lines.find((at) => at > 0) : lines[0];
+      send({ output, error: { message: messageOf(error), ...(!ready && { above: true }), ...(line !== undefined && { line }) } });
     }
   },
 });

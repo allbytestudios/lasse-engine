@@ -1,0 +1,13 @@
+{
+  "scripts": { "Duel": { "strength": 7, "armor": 2, "health": 20 } },
+  "children": [
+    { "kind": "Text", "name": "news", "text": "", "y": -150, "fontSize": 26 },
+    { "kind": "Sprite", "name": "fox", "sheet": "fox", "x": -130, "y": 10 },
+    { "kind": "Sprite", "name": "bear", "sheet": "bear", "x": 130, "y": 10 },
+    { "kind": "Text", "name": "name", "text": "Bear", "x": 70, "y": -92, "align": "left", "fontSize": 18 },
+    { "kind": "Text", "name": "health", "text": "", "x": 190, "y": -92, "align": "right", "fontSize": 18, "color": "#ffe08a" },
+    { "kind": "Bar", "name": "bar", "x": 130, "y": -70, "width": 120 },
+    { "kind": "Button", "name": "attack", "text": "Attack", "x": -80, "y": 130 },
+    { "kind": "Button", "name": "again", "text": "Again", "x": 80, "y": 130, "enabled": false, "background": "#5a3d2b" }
+  ]
+}

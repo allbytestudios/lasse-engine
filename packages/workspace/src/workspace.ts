@@ -1,8 +1,8 @@
 import { element, icon } from "@lasse-engine/studio/src/parts";
-import { ArrowUpRight, ChevronRight, CircleCheck, Folder, PanelLeft, X } from "lucide";
+import { type IconNode, ArrowUpRight, ChevronRight, CircleCheck, Ellipsis, Folder, PanelLeft, X } from "lucide";
 import { kindOf, type Done, type FileView, type Kind } from "./kinds";
-import { closed, foldersOf, opened, remembered, type Layout } from "./layout";
-import { placesIn, resolve, type Place, type Project, type ProjectEntry, type ProjectFile, type ProjectFolder } from "./project";
+import { allTabs, beside, closed, fitted, foldersOf, layoutOf, MOST_SPLITS, moved, opened, remembered, resized, splitWith, type Layout, type Target } from "./layout";
+import { byRealNames, placesIn, resolve, type Place, type Project, type ProjectEntry, type ProjectFile, type ProjectFolder } from "./project";
 import "./workspace.css";
 
 /** What is in front now. */
@@ -28,6 +28,8 @@ export interface WorkspaceOptions {
   onLink?(file: ProjectFile): void;
   /** How much of each file is done, by id. The open files keep it up to date themselves. */
   progress?: Readonly<Record<string, Done>>;
+  /** Buttons below the list of files, for what is about the whole project. */
+  actions?: readonly { label: string; hint?: string; icon: IconNode; /** Gets the frame, as a place for a question. */ onClick(node: HTMLElement): void }[];
   /** A name to remember the open tabs under, in this browser. Without it they are forgotten. */
   remember?: string;
   /** Another file is in front, or another place in it was asked for, so that a page can change its address and title. */
@@ -38,7 +40,7 @@ export interface Workspace {
   readonly node: HTMLElement;
   /** Shows a file in a tab. Gives false when the project doesn't have it. */
   show(id: string, at?: string): boolean;
-  /** The ids of the open files, in the order of their tabs. */
+  /** The ids of the open files, in the order of their tabs, from the left split to the right one. */
   readonly tabs: readonly string[];
   setProgress(id: string, done: Done): void;
   destroy(): void;
@@ -62,7 +64,10 @@ let count = 0;
 
 /** Shows a project inside `parent`, which needs a height. */
 export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): Workspace {
-  const { project, kinds, home, onShow } = options;
+  const { kinds, home } = options, project = options.project.names === "files" ? byRealNames(options.project) : options.project;
+  // The page around it gets the files as they are in its own list.
+  const given = new Map(placesIn(options.project).map(({ file }) => [file.id, file]));
+  const onShow = options.onShow && (({ file, ...more }: Shown) => options.onShow!({ file: given.get(file.id)!, ...more }));
   const places = new Map(placesIn(project).map((place) => [place.file.id, place]));
   const there = [...places.values()].filter(({ file }) => file.path !== undefined);
   for (const { file } of there) if (!kindOf(file, kinds)) throw new Error(`nothing here can open ${file.path}`);
@@ -86,15 +91,17 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
   list.id = `${unique}-files`;
   list.setAttribute("aria-label", "Files");
   filesButton.setAttribute("aria-controls", list.id);
-  const strip = element("div", "ws-tabs");
-  strip.setAttribute("role", "tablist");
-  strip.setAttribute("aria-label", "Open files");
+  /** The rows of tabs, one above each split. */
+  const strips = element("div", "ws-strips");
   // On a narrow screen a list to choose from takes the place of the tabs.
   const chooser = element("select", "ws-chooser");
   chooser.setAttribute("aria-label", "Open files");
   chooser.addEventListener("change", () => show(chooser.value));
-  const panels = element("div", "ws-panels");
-  const node = element("div", "ws", top, element("div", "ws-body", list, element("div", "ws-work", strip, chooser, panels)));
+  const panels = element("div", "ws-panels"), drop = element("div", "ws-drop"), work = element("div", "ws-work", strips, chooser, panels);
+  drop.hidden = true;
+  panels.append(drop);
+  const node = element("div", "ws", top, element("div", "ws-body", list, work));
+  let started = false;
 
   // --- The list of files
 
@@ -129,7 +136,7 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
     const row = element("button", "ws-row", icon(leaves ? ArrowUpRight : kind!.icon), element("span", "ws-name", ...nameOf(file)), ...(file.note === undefined ? [] : [element("span", "ws-note", file.note)]), sign);
     row.type = "button";
     row.addEventListener("click", () => {
-      if (leaves) return onLink(file);
+      if (leaves) return onLink(given.get(file.id)!);
       showFiles(false, true);
       show(file.id);
       tabs.get(file.id)?.panel.focus({ preventScroll: true });
@@ -172,30 +179,63 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
 
   function createTab(id: string): Tab {
     const { file } = places.get(id)!;
-    const button = element("button", "ws-tab-name", ...nameOf(file)), cross = element("button", "ws-icon", icon(X, `Close ${file.title}`));
+    // Two files with the same name are told apart by their folders.
+    const twin = project.names === "files" && there.some((one) => one.file !== file && one.file.title === file.title);
+    const button = element("button", "ws-tab-name", ...nameOf(file), ...(twin ? [" ", element("span", "ws-note", file.path!.slice(0, -file.title.length).replace(/\/$/, "") || "/")] : [])), cross = element("button", "ws-icon", icon(X, `Close ${file.title}`));
     button.type = cross.type = "button";
     button.id = `${unique}-tab-${++made}`;
     button.setAttribute("role", "tab");
     button.title = file.path!;
-    button.addEventListener("click", () => show(id));
+    button.addEventListener("click", () => {
+      show(id);
+      tabs.get(id)?.view?.focus?.();
+    });
     button.addEventListener("keydown", (event) => {
-      const at = layout.tabs.indexOf(id), last = layout.tabs.length - 1;
+      const { tabs: mine } = seen().splits[splitWith(seen(), id)]!, at = mine.indexOf(id), last = mine.length - 1;
       const to = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[event.key];
-      if (event.key === "Delete" && layout.tabs.length > 1) close(id);
-      else if (to === undefined) return;
-      else show(layout.tabs[to]!);
+      if (event.key === "Delete" && allTabs(layout).length > 1) {
+        close(id);
+        tabs.get(layout.splits[layout.active]!.front)!.button.focus();
+      } else if (to === undefined) return;
+      else {
+        show(mine[to]!);
+        tabs.get(mine[to]!)!.button.focus();
+      }
       event.preventDefault();
-      tabs.get(layout.front!)!.button.focus();
     });
     cross.tabIndex = -1; // the Delete key does the same, and the arrows go from tab to tab
     cross.addEventListener("click", () => close(id));
     const box = element("div", "ws-tab", button, cross), panel = element("section", "ws-panel");
     box.setAttribute("role", "presentation");
+    box.draggable = true;
+    box.addEventListener("dragstart", (event) => {
+      dragged = id;
+      event.dataTransfer!.setData("text/plain", file.title);
+      event.dataTransfer!.effectAllowed = "move";
+      // A moment later, or the browser ends the drag because the page changed under it. Scenes would swallow it otherwise.
+      setTimeout(() => node.toggleAttribute("data-dragging", dragged !== undefined));
+    });
+    box.addEventListener("dragend", endDrag);
+    box.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      openMenu(id, button);
+    });
     panel.id = `${button.id}-panel`;
     panel.tabIndex = -1;
     panel.setAttribute("role", "tabpanel");
     panel.setAttribute("aria-labelledby", button.id);
     button.setAttribute("aria-controls", panel.id);
+    // Whoever works in a split opens the next file there.
+    const use = () => {
+      const at = splitWith(layout, id);
+      if (at < 0 || at === layout.active || layout.splits[at]!.front !== id) return;
+      layout = { ...layout, active: at };
+      showPlace(places.get(id)!);
+      keep();
+      onShow?.({ file });
+    };
+    panel.addEventListener("pointerdown", use);
+    panel.addEventListener("focusin", use);
     panels.append(panel);
     return { box, button, panel, gone: false, begun: false, scroll: 0 };
   }
@@ -207,11 +247,11 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
     wait.setAttribute("role", "status");
     tab.panel.replaceChildren(wait);
     const idOf = (path: string) => {
-      const to = path === "" ? from : resolve(from, path);
+      const to = path === "" ? from : path.startsWith("/") ? path.slice(1) : resolve(from, path);
       return to === undefined ? undefined : byPath.get(to);
     };
     try {
-      const source = await options.load(file);
+      const source = await options.load(given.get(id)!);
       if (tab.gone) return;
       const inside = element("div"), { at } = tab;
       tab.panel.append(inside);
@@ -223,6 +263,18 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
           if (to !== undefined) return show(to, name);
           say(`${path} isn't in this project.`);
           return false;
+        },
+        openBeside: (path, name) => {
+          const to = idOf(path);
+          if (to === undefined) return false;
+          if (room() === 1) return show(to, name);
+          layout = beside(layout, to, id, room());
+          const other = tabs.get(to);
+          if (other?.view && name !== undefined) other.view.goTo?.(name);
+          showTabs();
+          if (name !== undefined && !other?.view) tabs.get(to)!.at = name;
+          keep();
+          return true;
         },
         onProgress: ({ passed, total }) => setProgress(id, { passed, total }),
       });
@@ -244,30 +296,34 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
 
   function close(id: string): void {
     const tab = tabs.get(id);
-    if (!tab || layout.tabs.length === 1) return; // one file always stays open
-    const { front } = layout;
+    if (!tab || allTabs(layout).length === 1) return; // one file always stays open
+    const before = inFront();
     layout = closed(layout, id);
     tab.gone = true;
     tab.view?.destroy();
     tab.box.remove();
     tab.panel.remove();
     tabs.delete(id);
-    if (front === id) show(layout.front!);
-    else {
-      showTabs();
-      keep();
-    }
+    showTabs();
+    keep();
+    const now = inFront();
+    if (now === before) return;
+    showPlace(places.get(now)!);
+    onShow?.({ file: places.get(now)!.file });
   }
+
+  /** The layout as there is room for it now. */
+  const room = () => (node.clientWidth === 0 ? MOST_SPLITS : node.clientWidth < NARROW ? 1 : node.clientWidth < WIDE ? 2 : MOST_SPLITS);
+  const seen = () => fitted(layout, room());
+  const inFront = () => layout.splits[layout.active]!.front;
 
   function show(id: string, at?: string): boolean {
     const place = places.get(id);
     if (!place || place.file.path === undefined) return false;
-    const before = layout.front, last = before === undefined ? undefined : tabs.get(before);
-    if (last && before !== id) last.scroll = last.panel.scrollTop;
+    const before = layout.splits.length === 0 ? undefined : inFront();
     layout = opened(layout, id);
     showTabs();
     const tab = tabs.get(id)!;
-    if (before !== id) tab.panel.scrollTop = tab.scroll;
     if (at !== undefined) {
       tab.at = at;
       tab.view?.goTo?.(at);
@@ -275,24 +331,203 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
     showPlace(place);
     keep();
     if (before !== id || at !== undefined || !started) onShow?.({ file: place.file, ...(at !== undefined && { at }) });
-    if (!tab.begun) void fill(id, tab);
     return true;
   }
 
+  /** Brings the page in line with the layout. */
   function showTabs(): void {
-    for (const id of layout.tabs) if (!tabs.has(id)) tabs.set(id, createTab(id));
-    const all = layout.tabs.map((id) => tabs.get(id)!);
-    // Only what isn't in its place moves, so the keyboard stays where it is.
-    for (const [i, { box }] of all.entries()) if (strip.children[i] !== box) strip.insertBefore(box, strip.children[i] ?? null);
-    for (const [id, { button, panel }] of tabs) {
-      const front = id === layout.front;
-      button.setAttribute("aria-selected", String(front));
-      button.tabIndex = front ? 0 : -1;
-      panel.hidden = !front;
+    for (const id of allTabs(layout)) if (!tabs.has(id)) tabs.set(id, createTab(id));
+    const { splits } = seen();
+    while (strips.querySelectorAll(".ws-tabs").length < splits.length) strips.append(createStrip());
+    const rows = [...strips.querySelectorAll<HTMLElement>(".ws-strip")];
+    for (const row of rows.splice(splits.length)) row.remove();
+    for (const bar of panels.querySelectorAll(".ws-divider")) if (Number((bar as HTMLElement).dataset.at) >= splits.length - 1) bar.remove();
+    for (const tab of tabs.values()) if (!tab.panel.hidden) tab.scroll = tab.panel.scrollTop;
+    let left = 0;
+    for (const [i, { tabs: mine, front, size }] of splits.entries()) {
+      const row = rows[i]!, strip = row.firstElementChild!;
+      strip.setAttribute("aria-label", splits.length === 1 ? "Open files" : `Open files, split ${i + 1}`);
+      row.style.width = `${size * 100}%`;
+      // Only what isn't in its place moves, so the keyboard stays where it is.
+      for (const [at, id] of mine.entries()) {
+        const { box, button, panel, scroll } = tabs.get(id)!, isFront = id === front;
+        if (strip.children[at] !== box) strip.insertBefore(box, strip.children[at] ?? null);
+        button.setAttribute("aria-selected", String(isFront));
+        button.tabIndex = isFront ? 0 : -1;
+        // A panel never moves to another place in the page, because that would start a running scene again. Only where it is shown changes.
+        panel.style.left = `${left * 100}%`;
+        panel.style.width = `${size * 100}%`;
+        const was = panel.hidden;
+        panel.hidden = !isFront;
+        if (was && isFront) panel.scrollTop = scroll;
+      }
+      left += size;
+      if (i < splits.length - 1) placeDivider(i, left);
+      tabs.get(front)!.box.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
-    node.toggleAttribute("data-one", layout.tabs.length === 1);
-    chooser.replaceChildren(...layout.tabs.map((id) => new Option(places.get(id)!.file.title, id, false, id === layout.front)));
-    tabs.get(layout.front!)?.box.scrollIntoView({ block: "nearest", inline: "nearest" });
+    node.toggleAttribute("data-one", allTabs(layout).length === 1);
+    chooser.replaceChildren(...allTabs(layout).map((id) => new Option(places.get(id)!.file.title, id, false, id === inFront())));
+    for (const { front } of splits) {
+      const tab = tabs.get(front)!;
+      // After the page was told what is in front.
+      queueMicrotask(() => { if (!tab.begun && !tab.gone) void fill(front, tab); });
+    }
+  }
+
+  function createStrip(): HTMLElement {
+    const strip = element("div", "ws-tabs"), more = element("button", "ws-icon ws-more", icon(Ellipsis, "Move or close this tab"));
+    strip.setAttribute("role", "tablist");
+    more.type = "button";
+    more.title = "Move or close the tab in front";
+    more.setAttribute("aria-haspopup", "menu");
+    const row = element("div", "ws-strip", strip, more), mine = () => [...strips.querySelectorAll(".ws-strip")].indexOf(row);
+    more.addEventListener("click", () => openMenu(seen().splits[mine()]!.front, more));
+    row.addEventListener("dragover", (event) => {
+      if (dragged === undefined) return;
+      event.preventDefault();
+      const next = [...strip.children].find((box) => {
+        const { left, width } = box.getBoundingClientRect();
+        return event.clientX < left + width / 2;
+      });
+      target = { split: mine(), before: [...tabs].find(([, { box }]) => box === next)?.[0] };
+      for (const { box } of tabs.values()) box.toggleAttribute("data-before", box === next);
+      drop.hidden = true;
+      row.toggleAttribute("data-over", next === undefined);
+    });
+    row.addEventListener("dragleave", () => row.removeAttribute("data-over"));
+    row.addEventListener("drop", dropTab);
+    return row;
+  }
+
+  // --- Moving tabs
+
+  let dragged: string | undefined, target: Target | undefined;
+  panels.addEventListener("dragover", (event) => {
+    if (dragged === undefined) return;
+    event.preventDefault();
+    const box = panels.getBoundingClientRect(), x = (event.clientX - box.left) / box.width, { splits } = seen();
+    let left = 0, at = 0;
+    while (at < splits.length - 1 && x >= left + splits[at]!.size) left += splits[at++]!.size;
+    const { size, tabs: mine } = splits[at]!, part = (x - left) / size;
+    // At an edge there is a new split, if there is room for one.
+    const free = splits.length < room() && !(mine.length === 1 && mine[0] === dragged), side = !free ? undefined : part < 0.3 ? 0 : part > 0.7 ? 1 : undefined;
+    target = side === undefined ? { split: at } : { at: at + side };
+    for (const tab of tabs.values()) tab.box.removeAttribute("data-before");
+    drop.hidden = false;
+    drop.style.left = `${(left + (side === 1 ? size / 2 : 0)) * 100}%`;
+    drop.style.width = `${(side === undefined ? size : size / 2) * 100}%`;
+  });
+  panels.addEventListener("drop", dropTab);
+  function dropTab(event: DragEvent): void {
+    event.preventDefault();
+    const id = dragged, to = target;
+    endDrag();
+    if (id !== undefined && to) move(id, to);
+  }
+  function endDrag(): void {
+    dragged = target = undefined;
+    drop.hidden = true;
+    node.removeAttribute("data-dragging");
+    for (const marked of node.querySelectorAll("[data-before], [data-over]")) for (const name of ["data-before", "data-over"]) marked.removeAttribute(name);
+  }
+
+  /** Moves a tab to a place as it is seen now. */
+  function move(id: string, to: Target): void {
+    layout = moved(seen(), id, to, room());
+    showTabs();
+    showPlace(places.get(inFront())!);
+    keep();
+    onShow?.({ file: places.get(inFront())!.file });
+  }
+
+  let closeMenu = () => {};
+  /** The same without a mouse. */
+  function openMenu(id: string, by: HTMLElement): void {
+    closeMenu();
+    const { splits } = seen(), at = splitWith(seen(), id), alone = splits[at]!.tabs.length === 1, more = splits.length < room() && !alone;
+    const side = (label: string, near: number, fresh: number): [string, (() => void) | undefined] =>
+      [label, splits[near] ? () => move(id, { split: near }) : more ? () => move(id, { at: fresh }) : undefined];
+    const entries: [string, (() => void) | undefined][] = [
+      side("Move left", at - 1, at), side("Move right", at + 1, at + 1),
+      ["New split", more ? () => move(id, { at: at + 1 }) : undefined],
+      ["Close", allTabs(layout).length > 1 ? () => close(id) : undefined],
+    ];
+    const menu = element("div", "ws-menu", ...entries.map(([label, act]) => {
+      const entry = element("button", "", label);
+      entry.type = "button";
+      entry.setAttribute("role", "menuitem");
+      entry.disabled = act === undefined;
+      entry.addEventListener("click", () => {
+        closeMenu();
+        act!();
+        tabs.get(tabs.has(id) ? id : inFront())!.button.focus();
+      });
+      return entry;
+    }));
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", places.get(id)!.file.title);
+    const around = node.getBoundingClientRect(), { left, bottom } = by.getBoundingClientRect();
+    const outside = (event: Event) => { if (!menu.contains(event.target as Node)) closeMenu(); };
+    menu.addEventListener("keydown", (event) => {
+      const free = [...menu.querySelectorAll("button")].filter(({ disabled }) => !disabled), now = free.indexOf(document.activeElement as HTMLButtonElement);
+      const to = { ArrowDown: now + 1, ArrowUp: now - 1 + free.length, Home: 0, End: free.length - 1 }[event.key];
+      if (event.key === "Escape") {
+        closeMenu();
+        by.focus();
+      } else if (event.key === "Tab") return closeMenu();
+      else if (to === undefined) return;
+      else free[to % free.length]!.focus();
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    closeMenu = () => {
+      closeMenu = () => {};
+      removeEventListener("pointerdown", outside, true);
+      removeEventListener("blur", closeMenu);
+      menu.remove();
+    };
+    addEventListener("pointerdown", outside, true);
+    node.append(menu);
+    menu.style.top = `${bottom - around.top}px`;
+    menu.style.left = `${Math.max(4, Math.min(left - around.left, node.clientWidth - menu.offsetWidth - 4))}px`;
+    menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+  }
+
+  /** The bar between two splits. It can be dragged, or moved with the arrow keys. */
+  function placeDivider(at: number, place: number): void {
+    let bar = panels.querySelector<HTMLElement>(`.ws-divider[data-at="${at}"]`);
+    if (!bar) {
+      const made = (bar = element("div", "ws-divider"));
+      made.dataset.at = String(at);
+      made.tabIndex = 0;
+      made.setAttribute("role", "separator");
+      made.setAttribute("aria-orientation", "vertical");
+      made.setAttribute("aria-label", "Resize the splits");
+      const resize = (to: number) => {
+        layout = resized(seen(), at, to);
+        showTabs();
+        keep();
+      };
+      made.addEventListener("pointerdown", (event) => {
+        made.setPointerCapture(event.pointerId);
+        node.toggleAttribute("data-dragging", true);
+      });
+      made.addEventListener("lostpointercapture", () => node.removeAttribute("data-dragging"));
+      made.addEventListener("pointermove", (event) => {
+        if (!made.hasPointerCapture(event.pointerId)) return;
+        const box = panels.getBoundingClientRect();
+        resize((event.clientX - box.left) / box.width);
+      });
+      made.addEventListener("keydown", (event) => {
+        const by = { ArrowLeft: -0.05, ArrowRight: 0.05 }[event.key];
+        if (by === undefined) return;
+        event.preventDefault();
+        resize(Number(made.getAttribute("aria-valuenow")) / 100 + by);
+      });
+      panels.append(made);
+    }
+    bar.style.left = `${place * 100}%`;
+    bar.setAttribute("aria-valuenow", String(Math.round(place * 100)));
   }
 
   function keep(): void {
@@ -327,25 +562,39 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
   }
 
   list.append(element("h2", "", project.title), listOf(project.files));
+  for (const { label, hint, icon: sign, onClick } of options.actions ?? []) {
+    const row = element("button", "ws-row ws-action", icon(sign), element("span", "ws-name", label));
+    row.type = "button";
+    if (hint !== undefined) row.title = hint;
+    row.addEventListener("click", () => onClick(node));
+    list.append(row);
+  }
   for (const id of rows.keys()) showDone(id);
   parent.append(node);
   showFiles(!narrow());
-  let wasNarrow = narrow();
+  let wasNarrow = narrow(), hadRoom = room();
   const watch = new ResizeObserver(() => {
+    if (room() !== hadRoom) {
+      hadRoom = room();
+      showTabs();
+    }
     if (narrow() !== wasNarrow) showFiles(wasNarrow);
     wasNarrow = narrow();
   });
   watch.observe(node);
 
-  let started = false;
-  if (layout.tabs.length === 0) layout = { tabs: [...(project.open ?? [])], ...(project.open?.[0] !== undefined && { front: project.open[0] }) };
-  if (options.open === undefined || !show(options.open, options.at)) show(layout.front ?? there[0]!.file.id);
+  if (layout.splits.length === 0) {
+    const first = project.open ?? [], groups = (first.every((one) => typeof one === "string") ? [first] : first) as string[][];
+    layout = groups.flat().length > 0 ? layoutOf(groups) : layoutOf([[there[0]!.file.id]]);
+  }
+  if (options.open === undefined || !show(options.open, options.at)) show(inFront());
   started = true;
 
   return {
     node, show, setProgress,
-    get tabs() { return layout.tabs; },
+    get tabs() { return allTabs(layout); },
     destroy() {
+      closeMenu();
       watch.disconnect();
       clearTimeout(silence);
       for (const tab of tabs.values()) {
@@ -368,6 +617,8 @@ export function forgetWorkspace(name: string): void {
 
 /** Under this width, one thing is shown at a time. The style sheet has the same number. */
 const NARROW = 700;
+/** From this width on there is room for three splits. */
+const WIDE = 1100;
 
 function read(key: string): string | null {
   try {

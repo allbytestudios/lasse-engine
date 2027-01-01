@@ -6,9 +6,11 @@ import { read } from "../read";
 import { runProgram, runTest, type CaseResult, type Runner } from "../run";
 import type { Problem } from "../script";
 import type { Item, Session } from "../session";
+import type { OpenScene } from "../scenes";
 import type { Words } from "../words";
 import { mountCodeBox, type CodeBox, type CodeBoxOptions, type ProgramAbove } from "./code-box";
 import { inline } from "./markdown";
+import { createScenes } from "./scene-list";
 
 interface CellOptions {
   session: Session;
@@ -19,6 +21,7 @@ interface CellOptions {
   types: boolean;
   bits: boolean;
   file?(path: string): string | undefined | Promise<string | undefined>;
+  scenes?: OpenScene;
   findTypes(code: string): Promise<TypeProblem[] | undefined>;
   above(): ProgramAbove[];
   onChange(): void;
@@ -43,7 +46,7 @@ export interface Cell {
 export function createCell(parent: HTMLElement, item: Item, options: CellOptions): Cell {
   const { session, runner, words } = options;
   const isFile = item.file !== undefined;
-  const code = element("div", "nb-code"), output = element("div", "nb-output"), test = element("div", "nb-test");
+  const code = element("div", "nb-code"), output = element("div", "nb-output"), test = element("div", "nb-test"), shownScenes = element("div", "nb-scenes");
   output.setAttribute("role", "status");
   const old = element("p", "nb-old", "Something has changed since this ran. Run it again to see the new result.");
   old.hidden = true;
@@ -53,7 +56,7 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
   const resetButton = button({ icon: RotateCcw, label: "Reset", hint: "Put the first code back. Ctrl+Z in the code undoes that", onClick: reset });
   stopButton.hidden = true;
   const tools = element("div", "nb-tools", runButton, stopButton, ...(isFile ? [element("span", "nb-file", "Tests ", element("code", "", item.file!))] : [resetButton]));
-  const node = element("section", "nb-cell", code, tools, old, output, test);
+  const node = element("section", "nb-cell", code, tools, old, output, shownScenes, test);
   node.setAttribute("aria-label", isFile ? `Test for ${item.file}` : "Program");
   parent.append(node);
 
@@ -63,15 +66,17 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
     onChange(source) {
       session.change(item, source);
       resetButton.hidden = !session.isChanged(item);
-      markOld();
+      // A control wrote its value, and the scene shows it already.
+      if (!scenes?.writing) markOld();
       options.onChange();
     },
     onRun: () => void run(),
     onRunNext() {
-      void run();
+      void run(false);
       options.onNext();
     },
   });
+  const scenes = box && options.scenes && createScenes(shownScenes, { box, open: options.scenes, onAgain: () => void run() });
   if (!box) code.remove();
   resetButton.hidden = !session.isChanged(item);
 
@@ -79,10 +84,11 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
   let running: { stop: AbortController; done: Promise<void> } | undefined;
   let gone = false;
 
-  function run(): Promise<void> {
+  /** With `play`, a scene that the program shows gets the keys. */
+  function run(play = true): Promise<void> {
     if (running) return running.done;
     const abort = new AbortController();
-    const done = runNow(abort.signal).catch((error: unknown) => {
+    const done = runNow(abort.signal, play).catch((error: unknown) => {
       output.replaceChildren(showProblem({ message: error instanceof Error ? error.message : String(error) }, ""));
     }).finally(() => {
       running = undefined;
@@ -97,7 +103,7 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
     return done;
   }
 
-  async function runNow(signal: AbortSignal): Promise<void> {
+  async function runNow(signal: AbortSignal, play: boolean): Promise<void> {
     const source = isFile ? await options.file?.(item.file!) : box!.code;
     if (source === undefined) {
       output.replaceChildren(element("p", "nb-problem", "This test is for ", element("code", "", item.file!), ", and that file isn't here yet."));
@@ -106,18 +112,25 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
     const above = session.aboveOf(item);
     const [result, tested] = await Promise.all([
       isFile ? undefined : runProgram(runner, source, { above, signal, bits: options.bits }),
-      item.cases.length > 0 ? runTest(runner, source, item.cases, { above, signal, types: options.types, bits: options.bits, isFile }) : undefined,
+      item.cases.length > 0 ? runTest(runner, source, item.cases, { above, signal, types: options.types, bits: options.bits, ...(isFile && { file: { path: item.file!, open: (path) => options.file?.(path) } }) }) : undefined,
     ]);
     if (gone) return;
     const isOld = box !== undefined && box.code !== source; // it was edited while it ran
     old.hidden = !isOld;
-    const problem = result?.error ?? tested?.problem;
+    const calls = result?.scenes ?? [];
+    const problem = result?.error ?? tested?.problem ?? (calls.length > 0 && !scenes ? { message: "This program shows a scene, and this page can't do that.", ...(calls[0]!.line && { line: calls[0]!.line }) } : undefined);
     output.replaceChildren(
       ...(result && result.output.length > 0 ? [element("pre", "", result.output.join("\n"))] : []),
       ...(problem ? [showProblem(problem, source)] : []),
-      ...(result && !problem && result.output.length === 0 ? [element("p", "nb-quiet", "It ran, and didn't print anything.")] : []),
+      ...(result && !problem && result.output.length === 0 && calls.length === 0 ? [element("p", "nb-quiet", "It ran, and didn't print anything.")] : []),
     );
     if (!isOld) box?.showProblem(problem?.line ? { line: problem.line, message: (explainError(problem.message, lineOf(source, problem.line)) ?? problem.message).replaceAll("`", "") } : undefined);
+    // After a mistake, the scenes from before stay as they are.
+    if (!problem && !isOld && !signal.aborted) void scenes?.show(calls, source, play).then((mistake) => {
+      if (!mistake || gone || box!.code !== source) return;
+      output.append(showProblem(mistake, ""));
+      if (mistake.line) box!.showProblem({ line: mistake.line, message: mistake.message });
+    });
     if (!tested || signal.aborted) return;
     showCases(tested.cases);
     if (tested.passed && session.pass(item)) options.onPass();
@@ -159,7 +172,7 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
 
   return {
     ...(box && { box }),
-    run, stop, markOld,
+    run: () => run(false), stop, markOld,
     showTest(source) {
       if (item.cases.length === 0) return test.remove();
       showCases();
@@ -174,6 +187,7 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
     destroy() {
       gone = true;
       stop();
+      scenes?.destroy();
       box?.destroy();
       node.remove();
     },
@@ -183,9 +197,9 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
 const lineOf = (source: string, line = 1) => source.split("\n")[line - 1] ?? "";
 
 /** An error in plain words, with JavaScript's own message, because that is what people meet everywhere else. */
-function showProblem({ message, line }: Problem, source: string): HTMLElement {
-  const plain = explainError(message, lineOf(source, line));
+function showProblem({ message, line, path }: Problem, source: string): HTMLElement {
+  const plain = explainError(message, path === undefined ? lineOf(source, line) : "");
   return element("div", "nb-problem",
-    element("p", "", ...(line ? [element("strong", "", `Line ${line}: `)] : []), ...inline(plain ?? message)),
+    element("p", "", ...(line ? [element("strong", "", path === undefined ? `Line ${line}: ` : `${path}, line ${line}: `)] : []), ...inline(plain ?? message)),
     ...(plain ? [element("p", "nb-quiet", "JavaScript says: ", element("code", "", message))] : []));
 }

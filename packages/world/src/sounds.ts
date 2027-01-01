@@ -83,7 +83,7 @@ export class Sounds extends Emitter<{ play: Heard; music: Music | undefined }> {
 
   /** People hear from the middle of the screen. */
   private at({ x, y }: Point, reach: number, volume: number): { volume: number; side: number } {
-    const { camera, screen } = this.world, ear = camera?.center ?? { x: screen.width / 2, y: screen.height / 2 };
+    const { screen, view: ear } = this.world;
     const near = Math.max(0, 1 - Math.hypot(x - ear.x, y - ear.y) / reach);
     return { volume: volume * near * near, side: Math.max(-1, Math.min(1, (x - ear.x) / reach)) };
   }

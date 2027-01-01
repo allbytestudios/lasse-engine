@@ -19,6 +19,9 @@ export interface TypeRequest {
   above?: string[];
   /** Lines to try after the program, each on its own. */
   lines?: string[];
+  /** Where the program is in its project, and the files that it imports, by path. Only errors in the program itself count. */
+  path?: string;
+  files?: Readonly<Record<string, string>>;
 }
 
 export interface TypeReport {
@@ -37,6 +40,7 @@ declare function structuredClone<T>(value: T): T;
 const options: ts.CompilerOptions = {
   strict: true,
   noEmit: true,
+  allowImportingTsExtensions: true,
   target: ts.ScriptTarget.ES2023,
   module: ts.ModuleKind.ESNext,
   moduleDetection: ts.ModuleDetectionKind.Force,
@@ -49,16 +53,16 @@ export function createTypeChecker(libs: Record<string, string>): (request: TypeR
   const files = new Map<string, ts.SourceFile>();
   let last: ts.Program | undefined;
 
-  const read = (program: string) => {
-    const text = (path: string) => (path === "/program.ts" ? program : path === "/extras.d.ts" ? EXTRAS : libs[path.slice(1)]);
+  const read = (program: string, own: string, others: Readonly<Record<string, string>>) => {
+    const text = (path: string) => (path === own ? program : path === "/extras.d.ts" ? EXTRAS : Object.hasOwn(others, path.slice(1)) ? others[path.slice(1)] : libs[path.slice(1)]);
     const host: ts.CompilerHost = {
       getSourceFile(path, language) {
         const known = files.get(path);
-        if (known) return known;
         const source = text(path);
         if (source === undefined) return undefined;
+        if (known?.text === source) return known;
         const file = ts.createSourceFile(path, source, language, true);
-        if (path !== "/program.ts") files.set(path, file);
+        if (path !== own) files.set(path, file);
         return file;
       },
       fileExists: (path) => text(path) !== undefined,
@@ -71,19 +75,19 @@ export function createTypeChecker(libs: Record<string, string>): (request: TypeR
       getNewLine: () => "\n",
       writeFile() {},
     };
-    last = ts.createProgram({ rootNames: ["/extras.d.ts", "/program.ts"], options, host, ...(last && { oldProgram: last }) });
-    const file = last.getSourceFile("/program.ts")!;
+    last = ts.createProgram({ rootNames: ["/extras.d.ts", own], options, host, ...(last && { oldProgram: last }) });
+    const file = last.getSourceFile(own)!;
     return [...last.getSyntacticDiagnostics(file), ...last.getSemanticDiagnostics(file)]
       .filter(({ category }) => category === ts.DiagnosticCategory.Error)
       .map(({ code, messageText, start = 0, length = 0 }) => ({ code, message: ts.flattenDiagnosticMessageText(messageText, "\n"), from: start, to: start + length }));
   };
 
-  return ({ source, above = [], lines = [] }) => {
+  return ({ source, above = [], lines = [], path = "program.ts", files: others = {} }) => {
     // Each program in a block of its own, as when it runs, so that a name can be made again further down.
     const before = above.map((program) => `${program}\n{\n`).join("");
     const after = "\n}".repeat(above.length);
     const end = before.length + source.length;
-    const problems = read(`${before}${source}${after}`)
+    const problems = read(`${before}${source}${after}`, `/${path}`, others)
       .filter(({ from }) => from >= before.length && from <= end)
       .map(({ from, to, ...problem }) => ({
         ...problem,
@@ -102,7 +106,7 @@ export function createTypeChecker(libs: Record<string, string>): (request: TypeR
       program += "\n});\n";
       return { from, to };
     });
-    const found = read(`${program}${after}`);
+    const found = read(`${program}${after}`, `/${path}`, others);
     return { problems, lines: places.map((place) => found.find(({ from }) => from >= place.from && from <= place.to)?.message ?? null) };
   };
 }

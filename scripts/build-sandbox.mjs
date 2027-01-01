@@ -1,15 +1,15 @@
 // Bundles the code that runs inside the studio's sandboxed frames into strings, because those frames cannot load
 // files from the site they are on. Also bundles the type checker, which runs in a worker of the page and is only loaded
-// by lessons about types. Writes packages/studio/src/generated/ and packages/notebook/src/generated/.
+// by lessons about types. Writes `src/generated/` in packages/studio, packages/notebook and packages/player.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
 
-const outDir = "packages/studio/src/generated", notebookDir = "packages/notebook/src/generated";
-for (const dir of [outDir, notebookDir]) await mkdir(dir, { recursive: true });
+const outDir = "packages/studio/src/generated", notebookDir = "packages/notebook/src/generated", playerDir = "packages/player/src/generated";
+for (const dir of [outDir, notebookDir, playerDir]) await mkdir(dir, { recursive: true });
 
 for (const [file, entry] of [
   [`${outDir}/runner`, "studio/src/sandbox/runner.ts"], [`${outDir}/checker`, "studio/src/checks/worker.ts"], [`${outDir}/program`, "studio/src/lessons/worker.ts"],
-  [`${notebookDir}/program`, "notebook/src/worker.ts"],
+  [`${notebookDir}/program`, "notebook/src/worker.ts"], [`${playerDir}/runner`, "player/src/runner.ts"],
 ]) {
   const result = await build({
     entryPoints: [`packages/${entry}`],

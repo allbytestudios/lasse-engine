@@ -5,6 +5,7 @@ export { type EventFile, type EventHere, type GameEvent } from "./events/events"
 export { Command, commandWith, Condition, conditionWith, describe, fields, Trigger, triggerWith, type CommandKind, type ConditionKind, type Field, type Fields, type TriggerKind } from "./events/parts";
 export { type Actor, type Stage } from "./events/stage";
 export { FileError, type AnimationFile, type NodeFile, type ProjectFile, type SheetFile, type SoundFile } from "./files";
+export { Bar, Button, Drawn, Text, type Align, type Piece } from "./interface";
 export { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode, type Limits, type Way } from "./nodes";
 export { browserSaves, readSaved, type Place, type Saved, type Saves } from "./saves";
 export { Script, type AnyScript, type ScriptClass, type Scripts } from "./script";
@@ -20,3 +21,5 @@ export { type Steps, type StoryOptions, type Wait } from "./stories";
 export { type Curve, type TweenOptions } from "./tweens";
 export { Walk, type WalkOptions } from "./walk";
 export { World, type Keys, type WorldOptions } from "./world";
+export { type Taps } from "./controls";
+export { settingsOf } from "./build";

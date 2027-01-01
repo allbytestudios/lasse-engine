@@ -35,6 +35,10 @@ export function wrongSigns(notebook: Notebook): Mistake[] {
     .map(([, mark]) => ({ line, message: `After \`[ ]\`, \`{ }\` can have \`later\`, or \`later\` and the number of a book, such as \`{later 205}\`. This is something else: \`${mark}\`.` })));
 }
 
+/** Where the links in the text lead, without those to pages elsewhere. */
+export const linksOf = (notebook: Notebook): { line: number; file?: string; name?: string }[] =>
+  [...linesOf(notebook)].flatMap(({ line, text }) => piecesOf(text).flatMap((part) => (part.kind === "open" ? [{ line, ...(part.file !== undefined && { file: part.file }), ...(part.name !== undefined && { name: part.name }) }] : [])));
+
 /** The books that a notebook names and the list doesn't have. */
 export function withoutBooks(notebook: Notebook, books: Books): Mistake[] {
   const named = [

@@ -1,10 +1,11 @@
-import { Emitter } from "@lasse-engine/core";
+import { Emitter, type Point } from "@lasse-engine/core";
 import { defaultKeys } from "./default-keys";
-import { lookAt, lookInside, type Inside, type Look } from "./look";
+import { Button } from "./interface";
+import { lookAt, lookInside, pathOf, type Inside, type Look } from "./look";
 import type { Change, Recording } from "./recording";
 import { World, type WorldOptions } from "./world";
 
-export interface PlayOptions extends Omit<WorldOptions, "keys"> {
+export interface PlayOptions extends Omit<WorldOptions, "keys" | "taps"> {
   /** What can be pressed. The default is walking and `use`. */
   actions?: readonly string[];
 }
@@ -27,13 +28,14 @@ const STEP = 1 / 60;
 export class Play {
   private readonly held = new Set<string>();
   private readonly pressed = new Emitter<{ press: string }>();
+  private readonly taps = new Emitter<{ tap: Point }>();
   world!: World;
 
   private constructor(private readonly actions: readonly string[]) {}
 
   static async start({ actions = Object.keys(defaultKeys), ...options }: PlayOptions): Promise<Play> {
-    const play = new Play(actions), { held, pressed } = play;
-    play.world = await World.open({ screen: { width: 800, height: 600 }, ...options, keys: { actions, isDown: (action) => held.has(action), on: pressed.on.bind(pressed) } });
+    const play = new Play(actions), { held, pressed, taps } = play;
+    play.world = await World.open({ screen: { width: 800, height: 600 }, ...options, taps, keys: { actions, isDown: (action) => held.has(action), on: pressed.on.bind(pressed) } });
     return play;
   }
 
@@ -42,6 +44,26 @@ export class Play {
     this.down(action);
     this.step();
     this.held.delete(action);
+  }
+
+  /** Taps a place on the screen, and lets the game react to it. */
+  tap(x: number, y: number): void {
+    this.taps.emit("tap", { x, y });
+    this.step();
+  }
+
+  /** Taps a button, by its words or by its name with the names of what it is in. It has to be where a player could tap it. */
+  tapOn(button: string): void {
+    const { world } = this, { view: { x, y, zoom }, screen: { width, height } } = world;
+    const all = world.interface.flatMap(({ node, ...place }) => (node instanceof Button ? [{ ...place, node, path: pathOf(node) }] : []));
+    const found = all.filter(({ node, path }) => node.text === button || path === button || node.name === button);
+    if (found.length !== 1) this.fail(`There ${found.length === 0 ? "is no" : `are ${found.length} of the`} button "${button}". There is ${all.map(({ node, path }) => `"${node.text}" (${path})`).join(", ") || "none"}`);
+    const [{ node, ...place }] = found as [typeof found[number]], at = { x: width / 2 + (place.x - x) * zoom, y: height / 2 + (place.y - y) * zoom };
+    if (!node.enabled) this.fail(`The button "${button}" is off`);
+    if (at.x < 0 || at.y < 0 || at.x > width || at.y > height) this.fail(`The button "${button}" isn't on the screen`);
+    const top = world.buttonAt(at);
+    if (top !== node) this.fail(`The button "${button}" is behind "${top?.text}"`);
+    this.tap(at.x, at.y);
   }
 
   /** Holds keys down for some seconds, or until something is so. Then it lets go. */

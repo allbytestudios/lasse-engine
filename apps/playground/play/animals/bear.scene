@@ -1,0 +1,7 @@
+{
+  "children": [
+    { "kind": "Sprite", "name": "picture", "sheet": "bear" },
+    { "kind": "Sprite", "name": "bar", "sheet": "bar", "y": -60 }
+  ],
+  "scripts": { "Enemy": { "health": 20, "armor": 2 } }
+}

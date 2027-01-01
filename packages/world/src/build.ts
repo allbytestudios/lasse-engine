@@ -1,8 +1,12 @@
 // Makes the nodes that a scene file describes.
 import { FileError, list, named, number, object, only, point, text, wholeNumber, yesNo, type NodeFile, type Values } from "./files";
-import { AnimatedSprite, Area, Backdrop, Camera, Character, kinds, Node, Shape, Solid, Sound, Sprite, type AnyNode } from "./nodes";
+import { Bar, Button, Text, type Align } from "./interface";
+import { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode } from "./nodes";
 import type { AnyScript } from "./script";
 import type { World } from "./world";
+
+/** The kinds a scene file can use. */
+export const kinds = { Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Text, Bar, Button };
 
 /** Where someone can look up a mistake, and which scenes this one is in. */
 interface Place {
@@ -14,7 +18,9 @@ interface Place {
 export function buildScene(world: World, name: string, parent: AnyNode | World, scenes: readonly string[] = []): AnyNode {
   if (scenes.includes(name)) throw new FileError(name, `this scene is inside itself: ${[...scenes, name].join(" in ")}`);
   const file = object(named(world.project.scenes, name, "scene", scenes.at(-1) ?? "start"), name);
-  return build(world, { name, ...file }, parent, { where: name, scenes: [...scenes, name] });
+  const node = build(world, { name: lastPart(name), ...file }, parent, { where: name, scenes: [...scenes, name] });
+  if (parent !== world) world.markPlaced(node);
+  return node;
 }
 
 /** Puts one node of a scene file in a scene that is already there. */
@@ -26,7 +32,7 @@ function build(world: World, file: NodeFile, parent: AnyNode | World, { where, s
     throw new FileError(where, `it is the scene "${inner}", so its kind and children are in that file`);
   }
   const kind = inner === undefined ? text(file.kind ?? "Node", `${where}, kind`) : "";
-  const name = text(file.name ?? inner ?? kind, `${where}, name`);
+  const name = text(file.name ?? (inner === undefined ? kind : lastPart(inner)), `${where}, name`);
   if (name === "" || name.includes("/")) throw new FileError(where, `a name can't be empty or have a / in it: "${name}"`);
   const node = inner === undefined ? new (named(kinds, kind, "kind", where))(parent, name) : renamed(buildScene(world, inner, parent, scenes), name);
   if (node instanceof Shape && !(parent instanceof Solid || parent instanceof Character || parent instanceof Area)) {
@@ -70,6 +76,32 @@ export function changeNode(world: World, node: AnyNode, values: Values, where: s
   for (const [name, value] of settings) attach(world, node, name, object(value, `${where}, ${name}`), `${where}, ${name}`);
 }
 
+/** What can be set on a scene from outside, and how it is now: the settings of the scripts on its first node. Two scripts with the same one have their name before it, such as `Walk.speed`. */
+export function settingsOf(world: World, top: AnyNode): Map<string, { script: AnyScript; field: string; value: unknown }> {
+  const all = top.scripts.flatMap((script) => fieldsOf(script).map((field) => ({ script, field, value: (script as unknown as Values)[field] })));
+  return new Map(all.map((one) => [all.filter(({ field }) => field === one.field).length > 1 ? `${world.scriptName(one.script)}.${one.field}` : one.field, one]));
+}
+
+export function applySettings(world: World, top: AnyNode, settings: Values, where: string): void {
+  const known = settingsOf(world, top);
+  for (const [name, value] of Object.entries(settings)) {
+    const found = known.get(name);
+    if (!found) throw new FileError(where, `there is no "${name}". ${known.size === 0 ? "The first node of this scene has no script with settings" : `There is ${[...known.keys()].map((one) => `"${one}"`).join(", ")}`}`);
+    assign(found.script, found.field, value, `${where}, ${name}`);
+  }
+}
+
+const fieldsOf = (script: AnyScript) => Object.entries(script).filter(([key, value]) => key !== "node" && key !== "world" && (["number", "string", "boolean"].includes(typeof value) || Array.isArray(value))).map(([key]) => key);
+
+function assign(script: AnyScript, field: string, value: unknown, where: string): void {
+  const before = (script as unknown as Values)[field];
+  if (typeof before !== typeof value || Array.isArray(before) !== Array.isArray(value)) throw new FileError(where, `expected something like ${JSON.stringify(before)}, not ${JSON.stringify(value)}`);
+  (script as unknown as Values)[field] = value;
+}
+
+/** Scenes in folders, such as `animals/bear`, give a node the name `bear`. */
+const lastPart = (scene: string) => scene.slice(scene.lastIndexOf("/") + 1);
+
 function renamed(node: AnyNode, name: string): AnyNode {
   return Object.assign(node, { name });
 }
@@ -79,15 +111,8 @@ function attach(world: World, node: AnyNode, name: string, settings: Values, whe
   const kind = named(world.scripts, name, "script", where);
   const known = node.scripts.find((script) => script instanceof kind);
   const script: AnyScript = known ?? new kind();
-  const names = Object.entries(script).filter(([, value]) => ["number", "string", "boolean"].includes(typeof value) || Array.isArray(value)).map(([key]) => key);
-  only(settings, names, where);
-  for (const [key, value] of Object.entries(settings)) {
-    const before = (script as unknown as Values)[key];
-    if (typeof before !== typeof value || Array.isArray(before) !== Array.isArray(value)) {
-      throw new FileError(`${where}, ${key}`, `expected something like ${JSON.stringify(before)}, not ${JSON.stringify(value)}`);
-    }
-    (script as unknown as Values)[key] = value;
-  }
+  only(settings, fieldsOf(script), where);
+  for (const [key, value] of Object.entries(settings)) assign(script, key, value, `${where}, ${key}`);
   if (!known) world.attach(node, script);
 }
 
@@ -126,6 +151,28 @@ function setProperties(world: World, node: AnyNode, file: NodeFile, where: strin
     set("stretch", point, ({ x, y }) => ([node.stretchX, node.stretchY] = [x, y]));
     set("tint", text, (value) => (node.tint = value));
   }
+  if (node instanceof Text || node instanceof Button) {
+    set("text", text, (value) => (node.text = value));
+    set("fontSize", number, (value) => (node.fontSize = value));
+    if (file.text === undefined && file.scene === undefined) throw new FileError(where, `a ${node.kind} needs a text. It can be "" when a script sets it`);
+  }
+  if (node instanceof Text || node instanceof Bar || node instanceof Button) {
+    set("width", number, (value) => (node.width = value));
+    set("color", text, (value) => (node.color = value));
+  }
+  if (node instanceof Bar || node instanceof Button) {
+    set("height", number, (value) => (node.height = value));
+    set("background", text, (value) => (node.background = value));
+  }
+  if (node instanceof Text) {
+    set("align", text, (value) => (node.align = value as Align));
+    set("font", text, (value) => (node.font = value));
+  }
+  if (node instanceof Bar) {
+    set("most", number, (value) => (node.most = value));
+    set("value", number, (value) => (node.value = value));
+  }
+  if (node instanceof Button) set("enabled", yesNo, (value) => (node.enabled = value));
   if (node instanceof Backdrop) {
     set("pace", point, ({ x, y }) => ([node.paceX, node.paceY] = [x, y]));
     set("repeat", point, ({ x, y }) => ([node.repeatX, node.repeatY] = [x, y]));

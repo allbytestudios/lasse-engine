@@ -36,8 +36,10 @@ export interface Project {
   project: 1;
   title: string;
   files: ProjectEntry[];
-  /** The ids of the files that are open for someone who comes for the first time. The first one is in front. */
-  open?: string[];
+  /** What the list and the tabs show: the titles in this list (the default), or the real names of the files in their real folders. */
+  names?: "titles" | "files";
+  /** The ids of the files that are open for someone who comes for the first time. The first one is in front. A list for each split puts them next to each other. */
+  open?: string[] | string[][];
   data?: Readonly<Record<string, unknown>>;
 }
 
@@ -56,7 +58,8 @@ const isObject = (value: unknown): value is Values => typeof value === "object" 
 /** Checks a project that comes from a file. Every mistake is an error that says where it is. */
 export function readProject(data: unknown): Project {
   if (!isObject(data)) throw new ProjectError("project", "expected { }");
-  only(data, ["project", "title", "files", "open", "data"], "project");
+  only(data, ["project", "title", "files", "names", "open", "data"], "project");
+  if (data.names !== undefined && data.names !== "titles" && data.names !== "files") throw new ProjectError("names", `expected "titles" or "files", not ${JSON.stringify(data.names)}`);
   if (data.project !== 1) throw new ProjectError("project", `this can read version 1, not ${JSON.stringify(data.project)}`);
   text(data.title, "project, title");
   extra(data, "project");
@@ -92,9 +95,37 @@ export function readProject(data: unknown): Project {
   const project = data as unknown as Project;
   if (data.open !== undefined) {
     if (!Array.isArray(data.open)) throw new ProjectError("open", "expected a list [ ]");
-    for (const id of data.open) if (!placesIn(project).some(({ file }) => file.id === id && file.path !== undefined)) throw new ProjectError("open", `there is no file with the id ${JSON.stringify(id)}`);
+    const splits = data.open.filter(Array.isArray), ids = data.open.flat() as unknown[];
+    if (splits.length > 0 && splits.length < data.open.length) throw new ProjectError("open", "expected only ids, or only a list of ids for each split");
+    if (splits.length > 3) throw new ProjectError("open", "there is room for 3 splits");
+    if (new Set(ids).size < ids.length) throw new ProjectError("open", "the same file is in it twice");
+    for (const id of ids) if (!placesIn(project).some(({ file }) => file.id === id && file.path !== undefined)) throw new ProjectError("open", `there is no file with the id ${JSON.stringify(id)}`);
   }
   return project;
+}
+
+/** The same files under their real names and in their real folders: folders first, and then by name. What has no path comes last, with its title. */
+export function byRealNames(project: Project): Project {
+  const top: ProjectEntry[] = [], folders = new Map<string, ProjectEntry[]>([["", top]]);
+  const folderAt = (path: string): ProjectEntry[] => {
+    const known = folders.get(path);
+    if (known) return known;
+    const cut = path.lastIndexOf("/"), files: ProjectEntry[] = [];
+    folders.set(path, files);
+    // No file has an id like this one, because of its end.
+    folderAt(path.slice(0, Math.max(0, cut))).push({ id: `${path}/`, title: path.slice(cut + 1), files });
+    return files;
+  };
+  const all = placesIn(project).map(({ file }) => file);
+  for (const { number: _, ...file } of all) {
+    if (file.path === undefined) continue;
+    const cut = file.path.lastIndexOf("/");
+    folderAt(file.path.slice(0, Math.max(0, cut))).push({ ...file, title: file.path.slice(cut + 1) });
+  }
+  const isFolder = (entry: ProjectEntry) => Number("files" in entry);
+  for (const files of folders.values()) files.sort((a, b) => isFolder(b) - isFolder(a) || a.title.localeCompare(b.title, "en", { numeric: true }));
+  top.push(...all.filter(({ path }) => path === undefined));
+  return { ...project, files: top };
 }
 
 /** All files, in order. */
@@ -115,6 +146,9 @@ export function resolve(from: string, link: string): string | undefined {
   }
   return parts.join("/");
 }
+
+/** The file that a notebook or a scene means with a path: seen from its own place, or else from the project. */
+export const seenFrom = (from: string, path: string, paths: readonly string[]): string | undefined => [resolve(from, path), path].find((one) => one !== undefined && paths.includes(one));
 
 function extra({ data }: Values, where: string): void {
   if (data !== undefined && !isObject(data)) throw new ProjectError(`${where}, data`, "expected { }");

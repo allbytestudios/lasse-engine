@@ -16,7 +16,7 @@ interface Stateful {
   now: number | undefined;
 }
 
-const plainOnes = ["x", "y", "scale", "turn", "alpha", "visible", "flipped", "tint", "active", "playing", "volume"];
+const plainOnes = ["x", "y", "scale", "turn", "alpha", "visible", "flipped", "tint", "active", "playing", "volume", "text", "color", "background", "value", "most", "width", "height", "enabled"];
 
 /**
  * People and things whose place or look follows from what the game remembers. Out of a node's `states` the first that fits counts; otherwise it is as in its file.

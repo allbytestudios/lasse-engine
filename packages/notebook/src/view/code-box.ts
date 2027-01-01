@@ -56,6 +56,8 @@ export interface CodeBox {
   /** Lists everything used in the program. */
   guide(): void;
   focus(): void;
+  /** Changes pieces of the code, and leaves the cursor and the rest as they are. */
+  change(changes: { from: number; to: number; insert: string }[]): void;
   /** Selects a piece of the code and shows it. */
   select(from: number, to: number): void;
   destroy(): void;
@@ -242,6 +244,7 @@ export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): Code
     explain: explainCursor,
     guide: showGuide,
     focus: () => view.focus(),
+    change: (changes) => view.dispatch({ changes }),
     select,
     destroy() {
       clearTimeout(timer);

@@ -9,8 +9,10 @@ export interface FileContext {
   file: ProjectFile;
   /** A place in the file to start at, by its name. */
   at?: string | undefined;
-  /** Opens another file of the project in a tab. `path` is seen from this file. Gives false when there is no such file. */
+  /** Opens another file of the project in a tab. `path` is seen from this file, or from the project when it begins with /. Gives false when there is no such file. */
   openFile(path: string, at?: string): boolean;
+  /** Opens it in another split next to this file, or in front of it on a narrow screen. */
+  openBeside(path: string, at?: string): boolean;
   hasFile(path: string): boolean;
   /** How much of it is done. It shows in the list of files. */
   onProgress(done: Done): void;
@@ -19,6 +21,8 @@ export interface FileContext {
 export interface FileView {
   /** Shows a place in the file. Gives false when there is none with that name. */
   goTo?(at: string): boolean;
+  /** Someone clicked its tab, so it gets the keyboard. */
+  focus?(): void;
   destroy(): void;
 }
 

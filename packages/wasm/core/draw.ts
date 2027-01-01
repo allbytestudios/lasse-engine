@@ -40,6 +40,7 @@ function visit(node: i32, top: i32): void {
   const kind = int(node, Int.kind);
   if (kind == Kind.Backdrop) return backdrop(node, top);
   if ((kind == Kind.Sprite || kind == Kind.AnimatedSprite) && int(node, Int.sheet) >= 0) add(node);
+  if (kind >= Kind.Text) add(node);
   children(node, top);
 }
 
@@ -47,8 +48,9 @@ function add(node: i32): void {
   // Copies of backdrops can make more rows than there are nodes.
   if ((drawCount + 1) * Draw.size > drawing.length) drawing = longer(drawing, drawing.length * 2);
   const at = drawCount++ * Draw.size, scale = num(node, Num.worldScale), across = scale * num(node, Num.stretchX);
-  unchecked(drawing[at + Draw.sheet] = int(node, Int.sheet));
-  unchecked(drawing[at + Draw.cell] = int(node, Int.cell));
+  const isPicture = int(node, Int.kind) < Kind.Text;
+  unchecked(drawing[at + Draw.sheet] = isPicture ? int(node, Int.sheet) : -1);
+  unchecked(drawing[at + Draw.cell] = isPicture ? int(node, Int.cell) : node);
   unchecked(drawing[at + Draw.x] = num(node, Num.worldX) + shiftX);
   unchecked(drawing[at + Draw.y] = num(node, Num.worldY) + shiftY);
   unchecked(drawing[at + Draw.scaleX] = has(node, Flag.flipped) != isMirrored(node) ? -across : across);

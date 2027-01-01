@@ -1,8 +1,11 @@
-import { Emitter, type KeyInput } from "@lasse-engine/core";
+import { Emitter, type KeyInput, type Point } from "@lasse-engine/core";
 import type { Entry } from "./recording";
 
 /** Where keys come from: a keyboard, or a test that plays. `actions` names what can be pressed. */
 export type Keys = Pick<KeyInput<string>, "isDown" | "on"> & { readonly actions?: readonly string[] };
+
+/** Where taps come from: a picture on a page, or a test. */
+export interface Taps { on(what: "tap", listener: (at: Point) => void): unknown }
 
 /**
  * The keys as a game sees them. They only change between two steps, so the same steps with the same keys always give the same game. Everything that reaches the game
@@ -17,12 +20,17 @@ export class Controls extends Emitter<{ press: string }> {
   /** The step that is running, or the next one. */
   private step = 0;
 
-  constructor(private readonly source: Keys, replay?: readonly Entry[]) {
+  /** Where someone tapped in this step, on the screen. */
+  tapped: Point[] = [];
+  private taps: Point[] = [];
+
+  constructor(private readonly source: Keys, taps?: Taps, replay?: readonly Entry[]) {
     super();
     this.known = new Set(source.actions);
     this.waiting = replay ?? [];
     this.replaying = replay !== undefined;
     source.on("press", (action) => void (this.replaying || this.pressed.push(action)));
+    taps?.on("tap", ({ x, y }) => void (this.replaying || this.taps.push({ x: Math.round(x), y: Math.round(y) })));
   }
 
   /** While it is, only the recording counts, and the real keys don't. */
@@ -40,6 +48,10 @@ export class Controls extends Emitter<{ press: string }> {
   /** Takes in what is new for this step. Gives what was pressed. */
   begin(step: number): string[] {
     this.step = step;
+    this.tapped = this.taps;
+    this.taps = [];
+    if (this.replaying) this.tapped = this.take("tap").map(([, , at]) => ({ x: (at as [number, number])[0], y: (at as [number, number])[1] }));
+    for (const { x, y } of this.tapped) this.entries.push([step, "tap", [x, y]]);
     if (this.replaying) {
       const presses: string[] = [];
       for (const entry of this.take("down", "up", "press")) {

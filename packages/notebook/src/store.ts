@@ -11,27 +11,33 @@ export function memoryStore(): NotebookStore {
  * Keeps what people do in this browser. `person` keeps several people apart. The database needs a moment, which it doesn't get
  * when the page closes, so a copy waits in localStorage until it is done.
  */
-export async function browserStore(person = "", records?: Records): Promise<NotebookStore> {
+export const browserStore = (person = "", records?: Records): Promise<NotebookStore> => browserKeep<Saved>(`notebook/${person}`, records);
+
+/** The same for anything else, such as the changed files of a project. `undefined` removes it. */
+export async function browserKeep<Kept>(folder: string, records?: Records): Promise<{ load(id: string): Promise<Kept | undefined>; save(id: string, value: Kept | undefined): Promise<void> }> {
   const kept = records ?? (await openRecords());
-  const nameOf = (id: string) => `notebook/${person}/${id}`;
+  const nameOf = (id: string) => `${folder}/${id}`;
   const waiting = (id: string) => `unsaved:${nameOf(id)}`;
   return {
     async load(id) {
       const copy = read(waiting(id));
       if (copy !== null) {
-        await kept.put(nameOf(id), JSON.parse(copy));
+        await (copy === GONE ? kept.remove(nameOf(id)) : kept.put(nameOf(id), JSON.parse(copy)));
         write(waiting(id), null);
       }
       const name = nameOf(id);
-      return (await kept.all(name))[""] as Saved | undefined;
+      return (await kept.all(name))[""] as Kept | undefined;
     },
-    save(id, saved) {
-      const copy = JSON.stringify(saved);
+    save(id, value) {
+      const copy = value === undefined ? GONE : JSON.stringify(value);
       if (kept.lasting) write(waiting(id), copy);
-      return kept.put(nameOf(id), saved).then(() => read(waiting(id)) === copy && write(waiting(id), null), () => {}).then(() => {});
+      return (value === undefined ? kept.remove(nameOf(id)) : kept.put(nameOf(id), value)).then(() => read(waiting(id)) === copy && write(waiting(id), null), () => {}).then(() => {});
     },
   };
 }
+
+/** Stands for something that is to be removed. No JSON looks like this. */
+const GONE = "gone";
 
 function read(key: string): string | null {
   try {
