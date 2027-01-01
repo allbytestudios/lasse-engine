@@ -33,6 +33,15 @@ export class Actions {
   }
 
   private press({ keys, seconds = 0 }: Action & { do: "press" }): Running | Result {
+    if (this.world.asksForKey) {
+      const { world, hands } = this, [key, ...more] = [keys].flat();
+      if (key === undefined || more.length > 0) return fail("bad command", "the game waits for one key, such as \"KeyK\" or \"PadSouth\"");
+      return (function* (): Running {
+        hands.code(world.keyMap.codes(key)[0] ?? key);
+        yield NONE;
+        return { ok: true };
+      })();
+    }
     const all = [keys].flat(), { hands } = this, unknown = all.find((key) => !hands.actions.includes(key));
     if (all.length === 0 || !(seconds >= 0 && seconds <= 60)) return fail("bad command", "press needs keys, and at most 60 seconds");
     if (unknown !== undefined) return fail("unknown", `there is no key for "${unknown}". There is ${hands.actions.join(", ")}`);

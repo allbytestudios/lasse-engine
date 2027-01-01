@@ -683,6 +683,8 @@ async function showsTests() {
 
   // From a function's page in the guide.
   await page.locator(".jq-checklist button", { hasText: "cellAtPoint" }).click();
+  // The buttons of a new page still move for a moment, and a click could miss.
+  await settled(guide.getByRole("button", { name: "See the tests" }));
   await press("See the tests");
   await row("the middle is cell 4").waitFor();
   await shot("tests-list");
@@ -1976,6 +1978,54 @@ async function repeatsAGame() {
 }
 
 /** A program plays the room over MCP, from the relay to the picture. */
+async function choosesKeys() {
+  const { page, errors, shot } = await open({ wasm: true });
+  // A gamepad that the check holds. The browser only tells of a real one.
+  await page.addInitScript(() => {
+    const pad = (window.pad = { down: [], axes: [0, 0, 0, 0] });
+    navigator.getGamepads = () => [{ buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: pad.down.includes(i), value: 0 })), axes: pad.axes }, null, null, null];
+  });
+  await page.goto(`${SITE}/?pad#room`);
+  await page.waitForFunction(() => window.room?.world.keysOf === "player");
+  const see = (what) => page.evaluate((what) => { const { world } = window.room, { menu } = world; return { menu: menu?.chosen?.text, x: world.player.x, asks: world.asksForKey, device: world.device }[what]; }, what);
+  const steps = (count = 3) => page.evaluate(async (count) => { const { world } = window.room, end = world.steps + count; while (world.steps < end) await new Promise(requestAnimationFrame); }, count);
+  const pad = async (down, axes = [0, 0, 0, 0]) => { await page.evaluate((now) => Object.assign(window.pad, now), { down, axes }); await steps(); };
+  const push = async (button) => { await pad([button]); await pad([]); };
+  // Walks with the stick, and opens the menu by keyboard.
+  const x = await see("x");
+  await pad([], [1, 0, 0, 0]); await steps(20);
+  await pad([]);
+  assert.ok(await see("x") > x + 5, "the stick walks");
+  assert.equal(await see("device"), "pad");
+  await push(1);
+  assert.equal(await see("menu"), "Go on");
+  // The mouse chooses the line it moves to, and the gamepad goes on from there.
+  const box = await settled(page.locator("canvas")), lines = await page.evaluate(() => { const { world } = window.room, { view: { x, y, zoom } } = world; return Object.fromEntries(world.interface.filter(({ node }) => node.says.startsWith("button")).map((one) => [one.node.text, [400 + (one.x - x) * zoom, 300 + (one.y - y) * zoom]])); });
+  const at = (text) => [box.x + lines[text][0] * box.width / 800, box.y + lines[text][1] * box.height / 600];
+  await page.mouse.move(...at("What I found")); await steps();
+  assert.deepEqual([await see("menu"), await see("device")], ["What I found", "keyboard"]);
+  await push(13);
+  assert.equal(await see("menu"), "Keys");
+  await push(0);
+  assert.match(await see("menu"), /^up: /);
+  await push(0);
+  assert.equal(await see("asks"), true);
+  await shot("keys");
+  await page.keyboard.press("KeyI"); await steps();
+  assert.deepEqual([await see("asks"), await see("menu")], [false, "up: KeyI"]);
+  await page.keyboard.press("ArrowDown"); await steps();
+  await page.keyboard.press("KeyI"); await steps();
+  assert.equal(await see("menu"), "up: KeyI", "the new key moves the choice");
+  await push(1); await push(1);
+  const y = await page.evaluate(() => window.room.world.player.y);
+  await holdKeys(page, () => window.room, ["KeyI"], 0.3);
+  assert.ok(await page.evaluate(() => window.room.world.player.y) < y - 5, "and walks");
+  const { differs } = await page.evaluate(() => window.room.again());
+  assert.equal(differs, undefined, "played again, it is the same game");
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 async function playsByProgram() {
   const port = 8171, relay = `http://127.0.0.1:${port}`, passing = spawn(process.execPath, ["scripts/mcp.mjs"], { env: { ...process.env, LASSE_MCP_PORT: String(port) }, stdio: ["ignore", "pipe", "inherit"] });
   try {
@@ -2007,11 +2057,18 @@ async function playsByProgram() {
     }
     // The menu, with the chest that was opened.
     await call("press", { keys: ["cancel"] });
-    assert.deepEqual((await call("look")).menu.items.map(({ button, on }) => [button, on]), [["Go on", true], ["What I found", true], ["Map", false]]);
+    assert.deepEqual((await call("look")).menu.items.map(({ button, on }) => [button, on]), [["Go on", true], ["What I found", true], ["Keys", true], ["Map", false]]);
     assert.equal((await call("choose", { item: "What I found" })).ok, true);
     const { menu, buttons } = await call("look");
     assert.deepEqual([menu.items.map(({ button }) => button), buttons.length], [["A shell", "Back"], 2]);
     await shot("menu");
+    await call("choose", { item: "Back" });
+    // A program can choose a key as well.
+    await call("choose", { item: "Keys" });
+    await call("choose", { item: "use: PadSouth" });
+    assert.equal((await call("look")).asksForKey, true);
+    assert.equal((await call("press", { keys: ["KeyK"] })).ok, true);
+    assert.deepEqual(await page.evaluate(() => window.room.world.keyMap.usedBy("KeyK")), ["use"]);
     await call("choose", { item: "Back" });
     await call("choose", { item: "Go on" });
     assert.equal((await call("state")).keys, "player");
@@ -3263,7 +3320,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [playsByProgram, looksAtNodes, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
+  const parts = [playsByProgram, choosesKeys, looksAtNodes, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

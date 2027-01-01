@@ -6,7 +6,7 @@ How a game learns what the player does: named actions first, then the way an eve
 
 | # | Spec | Source | Lasse |
 |---|---|---|---|
-| INPUT-001 | An action is a name with any number of keys, mouse buttons, gamepad buttons and stick directions behind it. Scripts ask for `jump`, never for a key. | `M:tutorials/inputs/inputevent.rst:208`, `C:InputMap` | partly: keys only |
+| INPUT-001 | An action is a name with any number of keys, mouse buttons, gamepad buttons and stick directions behind it. Scripts ask for `jump`, never for a key. | `M:tutorials/inputs/inputevent.rst:208`, `C:InputMap` | yes |
 | INPUT-002 | Actions are made in the project settings (Input Map) or in code with `InputMap.add_action` and `action_add_event`. | `C:InputMap.add_action`, `C:InputMap.action_add_event`, `M:tutorials/inputs/input_examples.rst:157` | partly: in code, when the game starts; no screen in the editor |
 | INPUT-003 | New projects already have actions for menus, such as `ui_accept`, `ui_cancel` and `ui_left`. | `M:tutorials/inputs/input_examples.rst:165`, `C:ProjectSettings.input/ui_accept` | partly: walking and using something, in `showGame` |
 | INPUT-004 | `Input.is_action_pressed(action)` is true as long as at least one of its keys or buttons is down. | `C:Input.is_action_pressed` | yes: `keys.isDown` |
@@ -16,7 +16,7 @@ How a game learns what the player does: named actions first, then the way an eve
 | INPUT-008 | The "just" questions are answered per frame in `_process` and per step in `_physics_process`. Each place sees a press once. | `S:core/input/input.cpp:411`, `C:Input.is_action_just_pressed` | no |
 | INPUT-009 | For the steps, a press belongs to exactly one: the next one. With no step in this frame it waits for it; with several steps only the first gets it. Letting go works the same way. Estella does this too. | `S:core/input/input.cpp:972`, `S:core/input/input.cpp:975`, `S:core/input/input.cpp:980`, `E:docs/astro/src/content/docs/scripting/input/overview.mdx:71`, `E:sdk/src/input/input.ts:148` | no: `press` comes when the browser reports it, outside the steps |
 | INPUT-010 | With one key of an action held, pressing a second key of it gives no new "just pressed". The action ends only when all its keys are up. Both engines do this. | `S:core/input/input.cpp:973`, `S:core/input/input.cpp:978`, `S:core/input/input.cpp:1502`, `E:sdk/src/input/inputMap.ts:365` | differs: each key gives its own `press`; the end is the same |
-| INPUT-011 | The keys, buttons and sticks of all devices count together: the strongest one gives the strength. | `S:core/input/input.cpp:1499`, `S:core/input/input.cpp:1503` | partly: only the keyboard |
+| INPUT-011 | The keys, buttons and sticks of all devices count together: the strongest one gives the strength. | `S:core/input/input.cpp:1499`, `S:core/input/input.cpp:1503` | partly: all of them count, without strengths |
 | INPUT-012 | An action can have at most 32 events. One beyond that gives an error when it is used. | `S:core/input/input.h:47`, `S:core/input/input.cpp:951` | differs: no limit |
 | INPUT-013 | Asking for an action that doesn't exist gives an error that suggests the closest name, and the answer is "not pressed". | `S:core/input/input.cpp:378`, `S:core/input/input_map.cpp:63` | yes: a wrong name is a type error |
 | INPUT-014 | Inside `_input` the event itself is asked (`event.is_action_pressed`), not `Input`: several events can come in one frame, and `Input` gives the same answer for all of them. | `C:Input.is_action_just_pressed`, `C:Input.is_action_just_pressed_by_event` | no |
@@ -164,22 +164,22 @@ How a game learns what the player does: named actions first, then the way an eve
 | INPUT-109 | In a browser, gamepads work less well than elsewhere, and differently in each browser. | `M:tutorials/inputs/controllers_gamepads_joysticks.rst:380` | no |
 | INPUT-110 | A browser doesn't show a gamepad to the page until one of its buttons is pressed. | `M:tutorials/export/exporting_for_web.rst:335` | no |
 | INPUT-111 | Its buttons may be mixed up, depending on browser, system and gamepad. The browser gives too little information to correct that. | `M:tutorials/export/exporting_for_web.rst:335` | no |
-| INPUT-112 | A browser sends no events for a gamepad's buttons: the page has to look in every frame and compare with the one before. | `E:sdk/src/input/input.ts:390`, `E:sdk/src/platform/web.ts:398` | no |
-| INPUT-113 | Looking is slow. Without a gamepad Estella looks only once in 60 frames, and at once when the browser reports one. Godot doesn't look at all until one is reported. | `E:sdk/src/platform/web.ts:381`, `E:sdk/src/platform/web.ts:74`, `S:platform/web/display_server_web.cpp:1466` | no |
+| INPUT-112 | A browser sends no events for a gamepad's buttons: the page has to look in every frame and compare with the one before. | `E:sdk/src/input/input.ts:390`, `E:sdk/src/platform/web.ts:398` | yes |
+| INPUT-113 | Looking is slow. Without a gamepad Estella looks only once in 60 frames, and at once when the browser reports one. Godot doesn't look at all until one is reported. | `E:sdk/src/platform/web.ts:381`, `E:sdk/src/platform/web.ts:74`, `S:platform/web/display_server_web.cpp:1466` | yes: it looks once the browser tells of one |
 | INPUT-114 | Godot sends an event for a gamepad button only when it changes, though it looks in every frame. | `S:core/input/input.cpp:1338` | no |
 | INPUT-115 | In a browser Godot reads at most 16 buttons and 10 axes of a gamepad. | `S:platform/web/js/libs/library_godot_input.js:681`, `S:platform/web/js/libs/library_godot_input.js:687` | no |
 | INPUT-116 | A browser calls the two triggers buttons 6 and 7. Godot makes axes of them, but only for a gamepad with the standard layout. | `S:platform/web/display_server_web.cpp:983`, `S:platform/web/display_server_web.cpp:985` | no |
-| INPUT-117 | A page inside another one can be refused access to gamepads. That must not stop the game: it counts as "no gamepads". | `E:sdk/src/platform/web.ts:400`, `S:platform/web/js/libs/library_godot_input.js:192` | no |
+| INPUT-117 | A page inside another one can be refused access to gamepads. That must not stop the game: it counts as "no gamepads". | `E:sdk/src/platform/web.ts:400`, `S:platform/web/js/libs/library_godot_input.js:192` | yes |
 | INPUT-118 | Buttons are named by their place (bottom, right, left, top), as makers print different letters on them. | `E:sdk/src/input/input.ts:30` | no |
 | INPUT-119 | `InputEventJoypadButton` and `InputEventJoypadMotion` tell of each button and each axis (−1 to 1) by itself. `device` is the gamepad's number. | `C:InputEventJoypadMotion.axis_value`, `C:InputEventJoypadButton.button_index` | no |
-| INPUT-120 | A stick never rests exactly at 0; 0.062 is normal. Without a dead zone the character creeps. | `M:tutorials/inputs/controllers_gamepads_joysticks.rst:187` | no |
+| INPUT-120 | A stick never rests exactly at 0; 0.062 is normal. Without a dead zone the character creeps. | `M:tutorials/inputs/controllers_gamepads_joysticks.rst:187` | yes: a stick counts from 0.5, and until it is below 0.4 |
 | INPUT-121 | Estella cuts each axis below 0.15 to 0. What is above isn't stretched, so the value jumps from 0 to 0.15. | `E:sdk/src/input/input.ts:489`, `E:sdk/src/input/input.ts:396` | no |
 | INPUT-122 | A trigger counts as pressed from 0.5. | `E:sdk/src/input/input.ts:394` | no |
 | INPUT-123 | A held button on a gamepad sends no repeats. A menu that goes on scrolling has to do that itself. | `M:tutorials/inputs/controllers_gamepads_joysticks.rst:211` | no |
 | INPUT-124 | `joy_connection_changed(device, connected)` tells when one is plugged in or out. A game should pause when the player's gamepad goes away. | `C:Input.joy_connection_changed` | no |
 | INPUT-125 | When a gamepad goes away, everything it held is let go, but `is_action_just_released` doesn't become true. | `S:core/input/input.cpp:637`, `S:core/input/input.cpp:638` | no |
 | INPUT-126 | A gamepad that comes back starts without a history, so a held button counts as newly pressed. | `E:sdk/src/input/input.ts:531` | no |
-| INPUT-127 | Gamepads also work while another window has the focus. A game has to ignore them then. | `M:tutorials/inputs/controllers_gamepads_joysticks.rst:225` | no |
+| INPUT-127 | Gamepads also work while another window has the focus. A game has to ignore them then. | `M:tutorials/inputs/controllers_gamepads_joysticks.rst:225` | yes: they only count while the page has the focus |
 | INPUT-128 | `start_joy_vibration(device, weak, strong, seconds)` shakes the gamepad; 0 seconds goes on without end. Players should be able to switch it off. | `C:Input.start_joy_vibration`, `M:tutorials/inputs/controllers_gamepads_joysticks.rst:169` | no |
 
 ## Changing the keys

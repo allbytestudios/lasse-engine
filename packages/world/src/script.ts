@@ -83,6 +83,15 @@ export abstract class Script<On extends AnyNode = Node, Signals extends object =
   }
 
   /**
+   * Waits for the next key or button, whatever it does in the game, so that a player can choose one: `this.nextKey((code) => …)`. Until then the keys do nothing else, and
+   * the mouse and taps go on as always. `code` is a name such as `KeyK`, `PadSouth` or `StickUp`. Another `nextKey` takes its place. It is cancelled with its node. Gives a function that
+   * cancels it. What the keys do is in `world.keyMap`.
+   */
+  nextKey(then: (code: string) => void): () => void {
+    return this.world.askForKey(this, then);
+  }
+
+  /**
    * Says what the player can do here: `this.offer({ does: "open", can: () => !this.open, then: (who) => … })`. Without more, they stand in the Area called `reach`, look
    * at this node and press `use`. With `by: "enter"`, walking into an area is enough. Whoever plays by program sees the same. It ends with its node. Gives a function
    * that takes it back.

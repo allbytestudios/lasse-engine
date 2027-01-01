@@ -57,10 +57,11 @@ export class Tweens {
     this.running = this.running.filter(({ owner, target }) => owner !== ownerOrTarget && target !== ownerOrTarget);
   }
 
-  advance(dt: number): void {
+  /** With `isIts` only those of some owners go on. */
+  advance(dt: number, isIts: (owner: unknown) => boolean = () => true): void {
     for (const tween of [...this.running]) {
       // One that ended before it may have cancelled it.
-      if (!this.running.includes(tween)) continue;
+      if (!this.running.includes(tween) || !isIts(tween.owner)) continue;
       tween.passed += dt;
       const done = tween.passed >= tween.seconds - 1e-9, part = done ? 1 : tween.curve(tween.passed / tween.seconds);
       for (const { key, from, to } of tween.values) tween.target[key] = done ? to : from + (to - from) * part;

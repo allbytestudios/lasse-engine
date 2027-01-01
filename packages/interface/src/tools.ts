@@ -20,7 +20,7 @@ const run = { run: yesNo("Run, if the game has a key for it") }, patience = { pa
 
 /** Those that play. Each answers when its action is over and the game takes input again. */
 const playing = [
-  tool("press", "Plays: presses keys together, for a moment or for some seconds of the game.", { keys: { type: "array", items: { type: "string" }, description: "Such as [\"right\", \"run\"]" }, seconds: number("At most 60"), ...patience }, ["keys"]),
+  tool("press", "Plays: presses keys together, for a moment or for some seconds of the game. While `look` says `asksForKey`, give the one key or button itself, such as \"KeyK\" or \"PadSouth\".", { keys: { type: "array", items: { type: "string" }, description: "Such as [\"right\", \"run\"]" }, seconds: number("At most 60"), ...patience }, ["keys"]),
   tool("tap", "Plays: taps a button by its words or name, or a place on the screen.", { button: text("Its words or its name"), x: number("On the screen"), y: number("On the screen"), ...patience }),
   tool("walk", "Plays: walks to a place in the room or to something in it, around what is in the way.", { to: { description: "[x, y], or a name", anyOf: [{ type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 }, { type: "string" }] }, near: number("It's enough to come this close"), ...run, ...patience }, ["to"]),
   tool("use", "Plays: walks to something that `look` lists under `can`, and does it there.", { thing: text("Its name"), does: text("Which one, if there are several things to do"), ...run, ...patience }, ["thing"]),

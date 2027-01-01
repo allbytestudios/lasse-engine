@@ -2,6 +2,8 @@ export { directionOf, isFacing, stepToward, type Direction } from "./direction";
 export { Emitter } from "./events";
 export { PointerInput, type Point } from "./input";
 export { heldDirection, KeyInput, walkingKeys, type KeyBindings } from "./keys";
+export { deviceOf, KeyMap, type Codes, type Device } from "./key-map";
+export { gamepads, type Pad } from "./pads";
 export { GameLoop, type LoopOptions } from "./loop";
 export { cellBox, cellSize, type Box, type Grid, type Size } from "./grid";
 export { Random } from "./random";

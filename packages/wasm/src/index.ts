@@ -23,6 +23,7 @@ interface Exports {
   wayLength(): number;
   begin(root: number): void;
   finish(root: number, dt: number): void;
+  animateOne(node: number, dt: number): void;
   draw(root: number, x: number, y: number, width: number, height: number): void;
   numbersAt(): number;
   numbersLength(): number;
@@ -140,6 +141,9 @@ export class Core {
     this.wasm.finish(root, dt);
     this.refresh();
   }
+
+  /** Only one animation goes on. Call it after `finish`. */
+  animateOne(node: number, dt: number): void { this.wasm.animateOne(node, dt); }
 
   /** Works out what a camera sees that looks at a place, with this much of the world on the screen. `drawing` has it. */
   draw(root: number, x: number, y: number, width: number, height: number): void {

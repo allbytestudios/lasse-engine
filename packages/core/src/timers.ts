@@ -52,6 +52,20 @@ export class Timers {
     this.now = end;
   }
 
+  /** Lets time pass only for some of them, while the game stands still. */
+  hurry(seconds: number, isIts: (owner: unknown) => boolean): void {
+    this.turn++;
+    for (const timer of this.waiting) if (isIts(timer.owner)) timer.due -= seconds;
+    this.waiting.sort((a, b) => a.due - b.due || a.id - b.id);
+    for (;;) {
+      const at = this.waiting.findIndex(({ due, turn, owner }) => due <= this.now + 1e-9 && turn <= this.turn && isIts(owner));
+      if (at < 0) return;
+      const [timer] = this.waiting.splice(at, 1) as [Timer];
+      if (timer.every !== undefined) this.insert({ ...timer, due: timer.due + timer.every });
+      timer.call();
+    }
+  }
+
   private add(seconds: number, every: number | undefined, call: () => void, owner: unknown): () => void {
     const timer: Timer = { owner, due: this.now + seconds, id: this.made++, every, turn: seconds === 0 ? this.turn + 1 : 0, call };
     this.insert(timer);

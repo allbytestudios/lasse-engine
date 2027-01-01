@@ -1,8 +1,23 @@
-import { Emitter, type KeyInput, type Point } from "@lasse-engine/core";
+import { Emitter, type Device, type KeyMap, type Point } from "@lasse-engine/core";
 import type { Entry } from "./recording";
 
 /** Where keys come from: a keyboard, or a test that plays. `actions` names what can be pressed. */
-export type Keys = Pick<KeyInput<string>, "isDown" | "on"> & { readonly actions?: readonly string[] };
+export interface Keys {
+  isDown(action: string): boolean;
+  on(what: "press", listener: (action: string) => void): () => void;
+  readonly actions?: readonly string[];
+  /** The keys and buttons themselves, where there are any. */
+  readonly codes?: CodeKeys;
+}
+
+/** Keys and buttons by their own names, for a player who chooses them. */
+export interface CodeKeys {
+  readonly map: KeyMap;
+  readonly device: Device;
+  /** While it is, they do nothing but say their `code`. */
+  catching: boolean;
+  on(what: "code", listener: (code: string) => void): () => void;
+}
 
 /** Where taps come from: a picture on a page, or a test. */
 export interface Taps { on(what: "tap", listener: (at: Point) => void): unknown }
@@ -26,6 +41,19 @@ export class Controls extends Emitter<{ press: string }> {
   /** Where someone tapped in this step, on the screen. */
   tapped: Point[] = [];
   private taps: Point[] = [];
+  private codes: string[] = [];
+  /** The key or button that went down in this step, while `asking`. */
+  caught: string | undefined;
+  /** What the player used last. */
+  device: Device = "keyboard";
+  private asks = false;
+  /** Whether the next key or button is only for who asked for it. Until then nothing is pressed, and nothing is held. */
+  get asking(): boolean { return this.asks; }
+  set asking(value) {
+    this.asks = value;
+    this.codes = [];
+    if (this.source.codes && !this.replaying) this.source.codes.catching = value;
+  }
   /** Where the mouse is now. Only what the world makes of it is written down, and not every small move. */
   pointer: Point | undefined;
 
@@ -35,6 +63,7 @@ export class Controls extends Emitter<{ press: string }> {
     this.waiting = replay ?? [];
     this.replaying = replay !== undefined;
     source.on("press", (action) => void (this.replaying || this.pressed.push(action)));
+    source.codes?.on("code", (code) => void (this.replaying || this.codes.push(code)));
     taps?.on("tap", ({ x, y }) => void (this.replaying || this.taps.push({ x: Math.round(x), y: Math.round(y) })));
     points?.on("point", (at) => void (this.pointer = at && { x: Math.round(at.x), y: Math.round(at.y) }));
   }
@@ -46,7 +75,7 @@ export class Controls extends Emitter<{ press: string }> {
     // A source that doesn't name its actions: they are found out when a script asks.
     if (!this.known.has(action) && !this.replaying) {
       this.known.add(action);
-      this.set(action, this.source.isDown(action));
+      this.set(action, !this.asks && this.source.isDown(action));
     }
     return this.held.has(action);
   }
@@ -58,6 +87,11 @@ export class Controls extends Emitter<{ press: string }> {
     this.taps = [];
     if (this.replaying) this.tapped = this.take("tap").map(([, , at]) => ({ x: (at as [number, number])[0], y: (at as [number, number])[1] }));
     for (const { x, y } of this.tapped) this.entries.push([step, "tap", [x, y]]);
+    this.caught = this.replaying ? (this.take("code")[0]?.[2] as string | undefined) : this.codes.shift();
+    this.codes = [];
+    if (this.caught !== undefined) this.entries.push([step, "code", this.caught]);
+    const device = this.replaying ? (this.take("device")[0]?.[2] as Device | undefined) : this.source.codes?.device;
+    if (device !== undefined && device !== this.device) this.entries.push([step, "device", (this.device = device)]);
     if (this.replaying) {
       const presses: string[] = [];
       for (const entry of this.take("down", "up", "press")) {
@@ -68,8 +102,8 @@ export class Controls extends Emitter<{ press: string }> {
       }
       return presses;
     }
-    for (const action of this.known) this.set(action, this.source.isDown(action));
-    const presses = this.pressed;
+    for (const action of this.known) this.set(action, !this.asks && this.source.isDown(action));
+    const presses = this.asks ? [] : this.pressed;
     this.pressed = [];
     for (const action of presses) this.entries.push([step, "press", action]);
     return presses;

@@ -1,6 +1,6 @@
 import { AssetLibrary, urlOf, type AssetManifest } from "@lasse-engine/assets";
 import { AudioPlayer } from "@lasse-engine/audio";
-import { Emitter, GameLoop, KeyInput, PointerInput, type KeyBindings, type Point } from "@lasse-engine/core";
+import { Emitter, GameLoop, gamepads, KeyInput, KeyMap, PointerInput, type KeyBindings, type Point } from "@lasse-engine/core";
 import { createRenderer, type FramePicture, type RendererOptions } from "@lasse-engine/render";
 import { ButtonKeys } from "./button-keys";
 import { defaultKeys } from "./default-keys";
@@ -38,6 +38,8 @@ export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "point
   /** What the picture is and how to play, for people who can't see it. */
   label: string;
   keys?: KeyBindings<string>;
+  /** What the player chose in place of them: `world.keyMap.chosen` from another time. */
+  chosenKeys?: unknown;
   /** Whether a right-click on the game opens the browser's own menu. Without this it does, unless `keys` uses `MouseRight`. */
   browserMenu?: boolean;
   /** Goes on while the game can't be seen. Default false. */
@@ -51,17 +53,18 @@ export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "point
 }
 
 /** Opens a game on a page and starts it. The keys work while the page has the focus. */
-export async function showGame(host: HTMLElement, { images, sounds = {}, fonts = {}, screen, label, keys: bindings = defaultKeys, browserMenu, background = false, onLost, onError, replay, ...options }: GameOptions): Promise<GameView> {
+export async function showGame(host: HTMLElement, { images, sounds = {}, fonts = {}, screen, label, keys: bindings = defaultKeys, chosenKeys, browserMenu, background = false, onLost, onError, replay, ...options }: GameOptions): Promise<GameView> {
   // Pixel art is kept at its own size, so that its pixels can be enlarged without blurring them.
   const sharp = new Set(Object.values(options.project.sheets).filter(({ smooth }) => !(smooth ?? !screen.pixelArt)).map(({ image }) => image));
   // Only a drawing in lines gets sharper when it is loaded larger.
   const detail = (image: string) => (sharp.has(image) || "url" in (images[image] ?? {}) ? 1 : 2);
   const assets = new AssetLibrary({ images, sounds }, detail), audio = new AudioPlayer(sounds);
-  const keys = new KeyInput(window, bindings);
+  const keys = new KeyInput(window, new KeyMap(bindings, chosenKeys));
+  if (matchMedia("(pointer: coarse)").matches) keys.device = "touch";
   let pointer: PointerInput | undefined;
   // Taps are only known once there is a picture, which needs the world first.
   const taps = new Emitter<{ tap: Point; point: Point | undefined }>();
-  const hands = new Hands(keys.actions, { keys, taps, points: taps });
+  const hands = new Hands(keys.actions, { keys: { isDown: (action) => keys.isDown(action as never), on: (what, listener) => keys.on(what, listener), codes: keys }, taps, points: taps });
   let renderer, box: TalkBox | undefined, buttons: ButtonKeys | undefined;
   // A game without its font still works, with a usual one.
   const letters = Object.entries(fonts).map(([name, { url, features }]) => new FontFace(name, `url(${JSON.stringify(url)})`, features === undefined ? {} : { featureSettings: features }));
@@ -147,9 +150,14 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
         onError(error);
       }
     };
+    // Asking takes time, so it waits until the browser tells of one.
+    let hasPad = gamepads().some((pad) => pad !== null);
+    const padComes = () => (hasPad = true);
+    window.addEventListener("gamepadconnected", padComes);
     const loop: GameLoop = new GameLoop({
       background, ...(onLost && { onLost }),
       update: guarded((dt: number) => {
+        if (hasPad) keys.askPads(gamepads(), document.hasFocus());
         // This happens between the steps, so a slow download changes nothing about the game or a recording of it.
         if (world.fade === 1 && !world.ready && !loaded) {
           if (failed === undefined) return;
@@ -222,6 +230,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
         loop.stop();
         for (const what of ["pointerdown", "keydown"] as const) window.removeEventListener(what, unlock);
         document.removeEventListener("visibilitychange", hidden);
+        window.removeEventListener("gamepadconnected", padComes);
         audio.destroy();
         keys.destroy();
         pointer?.destroy();

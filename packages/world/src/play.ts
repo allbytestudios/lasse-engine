@@ -1,6 +1,7 @@
-import { Emitter, type Point } from "@lasse-engine/core";
+import { deviceOf, Emitter, KeyMap, type Point } from "@lasse-engine/core";
 import { Grid, type Square } from "./board";
-import { defaultKeys } from "./default-keys";
+import type { CodeKeys } from "./controls";
+import { defaultKeys, usualFor } from "./default-keys";
 import { Button } from "./interface";
 import { lookAt, lookInside, pathOf, type Inside, type Look } from "./look";
 import type { Change, Recording } from "./recording";
@@ -9,6 +10,8 @@ import { World, type WorldOptions } from "./world";
 export interface PlayOptions extends Omit<WorldOptions, "keys" | "taps" | "points"> {
   /** What can be pressed. The default is walking and `use`. */
   actions?: readonly string[];
+  /** What the player chose in place of the usual keys: `world.keyMap.chosen` from another time. */
+  chosenKeys?: unknown;
 }
 
 /** Something wasn't as a test expected. It says when and where, and brings the recording along, so that the game can be watched up to there. */
@@ -32,11 +35,16 @@ export class Play {
   private readonly taps = new Emitter<{ tap: Point; point: Point | undefined }>();
   world!: World;
 
-  private constructor(private readonly actions: readonly string[]) {}
+  private readonly named = new Emitter<{ code: string }>();
+  private readonly codes: { -readonly [Key in keyof CodeKeys]: CodeKeys[Key] };
 
-  static async start({ actions = Object.keys(defaultKeys), ...options }: PlayOptions): Promise<Play> {
-    const play = new Play(actions), { held, pressed, taps } = play;
-    play.world = await World.open({ screen: { width: 800, height: 600 }, ...options, taps, points: taps, keys: { actions, isDown: (action) => held.has(action), on: pressed.on.bind(pressed) } });
+  private constructor(private readonly actions: readonly string[], chosenKeys?: unknown) {
+    this.codes = { map: new KeyMap(usualFor(actions), chosenKeys), device: "keyboard", catching: false, on: this.named.on.bind(this.named) };
+  }
+
+  static async start({ actions = Object.keys(defaultKeys), chosenKeys, ...options }: PlayOptions): Promise<Play> {
+    const play = new Play(actions, chosenKeys), { held, pressed, taps } = play;
+    play.world = await World.open({ screen: { width: 800, height: 600 }, ...options, taps, points: taps, keys: { actions, isDown: (action) => held.has(action), on: pressed.on.bind(pressed), codes: play.codes } });
     return play;
   }
 
@@ -45,6 +53,19 @@ export class Play {
     this.down(action);
     this.step();
     this.held.delete(action);
+  }
+
+  /** Presses a key or button by its own name, such as `KeyK` or `PadSouth`, as a player would: for who asked for one, or for what it does. */
+  pressCode(code: string): void {
+    this.codes.device = deviceOf(code);
+    if (this.codes.catching) {
+      this.named.emit("code", code);
+      return this.step();
+    }
+    const does = this.codes.map.usedBy(code);
+    for (const action of does) this.down(action);
+    this.step();
+    for (const action of does) this.held.delete(action);
   }
 
   /** Taps a place on the screen, and lets the game react to it. */

@@ -51,22 +51,24 @@ export function showFrame(node: i32, frame: i32): void {
 }
 
 export function animate(dt: f64): void {
-  for (let node = 0; node < used; node++) {
-    if (int(node, Int.kind) != Kind.AnimatedSprite || !has(node, Flag.playing) || int(node, Int.animation) < 0) continue;
-    const animation = animations[int(node, Int.animation)], ends = animation.ends;
-    const length = ends[ends.length - 1];
-    let seconds = num(node, Num.seconds) + dt * num(node, Num.speed);
-    if (seconds + EARLY >= length) {
-      if (animation.repeat) seconds = max<f64>(0, seconds % length);
-      else {
-        seconds = length;
-        setFlag(node, Flag.playing, false);
-        report(Happened.end, node, -1);
-      }
+  for (let node = 0; node < used; node++) animateOne(node, dt);
+}
+
+export function animateOne(node: i32, dt: f64): void {
+  if (int(node, Int.kind) != Kind.AnimatedSprite || !has(node, Flag.playing) || int(node, Int.animation) < 0) return;
+  const animation = animations[int(node, Int.animation)], ends = animation.ends;
+  const length = ends[ends.length - 1];
+  let seconds = num(node, Num.seconds) + dt * num(node, Num.speed);
+  if (seconds + EARLY >= length) {
+    if (animation.repeat) seconds = max<f64>(0, seconds % length);
+    else {
+      seconds = length;
+      setFlag(node, Flag.playing, false);
+      report(Happened.end, node, -1);
     }
-    setNum(node, Num.seconds, seconds);
-    show(node);
   }
+  setNum(node, Num.seconds, seconds);
+  show(node);
 }
 
 function show(node: i32): void {

@@ -1,5 +1,6 @@
-import { Emitter, type Point } from "@lasse-engine/core";
-import type { Keys, Points, Taps } from "./controls";
+import { deviceOf, Emitter, KeyMap, type Device, type Point } from "@lasse-engine/core";
+import { usualFor } from "./default-keys";
+import type { CodeKeys, Keys, Points, Taps } from "./controls";
 
 /**
  * Who presses the keys: a person, or a program that plays. One of them has the controls at a time, and the keys of the other one don't count. The game gets both in the
@@ -9,6 +10,9 @@ export class Hands extends Emitter<{ holder: "person" | "program" }> {
   private readonly down = new Set<string>();
   private readonly pressed = new Emitter<{ press: string }>();
   private readonly tapped = new Emitter<{ tap: Point; point: Point | undefined }>();
+  private readonly named = new Emitter<{ code: string }>();
+  private catching = false;
+  private device: Device = "keyboard";
   private who: "person" | "program" = "person";
   /** For the game. */
   readonly keys: Keys & { readonly actions: readonly string[] };
@@ -18,8 +22,20 @@ export class Hands extends Emitter<{ holder: "person" | "program" }> {
   /** `actions` is everything that can be pressed. */
   constructor(readonly actions: readonly string[], person?: { keys: Keys; taps?: Taps; points?: Points }) {
     super();
+    const hands = this, codes = person?.keys.codes;
+    const both: CodeKeys = {
+      map: codes?.map ?? new KeyMap(usualFor(actions)),
+      get device() { return hands.who === "person" && codes ? codes.device : hands.device; },
+      get catching() { return hands.catching; },
+      set catching(value) {
+        hands.catching = value;
+        if (codes) codes.catching = value;
+      },
+      on: this.named.on.bind(this.named) as CodeKeys["on"],
+    };
+    codes?.on("code", (code) => { if (this.who === "person") this.named.emit("code", code); });
     this.keys = {
-      actions, isDown: (action) => (this.who === "program" ? this.down.has(action) : (person?.keys.isDown(action) ?? false)),
+      codes: both, actions, isDown: (action) => (this.who === "program" ? this.down.has(action) : (person?.keys.isDown(action) ?? false)),
       on: this.pressed.on.bind(this.pressed) as Keys["on"],
     };
     person?.keys.on("press", (action) => { if (this.who === "person") this.pressed.emit("press", action as string); });
@@ -48,6 +64,14 @@ export class Hands extends Emitter<{ holder: "person" | "program" }> {
       this.down.add(action);
       this.pressed.emit("press", action);
     }
+  }
+
+  /** For the program: a key or button by its own name, such as `KeyK`, while the game waits for one (`world.asksForKey`). */
+  code(code: string): void {
+    this.give("program");
+    if (!this.catching) throw new Error("the game isn't waiting for a key");
+    this.device = deviceOf(code);
+    this.named.emit("code", code);
   }
 
   tap(at: Point): void {

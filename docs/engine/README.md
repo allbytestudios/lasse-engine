@@ -79,6 +79,7 @@ The owner hasn't approved this order yet.
 - **A list as a script's setting is shared** by all copies of a scene: `attach` in `packages/world/src/build.ts` hands over the same array (SCENE-014).
 - **Only what changed is drawn.** A picture that is the same as the one before is left on the screen. Without a graphics card (`drawsWithoutCard` in `render`), a game is drawn with one point for each unit and without smooth edges: a small scene took about 70 ms for each picture before, and 17 ms now. `E2E_SOFTWARE=1` runs the browser checks that way, as on GitHub. To read the picture, use `view.picture()`: the canvas is empty between two drawings.
 - **Mouse buttons are keys too:** `keys: { ...defaultKeys, run: ["MouseRight", "ShiftLeft"] }` in `showGame`, and they count when they go down on the game's picture. A game that uses `MouseRight` keeps the browser's right-click menu closed there; `browserMenu: true` or `false` decides it for any game. `Walk.run` says how many times faster someone runs while `run` is held (1: not at all).
+- **Gamepads, and keys that a player chooses:** see "Keys, gamepads and choosing them" in `INTERFACE.md`.
 - **Keys are heard on the whole window,** so W, A, S and D can't be typed in a field next to a running game (INPUT-066).
 - **An error in one script or listener stops the rest of the update** (SIG-030).
 - `stopMusic` without a fade may click. Music that is given as samples or bytes is decoded as a whole (about 69 MB for 3 minutes). Music with a `url` is played while it downloads.

@@ -21,8 +21,8 @@ export type Change =
   /** `kept` is what was remembered of its playthrough besides the saved game, if that is another one. The world fills it in. */
   | { do: "load"; saved: Saved; kept?: { [key: string]: Plain } };
 
-/** What reached the game, and in which step: a key that went down or up, a press, a tap on the screen, a mouse that points at another square or at none, another length of the steps, or a change before that step. */
-export type Entry = [step: number, what: "down" | "up" | "press", action: string] | [step: number, what: "tap", at: [x: number, y: number]] | [step: number, what: "point", at: [x: number, y: number] | []] | [step: number, what: "seconds", length: number] | [step: number, what: "change", change: Change];
+/** What reached the game, and in which step: a key that went down or up, a press, a key that someone chose by its own name, another device, a tap on the screen, a mouse that points at another square or at none, another length of the steps, or a change before that step. */
+export type Entry = [step: number, what: "down" | "up" | "press", action: string] | [step: number, what: "code" | "device", name: string] | [step: number, what: "tap", at: [x: number, y: number]] | [step: number, what: "point", at: [x: number, y: number] | []] | [step: number, what: "seconds", length: number] | [step: number, what: "change", change: Change];
 
 /** Everything that is needed to play a game again exactly: how it began, and what reached it since. It is plain data, for a file. */
 export interface Recording {
@@ -38,6 +38,8 @@ export interface Recording {
   playthrough?: string;
   /** What the scene was started with. */
   settings?: { [key: string]: Plain };
+  /** The keys that the player had chosen, where they weren't the usual ones. */
+  keys?: { [action: string]: string[] };
   /** Where the player stood, if it began with a saved game. */
   place?: Place;
   /** How many steps it has. */
@@ -59,7 +61,7 @@ export function readRecording(source: string): Recording {
   }
   const file = object(read, "recording");
   if (file.recording !== 1) throw new FileError("recording", `this is version ${JSON.stringify(file.recording)}, and only version 1 can be read`);
-  only(file, ["recording", "start", "seed", "screen", "memory", "playthrough", "place", "settings", "steps", "entries", "marks"], "recording");
+  only(file, ["recording", "start", "seed", "screen", "memory", "playthrough", "place", "settings", "keys", "steps", "entries", "marks"], "recording");
   text(file.start, "recording, start");
   if (typeof file.seed !== "string") number(file.seed, "recording, seed");
   const screen = object(file.screen, "recording, screen");
@@ -67,6 +69,7 @@ export function readRecording(source: string): Recording {
   object(file.memory, "recording, memory");
   if (file.playthrough !== undefined) text(file.playthrough, "recording, playthrough");
   if (file.settings !== undefined) object(file.settings, "recording, settings");
+  if (file.keys !== undefined) for (const codes of Object.values(object(file.keys, "recording, keys"))) for (const code of list(codes, "recording, keys")) text(code, "recording, keys");
   if (file.place !== undefined) checkPlace(file.place, "recording, place");
   const steps = wholeNumber(file.steps, "recording, steps", 0);
   let last = 0;
@@ -74,7 +77,7 @@ export function readRecording(source: string): Recording {
     const where = `recording, entry ${i + 1}`, [step, what, data, ...more] = list(value, where);
     if (wholeNumber(step, where, 0) < last || (step as number) > steps + 1 || more.length > 0) throw new FileError(where, "it is out of order, or too long");
     last = step as number;
-    if (what === "down" || what === "up" || what === "press") text(data, where);
+    if (what === "down" || what === "up" || what === "press" || what === "code" || what === "device") text(data, where);
     else if (what === "seconds") number(data, where);
     else if (what === "tap") point(data, where);
     else if (what === "point") { if (list(data, where).length > 0) point(data, where); }

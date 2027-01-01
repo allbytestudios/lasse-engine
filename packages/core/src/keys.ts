@@ -1,7 +1,9 @@
 import { Emitter } from "./events";
 import type { Point } from "./input";
+import { deviceOf, KeyMap, type Device } from "./key-map";
+import { heldOn, type Pad } from "./pads";
 
-/** The keys that do each thing, such as `{ up: ["ArrowUp", "KeyW"] }`. The names are `KeyboardEvent.code`, so WASD keeps its place on every keyboard. `MouseLeft`, `MouseMiddle` and `MouseRight` are the buttons of the mouse. */
+/** The keys that do each thing, such as `{ up: ["ArrowUp", "KeyW"] }`. The names are `KeyboardEvent.code`, so WASD keeps its place on every keyboard. `MouseLeft`, `MouseMiddle` and `MouseRight` are the buttons of the mouse, and names such as `PadSouth` and `StickUp` are on a gamepad (`pads.ts`). */
 export type KeyBindings<Action extends string> = Record<Action, readonly string[]>;
 
 export const walkingKeys = {
@@ -13,42 +15,60 @@ export const walkingKeys = {
 
 /** A key let go in another window, in another tab or while a menu is open sends no `keyup` here, and would stay held for good. */
 const LEAVING = ["blur", "contextmenu", "visibilitychange"];
+const POINTING = ["pointerdown", "pointermove"];
 const BUTTONS = ["MouseLeft", "MouseMiddle", "MouseRight"];
 
 /** Which actions are held down right now, and a `press` event when one starts. */
-export class KeyInput<Action extends string> extends Emitter<{ press: Action }> {
+export class KeyInput<Action extends string> extends Emitter<{ press: Action; /** A key or button went down while `catching`. */ code: string }> {
   private readonly held = new Set<string>();
+  /** What is held on the gamepads, also when it does nothing. */
+  private pads: ReadonlySet<string> = new Set();
   private picture?: EventTarget;
-  private browserMenu = true;
+  private browserMenu: boolean | undefined;
+  /** While it is, keys and buttons do nothing but say their `code`, for a player who chooses one. The mouse goes on as always. */
+  catching = false;
+  /** What was used last. */
+  device: Device = "keyboard";
+  readonly map: KeyMap;
 
   constructor(
     private readonly target: EventTarget,
-    private readonly bindings: KeyBindings<Action>,
+    bindings: KeyBindings<Action> | KeyMap,
   ) {
     super();
+    this.map = bindings instanceof KeyMap ? bindings : new KeyMap(bindings);
     target.addEventListener("keydown", this.onDown);
     target.addEventListener("keyup", this.onUp);
     target.addEventListener("mouseup", this.onButtonUp);
+    for (const what of POINTING) target.addEventListener(what, this.onPointer);
     for (const what of LEAVING) target.addEventListener(what, this.onLeaving);
   }
 
   /** Everything that has a key. */
-  get actions(): Action[] { return Object.keys(this.bindings) as Action[]; }
+  get actions(): Action[] { return this.map.actions as Action[]; }
 
   isDown(action: Action): boolean {
     // A script can ask for something that this game has no key for.
-    return this.bindings[action]?.some((code) => this.held.has(code)) ?? false;
+    return this.map.codes(action).some((code) => this.held.has(code));
   }
 
   /**
    * Mouse buttons only count when they go down on the game's picture, so the rest of the page works as always. With `browserMenu` false, a right-click there doesn't open
    * the browser's menu.
    */
-  watchMouse(picture: EventTarget, browserMenu = !this.uses("MouseRight")): void {
+  watchMouse(picture: EventTarget, browserMenu?: boolean): void {
     this.picture = picture;
     this.browserMenu = browserMenu;
     picture.addEventListener("mousedown", this.onButtonDown);
     picture.addEventListener("contextmenu", this.onMenu);
+  }
+
+  /** Gamepads don't say when something is pressed, so they have to be asked before each step. They only count while the page with the game has the focus, as the keys do. */
+  askPads(pads: readonly (Pad | null)[], hasFocus: boolean): void {
+    const before = this.pads, now = heldOn(pads, before);
+    this.pads = now;
+    for (const code of before) if (!now.has(code)) this.held.delete(code);
+    if (hasFocus) for (const code of now) if (!before.has(code)) this.goesDown(code);
   }
 
   /** Lets go of everything. */
@@ -58,6 +78,7 @@ export class KeyInput<Action extends string> extends Emitter<{ press: Action }> 
     this.target.removeEventListener("keydown", this.onDown);
     this.target.removeEventListener("keyup", this.onUp);
     this.target.removeEventListener("mouseup", this.onButtonUp);
+    for (const what of POINTING) this.target.removeEventListener(what, this.onPointer);
     for (const what of LEAVING) this.target.removeEventListener(what, this.onLeaving);
     this.picture?.removeEventListener("mousedown", this.onButtonDown);
     this.picture?.removeEventListener("contextmenu", this.onMenu);
@@ -68,35 +89,36 @@ export class KeyInput<Action extends string> extends Emitter<{ press: Action }> 
   private readonly onDown = (event: Event): void => {
     const { code, repeat, ctrlKey, metaKey, altKey } = event as KeyboardEvent;
     if (ctrlKey || metaKey || altKey) return;
-    const actions = this.actions.filter((action) => this.bindings[action].includes(code));
-    if (actions.length === 0) return;
     // Otherwise the arrow keys also scroll the page.
-    event.preventDefault();
-    if (!repeat) this.hold(code, actions);
+    if (this.catching || this.uses(code)) event.preventDefault();
+    if (!repeat) this.goesDown(code);
   };
 
-  private hold(code: string, actions: Action[]): void {
-    if (this.held.has(code)) return;
+  private goesDown(code: string): void {
+    this.device = deviceOf(code);
+    if (this.catching && !BUTTONS.includes(code)) return this.emit("code", code);
+    const actions = this.map.usedBy(code) as Action[];
+    if (actions.length === 0 || this.held.has(code)) return;
     this.held.add(code);
     for (const action of actions) this.emit("press", action);
   }
 
-  private uses(code: string): boolean {
-    return this.actions.some((action) => this.bindings[action].includes(code));
-  }
+  private uses(code: string): boolean { return this.map.usedBy(code).length > 0; }
+
+  private readonly onPointer = (event: Event): void => void (this.device = (event as PointerEvent).pointerType === "touch" ? "touch" : "keyboard");
 
   private readonly onButtonDown = (event: Event): void => {
     const code = BUTTONS[(event as MouseEvent).button];
     if (code === undefined || !this.uses(code)) return;
     // Otherwise the page starts to scroll along with the mouse. The other buttons also give the page the focus, so they keep what they do.
     if (code === "MouseMiddle") event.preventDefault();
-    this.hold(code, this.actions.filter((action) => this.bindings[action].includes(code)));
+    this.goesDown(code);
   };
 
   private readonly onButtonUp = (event: Event): void => void this.held.delete(BUTTONS[(event as MouseEvent).button] ?? "");
 
   private readonly onMenu = (event: Event): void => {
-    if (!this.browserMenu) event.preventDefault();
+    if (!(this.browserMenu ?? !this.uses("MouseRight"))) event.preventDefault();
   };
 
   private readonly onLeaving = (event: Event): void => {

@@ -74,6 +74,41 @@ A line can have more than its text: `children: [{ kind: "Sprite", sheet: "herb",
 
 It says `open`, `move`, `choose`, `refuse` (a button that is off) and `close`. The example is `room/pause.json` at `#room` in the playground.
 
+### Going on under a menu
+
+Scripts, timers, tweens and animations of nodes **in an open menu** go on while the game under it stands still. So a menu can fade in, and its pointer can move.
+
+The mouse chooses a line by moving to it. A mouse that stays where it is changes nothing, so the keys and a list that scrolls work as always.
+
+## Keys, gamepads and choosing them
+
+- **Everything a player can do has a name,** such as `use`, with any number of keys and buttons behind it. Scripts ask for the name. `keys` in `showGame` has the usual ones.
+- **A gamepad works by itself** with `defaultKeys`: it walks, moves through menus and talks. Its buttons are named by their place, because each maker has other letters on them: `PadSouth`, `PadEast`, `PadWest`, `PadNorth`, `PadUp`, `PadDown`, `PadLeft`, `PadRight`, `PadL1`, `PadR1`, `PadL2`, `PadR2`, `PadL3`, `PadR3`, `PadSelect`, `PadStart`. Sticks are `StickUp` and so on, and `Stick2Up` for the right one. A stick points in one of eight directions, without speeds in between.
+- It only counts while the page with the game has the focus, as the keys do. Browsers tell of a gamepad once a button on it was pressed.
+
+| In a script | What it does |
+|---|---|
+| `world.keyMap.codes("use")` | Its keys and buttons now, such as `["KeyE", "PadSouth"]` |
+| `world.keyMap.set("use", ["KeyK"])` | Others in their place, at once |
+| `world.keyMap.usedBy("KeyK")` | What a key does now, to warn of it |
+| `world.keyMap.reset()` | Back to the usual ones |
+| `world.keyMap.chosen` | Only what differs from the usual ones, as plain data to keep. Give it to `showGame` as `chosenKeys` next time |
+| `this.nextKey((code) => …)` | Waits for the next key or button, which then does nothing else. The mouse and taps go on |
+| `world.device` | What was used last: `"keyboard"` (also the mouse), `"pad"` or `"touch"`, for showing the right pictures |
+
+```ts
+this.nextKey((code) => {
+  const { keyMap } = this.world, [other] = keyMap.usedBy(code);
+  if (other) return this.warn(other, code);
+  keyMap.set("use", [...keyMap.codes("use"), code]);
+});
+```
+
+- What a player chose isn't part of a saved game. The game decides where it keeps it.
+- A recording has the chosen keys and each key that was waited for, so it plays the same again.
+- In a test, `play.pressCode("KeyK")` presses a key by its own name. For a program, `look().asksForKey` says that the game waits for one, and `press` takes its name then.
+- The example is "Keys" in the menu at `#room` in the playground (`room/pause.ts`).
+
 ## Boards
 
 A `Grid` is a board of squares, in `packages/world/src/board.ts`. The example is `board/jump.scene` at `#play` in the playground. A square is `[column, row]`, counted from 0 at the upper left, and y goes down as everywhere.
@@ -128,6 +163,5 @@ Each button, and each square of a board that can be chosen, has a real one of th
 - A screen reader doesn't read `Text` and `Bar`.
 - Buttons with pictures, or a look of their own while they are held down.
 - Places measured from an edge of the screen.
-- Animations and tweens in a menu stand still too, while it pauses the game.
 - Parts of a text with another color or size.
 - The editor doesn't show them yet.

@@ -1,4 +1,4 @@
-import { Emitter, Random, Timers, type Point } from "@lasse-engine/core";
+import { Emitter, KeyMap, Random, Timers, type Device, type Point } from "@lasse-engine/core";
 import { Draw, Core, Happened } from "@lasse-engine/wasm";
 import { applySettings, buildNode, buildScene, changeNode } from "./build";
 import { Control, type Hold, type Owner } from "./control";
@@ -13,6 +13,7 @@ import { readText } from "./events/texts";
 import { Stage } from "./events/stage";
 import { FileError, list, named, number, object, only, text, wholeNumber, yesNo, type AnimationFile, type ProjectFile, type SheetFile } from "./files";
 import { AnimatedSprite, Area, Camera, Character, Node, Sound, type AnyNode } from "./nodes";
+import { usualFor } from "./default-keys";
 import { Script, type AnyScript, type Scripts } from "./script";
 import { Button, covers, Drawn, outOf, within, type Piece, type Placed } from "./interface";
 import { lookOf, plain, type Change as FromOutside, type Plain, type Recording } from "./recording";
@@ -110,7 +111,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   private readonly controls: Controls;
   private readonly control: Control;
   private readonly holds = new Map<AnyScript, Set<Hold>>();
-  private readonly begun: Pick<Recording, "start" | "seed" | "memory" | "playthrough" | "place" | "settings">;
+  private readonly begun: Pick<Recording, "start" | "seed" | "memory" | "playthrough" | "place" | "settings" | "keys">;
   private readonly marks: Recording["marks"] = [];
   private seconds = 0;
   private inStep = false;
@@ -118,6 +119,13 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   private different: number | undefined;
   /** Which keys are held down, and a `press` when one goes down. A press waits for the next step, so it always belongs to one. */
   readonly keys: Keys;
+  /** Which keys and buttons do what. A script can change it while the game runs. */
+  readonly keyMap: KeyMap;
+  /** What the player used last, to show the right pictures of keys or buttons. */
+  get device(): Device { return this.controls.device; }
+  /** Whether a script waits for the next key: see `Script.nextKey`. */
+  get asksForKey(): boolean { return this.asked !== undefined; }
+  private asked: { owner: AnyScript; then(code: string): void } | undefined;
   /** Says `tap` with the place in the room that was tapped or clicked. Not while the room changes, or during a conversation or a story. */
   readonly taps = new Emitter<{ tap: Point }>();
   /** What the scene was started with. */
@@ -126,6 +134,8 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   private readonly grids = new Set<Grid>();
   /** Where the mouse counts as being, and the square that is there. */
   private pointer: Point | undefined;
+  /** Where it was in the last step, to know that it moved. */
+  private seen: Point | undefined;
   private pointed: { grid: Grid; square: Square } | undefined;
   private readonly placed = new WeakMap<AnyNode, string>();
   /** The names of the sheets. Their place in this list is their number in the core. */
@@ -152,8 +162,12 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     memory.begin(memory.fitting(keeper?.read("session"), "session"), memory.fitting(keeper?.read("playthrough", run), "playthrough"), saved ? memory.fitting(saved.memory, "save") : plain(options.memory ?? {}));
     this.settings = plain(options.settings ?? {});
     const { settings } = this;
-    this.begun = { start, ...(Object.keys(settings).length > 0 && { settings: plain(settings) }), seed: this.random.seed, playthrough: run, memory: plain(Object.fromEntries(memory)) as Recording["memory"], ...(place && { place: plain(place) }) };
-    this.controls = new Controls(options.keys ?? noKeys, options.taps, options.points, replay?.entries);
+    const { keys = noKeys } = options;
+    this.keyMap = keys.codes?.map ?? new KeyMap(usualFor(keys.actions));
+    if (replay) this.keyMap.choose(replay.keys);
+    const chosen = this.keyMap.chosen;
+    this.begun = { start, ...(Object.keys(chosen).length > 0 && { keys: chosen }), ...(Object.keys(settings).length > 0 && { settings: plain(settings) }), seed: this.random.seed, playthrough: run, memory: plain(Object.fromEntries(memory)) as Recording["memory"], ...(place && { place: plain(place) }) };
+    this.controls = new Controls(keys, options.taps, options.points, replay?.entries);
     const { controls } = this;
     controls.begin(0);
     this.control = new Control(controls, () => this.next !== undefined, (action) => {
@@ -311,6 +325,11 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     this.core.begin(this.root.id);
     this.startScripts();
     this.talk.advance(dt);
+    const { asked, controls: { caught } } = this;
+    if (caught !== undefined && asked) {
+      this.askForKey();
+      asked.then(caught);
+    }
     this.control.press(pressed);
     this.tap();
     this.point();
@@ -319,6 +338,10 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     if (!still) {
       this.timers.advance(dt);
       this.tweens.advance(dt);
+    } else {
+      const isOpen = (owner: unknown) => owner instanceof Script && open.some((node) => isIn(owner.node, node));
+      this.timers.hurry(dt, isOpen);
+      this.tweens.advance(dt, isOpen);
     }
     // A script may remove nodes that come later.
     for (const script of [...this.running]) if (!script.node.removed && (!still || open.some((node) => isIn(script.node, node)))) script.update(dt);
@@ -328,7 +351,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
       this.states.update();
       this.place.emit("changed", undefined);
     }
-    this.finish(still ? 0 : dt);
+    this.finish(still ? 0 : dt, still ? open : []);
   }
 
   /** Text, bars and buttons as they are drawn now, from back to front. */
@@ -405,24 +428,40 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   /** All boards that can be seen now. */
   get boards(): Grid[] { return this.grids.size === 0 ? [] : this.interface.flatMap(({ node }: { node: AnyNode }) => (node instanceof Grid ? [node] : [])); }
 
-  /** Tells boards of the square under the mouse. A recording only has the moves to another square. */
+  /** Tells boards of the square under the mouse, and chooses the line of a menu that it moves to. A recording only has the moves that change something. */
   private point(): void {
-    const { controls } = this, under = (at: Point | undefined) => at && this.squareAt(at), same = (a: typeof this.pointed, b: typeof this.pointed) => a?.grid === b?.grid && a?.square.join() === b?.square.join();
+    const { controls } = this, under = (at: Point | undefined) => at && this.squareAt(at), over = (at: Point | undefined) => at && this.lineAt(at), same = (a: typeof this.pointed, b: typeof this.pointed) => a?.grid === b?.grid && a?.square.join() === b?.square.join();
+    let moved = false;
     if (controls.replaying) {
       for (const [step, , at] of controls.take("point")) {
+        moved = true;
         const [x, y] = at as [number?, number?];
         this.pointer = x === undefined ? undefined : { x, y: y! };
         controls.entries.push([step, "point", at as []]);
       }
-    } else if (this.grids.size > 0 && !same(under(controls.pointer), under(this.pointer))) {
-      this.pointer = controls.pointer;
-      controls.write("point", this.pointer ? [this.pointer.x, this.pointer.y] : []);
+    } else {
+      const has = controls.pointer !== this.seen;
+      this.seen = controls.pointer;
+      if ((has && over(controls.pointer)) || (this.grids.size > 0 && !same(under(controls.pointer), under(this.pointer)))) {
+        moved = true;
+        this.pointer = controls.pointer;
+        controls.write("point", this.pointer ? [this.pointer.x, this.pointer.y] : []);
+      }
     }
+    // Only when the mouse moves. Otherwise a list that scrolls under it would jump back.
+    const line = moved ? over(this.pointer) : undefined;
+    if (line) this.menu?.choose(line);
     const before = this.pointed, now = this.grids.size > 0 ? under(this.pointer) : undefined;
     if (same(before, now)) return;
     this.pointed = now;
     if (before && before.grid !== now?.grid && !before.grid.removed) before.grid.pointAt(undefined);
     now?.grid.pointAt(now.square);
+  }
+
+  /** The button of the open menu at a place on the screen, if it isn't chosen and could be. */
+  private lineAt(at: Point): Button | undefined {
+    const { menu } = this, button = menu && this.buttonAt(at);
+    return button && button !== menu.chosen && button.parent === menu.node && (button.enabled || !menu.skips) ? button : undefined;
   }
 
   /** The menu that has the keys now. */
@@ -551,6 +590,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
       this.talk.cancel(script);
       this.stories.cancel(script);
       this.offers.forget(script);
+      if (this.asked?.owner === script) this.askForKey();
       for (const hold of this.holds.get(script) ?? []) hold.release();
       this.holds.delete(script);
     }
@@ -566,6 +606,14 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     const hold = this.control.hold(name, press), all = this.holds.get(owner) ?? new Set();
     this.holds.set(owner, all.add(hold));
     return hold;
+  }
+
+  /** For the scripts: see `Script.nextKey`. Without anything, nobody waits any more. */
+  askForKey(owner?: AnyScript, then: (code: string) => void = () => {}): () => void {
+    if (owner?.node.removed) throw new Error(`"${owner.node.name}" was removed, so it can't wait for a key`);
+    const asked = (this.asked = owner && { owner, then });
+    this.controls.asking = asked !== undefined;
+    return () => { if (asked && this.asked === asked) this.askForKey(); };
   }
 
   forget(node: AnyNode): void {
@@ -733,8 +781,10 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     for (const script of ready) if (!script.node.removed) script.ready();
   }
 
-  private finish(dt: number): void {
+  /** `going` are nodes in which animations go on, also when nothing else does. */
+  private finish(dt: number, going: readonly AnyNode[] = []): void {
     this.core.finish(this.root.id, dt);
+    if (going.length > 0) for (const node of this.nodes.values()) if (node instanceof AnimatedSprite && going.some((menu) => isIn(node, menu))) this.core.animateOne(node.id, this.seconds);
     // Who it is about is looked up first. A listener may remove nodes and make new ones, and those can get the same numbers.
     const events = this.core.events.map(({ what, node, other }) => ({ what, node: this.nodes.get(node), other: this.nodes.get(other) }));
     const round = this.round++;

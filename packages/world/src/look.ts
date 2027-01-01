@@ -42,6 +42,8 @@ export interface Look {
   says?: Says;
   /** The menu that is open. The keys only work for it. */
   menu?: { menu: string; items: { button: string; name: string; on: boolean; chosen: boolean }[] };
+  /** The game waits for any key or button, such as for a player who chooses one. */
+  asksForKey?: true;
   /** The music, and what goes on in the room, such as wind. Only what is loud enough to hear. */
   hears: string[];
 }
@@ -88,6 +90,7 @@ export function lookAt(world: World): Look {
   }
   const { menu } = world;
   if (menu) look.menu = { menu: pathOf(menu.node), items: menu.buttons.map((button) => ({ button: button.label, name: button.name, on: button.enabled, chosen: button === menu.chosen })) };
+  if (world.asksForKey) look.asksForKey = true;
   look.hears.push(...world.sound.around.filter(({ volume }) => volume >= 0.01).map(({ sound }) => sound));
   for (const { node, path, visible } of all(world.root, "", true, true)) {
     if (!visible || node.alpha === 0 || !(node instanceof Sprite) || !node.sheet) continue;

@@ -9,7 +9,7 @@ import { way } from "./way";
 export { create, reserve } from "./nodes";
 export { contains, move, takeBack } from "./collide";
 export { avoid, findWay } from "./way";
-export { addAnimation, addFrame, play, showFrame } from "./animate";
+export { addAnimation, addFrame, animateOne, play, showFrame } from "./animate";
 export { draw } from "./draw";
 
 export function attach(node: i32, parent: i32, before: i32): void {
