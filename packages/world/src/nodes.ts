@@ -1,3 +1,4 @@
+import type { CueHeard } from "./cues";
 import { Emitter, type Point } from "@lasse-engine/core";
 import { Flag, Found, Int, Kind, Num, numberAt, wholeAt } from "@lasse-engine/wasm";
 import type { NodeFile } from "./files";
@@ -193,7 +194,7 @@ export class Sprite<Signals extends object = object> extends Node<Signals> {
 }
 
 /** A sprite that plays animations. `end` comes when one that doesn't repeat is over. */
-export class AnimatedSprite extends Sprite<{ end: string }> {
+export class AnimatedSprite extends Sprite<{ end: string; /** The animation came to a cue that has a name. */ cue: CueHeard }> {
   static override readonly kind = Kind.AnimatedSprite;
   /** The set of animations it chooses from, by its name in the project. */
   animations = "";
@@ -212,7 +213,13 @@ export class AnimatedSprite extends Sprite<{ end: string }> {
 
   /** Which frame it shows, counted from 0. On the way back of a back-and-forth it counts on. Set it to go to the start of a frame. */
   get frame(): number { return this.int(Int.frame); }
-  set frame(value) { if (!this.removed) this.world.core.showFrame(this.id, value); }
+  set frame(value) {
+    if (this.removed) return;
+    this.world.core.showFrame(this.id, value);
+    this.world.cued.get(this)?.jump(this.seconds, this.speed);
+  }
+  /** For the world: how far it is in this round. */
+  get seconds(): number { return this.number(Num.seconds); }
 
   /** Starts an animation. One that is already playing goes on, so this can be called in every update. */
   play(name: string): void {
@@ -220,6 +227,7 @@ export class AnimatedSprite extends Sprite<{ end: string }> {
     if (this.removed) return;
     this.world.core.play(this.id, this.world.animation(this.animations, name));
     this.current = name;
+    this.world.startCues(this, this.animations, name);
   }
 }
 

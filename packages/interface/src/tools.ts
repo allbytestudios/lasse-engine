@@ -27,7 +27,7 @@ const playing = [
   tool("next", "Plays: goes on to the next line of a conversation.", patience),
   tool("answer", "Plays: gives an answer in a conversation.", { choice: { description: "Its words, or its number counted from 0", anyOf: [{ type: "string" }, { type: "number" }] }, ...patience }, ["choice"]),
   tool("choose", "Plays: moves to a line of the open menu and presses it, or chooses a square of a board. `look` has them under `menu` and `boards`. To leave a menu, press `cancel`.", { item: text("A line of the menu: its words or its name"), square: { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2, description: "A square of a board: [column, row], counted from 0 at the upper left" }, grid: text("The name of the board, if there are several"), ...patience }),
-  tool("wait", "Lets time of the game pass: until it takes input again, or for some seconds.", { seconds: number("Of the game"), ...patience }),
+  tool("wait", "Lets time of the game pass: until it takes input again, or for some seconds. With `cue`, until an animation comes to the cue with this name, such as \"hit\".", { seconds: number("Of the game. With a cue: at most so long, default 10"), cue: text("The name of a cue"), ...patience }),
 ];
 const others = [
   tool("look", "What a player could notice now: what can be done, buttons, the conversation, pictures, sounds. `state.ready` says whether the game takes input.", { ways: yesNo("Also say whether the player can get to each thing"), pictures: yesNo("Also list every picture. Default false") }),

@@ -12,6 +12,8 @@ class Animation {
   cells: Array<i32> = [];
   /** When each frame ends, in seconds from the start. */
   ends: Array<f64> = [];
+  /** How far the picture of each frame is moved, in pixels of the sheet. */
+  moved: Array<f64> = [];
 }
 const animations = new Array<Animation>();
 
@@ -23,7 +25,9 @@ export function addAnimation(sheet: i32, mirrored: bool, repeat: bool): i32 {
   return animations.push(animation) - 1;
 }
 
-export function addFrame(animation: i32, cell: i32, seconds: f64): void {
+export function addFrame(animation: i32, cell: i32, seconds: f64, x: f64, y: f64): void {
+  animations[animation].moved.push(x);
+  animations[animation].moved.push(y);
   const ends = animations[animation].ends;
   animations[animation].cells.push(cell);
   ends.push((ends.length > 0 ? ends[ends.length - 1] : 0) + seconds);
@@ -32,6 +36,12 @@ export function addFrame(animation: i32, cell: i32, seconds: f64): void {
 export function isMirrored(node: i32): bool {
   const animation = int(node, Int.animation);
   return animation >= 0 && animations[animation].mirrored;
+}
+
+/** How far the picture that is showing is moved: across, or down with `part` 1. */
+export function movedBy(node: i32, part: i32): f64 {
+  const animation = int(node, Int.animation);
+  return animation >= 0 ? animations[animation].moved[int(node, Int.frame) * 2 + part] : 0;
 }
 
 export function play(node: i32, animation: i32): void {

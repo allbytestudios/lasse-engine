@@ -183,3 +183,32 @@ it("chooses in a menu with the arrows", async () => {
   expect([chosen, game.state.keys]).toEqual([["Quit", "Skills"], "player"]);
   expect(act({ do: "choose", item: "Quit" })).toMatchObject({ why: "not now", about: "no menu is open" });
 });
+
+describe("cues of animations", () => {
+  const striker: NodeFile = { kind: "AnimatedSprite", name: "striker", animations: "fight", play: "swing" };
+  const openWith = async () => {
+    const hands = new Hands(Object.keys({ ...defaultKeys, run: [] })), base = project([striker]);
+    base.animations!.fight = { swing: { sheet: "s", frames: [0, 0, 0], framesPerSecond: 2, repeat: "once", cues: [{ frame: 1, name: "hit" }] } };
+    const world = await World.open({ project: base, scripts: { Menu, Walk, Chest, Ben, Door, Gate }, start: "yard", seed: "a", screen: { width: 400, height: 320 }, keys: hands.keys, taps: hands.taps });
+    return { world, game: new GameInterface(world, hands) };
+  };
+
+  it("can be waited for and looked up", async () => {
+    const { world, game } = await openWith();
+    for (let i = 0; i < 5; i++) world.update(1 / 60);
+    expect(game.look().cue).toBeUndefined();
+    const action = game.act({ do: "wait", cue: "hit" });
+    for (let i = 0; i < 60; i++) world.update(1 / 60);
+    const { entries } = game.since(0, 1e6);
+    expect(entries).toContainEqual(expect.objectContaining({ action, moment: "done", result: { ok: true } }));
+    const cue = entries.find((entry) => "happened" in entry && entry.happened === "cue");
+    expect(cue).toMatchObject({ cue: "hit", animation: "swing", frame: 1 });
+    expect(game.look().cue).toMatchObject({ cue: "hit", of: expect.stringContaining("striker") });
+  });
+
+  it("don't keep anyone waiting for ever", async () => {
+    const { world, game } = await openWith(), action = game.act({ do: "wait", cue: "nothing", seconds: 1 });
+    for (let i = 0; i < 90; i++) world.update(1 / 60);
+    expect(game.since(0, 1e6).entries).toContainEqual(expect.objectContaining({ action, moment: "done", result: expect.objectContaining({ ok: false, why: "too long" }) }));
+  });
+});

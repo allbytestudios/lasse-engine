@@ -23,8 +23,13 @@ export interface SheetFile {
 
 export interface AnimationFile {
   sheet: string;
-  /** Which cells, in order. Default is all of them. A frame can have its own time in seconds. */
-  frames?: (number | { cell: number; seconds: number })[];
+  /** Which cells, in order. Default is all of them. A frame can have its own time in seconds, and an offset: how far its picture is moved, in pixels of the sheet. The node itself stays. */
+  frames?: (number | { cell: number; seconds?: number; offset?: [x: number, y: number] })[];
+  /**
+   * What happens on the way: a name that scripts hear, a sound, or both. Its place is either `at`, in seconds from the start at normal speed, or the start of a `frame`, which is the place in
+   * `frames`, counted from 0, and not the cell. `shift` makes it earlier or later, in seconds of the game, whatever the speed.
+   */
+  cues?: { at?: number; frame?: number; name?: string; sound?: string; /** 1 is as loud as the project says. */ volume?: number; shift?: number }[];
   framesPerSecond?: number;
   /** Default `loop`. */
   repeat?: "loop" | "once" | "back-and-forth";

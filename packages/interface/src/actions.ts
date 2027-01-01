@@ -111,7 +111,22 @@ export class Actions {
     })();
   }
 
-  private wait({ seconds }: Action & { do: "wait" }): Running | Result {
+  private wait({ seconds, cue }: Action & { do: "wait" }): Running | Result {
+    const { world } = this;
+    if (cue !== undefined) {
+      const most = seconds ?? 10;
+      if (!(most >= 0 && most <= 600)) return fail("bad command", "it can wait for at most 600 seconds");
+      return (function* (): Running {
+        let came = false;
+        const stop = world.on("cue", ({ name }) => { if (name === cue) came = true; });
+        try {
+          for (let left = Math.round(most * 60); left > 0 && !came; left--) yield NONE;
+        } finally {
+          stop();
+        }
+        return came ? { ok: true } : fail("too long", `the cue "${cue}" didn't come in ${most} seconds`);
+      })();
+    }
     if (seconds === undefined) return (function* () {
       // Whoever carries this out waits for the game after every action.
       return { ok: true };

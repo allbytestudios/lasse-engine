@@ -45,7 +45,7 @@ export class AudioPlayer {
       this.master.connect(this.context.destination);
       if (this.music) void this.startMusic();
     }
-    if (this.context.state === "suspended" && !this.isPaused) void this.context.resume();
+    if (this.context.state === "suspended" && !this.isPaused) this.hold(false);
   }
 
   /** Plays a sound effect once. Does nothing before `unlock`. */
@@ -114,7 +114,16 @@ export class AudioPlayer {
   setPaused(paused: boolean): void {
     if (paused === this.isPaused) return;
     this.isPaused = paused;
-    if (this.context) void (paused ? this.context.suspend() : this.context.resume());
+    this.hold(paused);
+  }
+
+  private hold(still: boolean): void {
+    const { context } = this;
+    if (!context) return;
+    (still ? context.suspend() : context.resume()).catch((error: unknown) => {
+      // A game can be closed while its sound is still starting. That isn't a mistake.
+      if (context.state !== "closed") reportError(error);
+    });
   }
 
   destroy(): void {

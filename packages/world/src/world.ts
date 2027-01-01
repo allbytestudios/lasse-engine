@@ -11,8 +11,9 @@ import { Events, kindsWith } from "./events/events";
 import type { About, CommandKind, ConditionKind, Kinds, TriggerKind } from "./events/parts";
 import { readText } from "./events/texts";
 import { Stage } from "./events/stage";
-import { FileError, list, named, number, object, only, text, wholeNumber, yesNo, type AnimationFile, type ProjectFile, type SheetFile } from "./files";
-import { AnimatedSprite, Area, Camera, Character, Node, Sound, type AnyNode } from "./nodes";
+import { FileError, list, named, number, object, only, text, wholeNumber, yesNo, type AnimationFile, type ProjectFile, type SheetFile, point as pairOf } from "./files";
+import { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Sound, type AnyNode } from "./nodes";
+import { CueTrack, readCues, type Cued, type CueHeard } from "./cues";
 import { usualFor } from "./default-keys";
 import { Script, type AnyScript, type Scripts } from "./script";
 import { Button, covers, Drawn, outOf, within, type Piece, type Placed } from "./interface";
@@ -70,7 +71,7 @@ interface Change { scene: string; at: string; who: Character | undefined; saved?
 
 /** A game that is running: its nodes, their scripts, and what they need to know. It draws nothing itself. It says `room` when another room is there,
  * `used` when the player does something that a script offers, `step` after each step, `event` when one begins or ends, `report` when a script reports something to whoever shows the scene, and `differs` when a recording that is played again doesn't give the same game any more. */
-export class World extends Emitter<{ room: string; used: Offer; step: number; event: { name: string; what: "begins" | "ends" }; report: { name: string; value: unknown }; differs: number }> {
+export class World extends Emitter<{ room: string; used: Offer; step: number; event: { name: string; what: "begins" | "ends" }; report: { name: string; value: unknown }; cue: CueHeard & { node: AnimatedSprite }; differs: number }> {
   private top!: AnyNode;
   private current: string;
   private next: Change | undefined;
@@ -142,6 +143,10 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   readonly sheets: readonly string[];
   private readonly layerNames: readonly string[];
   private readonly animations = new Map<string, Map<string, number>>();
+  /** Animations with cues, by their numbers in the core. */
+  private readonly cues = new Map<number, Cued>();
+  /** For the nodes: those whose animation has cues. */
+  readonly cued = new Map<AnimatedSprite, CueTrack>();
   private readonly nodes = new Map<number, AnyNode>();
   private menus: { menu: Menu; pauses: boolean }[] = [];
   private running: AnyScript[] = [];
@@ -618,6 +623,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
 
   forget(node: AnyNode): void {
     this.nodes.delete(node.id);
+    if (node instanceof AnimatedSprite) this.cued.delete(node);
     if (node instanceof Camera) this.cameras.delete(node);
     if (node instanceof Grid) this.grids.delete(node);
     this.states.forget(node);
@@ -783,12 +789,15 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
 
   /** `going` are nodes in which animations go on, also when nothing else does. */
   private finish(dt: number, going: readonly AnyNode[] = []): void {
+    const playing = [...this.cued].filter(([sprite]) => sprite.playing);
     this.core.finish(this.root.id, dt);
     if (going.length > 0) for (const node of this.nodes.values()) if (node instanceof AnimatedSprite && going.some((menu) => isIn(node, menu))) this.core.animateOne(node.id, this.seconds);
     // Who it is about is looked up first. A listener may remove nodes and make new ones, and those can get the same numbers.
-    const events = this.core.events.map(({ what, node, other }) => ({ what, node: this.nodes.get(node), other: this.nodes.get(other) }));
+    const events = this.core.events.map(({ what, node, other }) => ({ what, node: this.nodes.get(node), other: this.nodes.get(other) })).map((event) => ({ ...event, ended: event.node instanceof AnimatedSprite ? event.node.animation : "" }));
     const round = this.round++;
-    for (const { what, node } of events) if (what === Happened.end && node instanceof AnimatedSprite && !node.removed) node.emit("end", node.animation);
+    for (const [sprite, track] of playing) this.cue(sprite, track, going.some((menu) => isIn(sprite, menu)) ? this.seconds : dt);
+    // Not when a cue has started another one meanwhile.
+    for (const { what, node, ended } of events) if (what === Happened.end && node instanceof AnimatedSprite && !node.removed && node.animation === ended && !node.playing) node.emit("end", ended);
     for (const { what, node, other } of events) if (what === Happened.leave && node instanceof Area && canVisit(other)) this.left(node, other);
     for (const { what, node, other } of events) {
       // A listener may have removed one of them, or switched the area off. If it is switched on again, it still has to say who is there.
@@ -810,11 +819,32 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     this.drawn = false;
   }
 
+  /** For the nodes: an animation begins. */
+  startCues(sprite: AnimatedSprite, set: string, name: string): void {
+    const of = this.cues.get(this.animation(set, name));
+    if (of) this.cued.set(sprite, new CueTrack(name, of));
+    else this.cued.delete(sprite);
+  }
+
+  /** What the animation of one has come to in this step. */
+  private cue(sprite: AnimatedSprite, track: CueTrack, dt: number): void {
+    if (sprite.removed) return;
+    for (const { name, frame, sound, volume } of track.advance(dt, sprite.speed, sprite.seconds)) {
+      // A listener may have removed it or started another animation. Then the rest doesn't come.
+      if (sprite.removed || this.cued.get(sprite) !== track) return;
+      if (sound !== undefined) this.sound.play(sound, { volume, ...(!inBackdrop(sprite) && { from: sprite }) });
+      if (name === undefined) continue;
+      const heard = { name, frame, animation: track.animation };
+      this.emit("cue", { ...heard, node: sprite });
+      sprite.emit("cue", heard);
+    }
+  }
+
   private readAnimations(set: string, files: Record<string, AnimationFile>): void {
     const numbers = new Map<string, number>();
     for (const [name, file] of Object.entries(object(files, `animations ${set}`) as Record<string, AnimationFile>)) {
       const where = `animations ${set}, ${name}`;
-      only(object(file, where), ["sheet", "frames", "framesPerSecond", "repeat", "mirrored"], where);
+      only(object(file, where), ["sheet", "frames", "framesPerSecond", "repeat", "mirrored", "cues"], where);
       const { columns = 1, rows = 1 } = named(this.project.sheets, text(file.sheet, where), "sheet", where);
       const { framesPerSecond = 10, repeat = "loop", mirrored = false } = file;
       if (!(number(framesPerSecond, where) > 0)) throw new FileError(where, "framesPerSecond has to be above 0");
@@ -822,15 +852,22 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
       const cells = file.frames === undefined ? Array.from({ length: columns * rows }, (_, i) => i) : list(file.frames, where);
       const frames = cells.map((frame) => {
         const own = typeof frame === "object";
-        const { cell, seconds } = own ? object(frame, where) : { cell: frame, seconds: 1 / framesPerSecond };
+        if (own) only(object(frame, where), ["cell", "seconds", "offset"], `${where}, a frame`);
+        const { cell, seconds = 1 / framesPerSecond, offset } = own ? object(frame, where) : { cell: frame };
+        if (offset !== undefined) pairOf(offset, `${where}, offset`);
         if (wholeNumber(cell, where, 0) >= columns * rows) throw new FileError(where, `sheet "${file.sheet}" has ${columns * rows} cells, counted from 0, so there is no cell ${String(cell)}`);
         if (!(number(seconds, where) > 0)) throw new FileError(where, "a frame has to take more than 0 seconds");
-        return { cell: cell as number, seconds: seconds as number };
+        return { cell: cell as number, seconds: seconds as number, ...(offset !== undefined && { offset: offset as [number, number] }) };
       });
       if (frames.length === 0) throw new FileError(where, "it needs at least one frame");
+      const count = frames.length;
       // Back again, without showing the first and the last frame twice.
       if (repeat === "back-and-forth") frames.push(...frames.slice(1, -1).reverse());
-      numbers.set(name, this.core.addAnimation(this.sheets.indexOf(file.sheet), frames, { mirrored: yesNo(mirrored, where), repeat: repeat !== "once" }));
+      const made = this.core.addAnimation(this.sheets.indexOf(file.sheet), frames, { mirrored: yesNo(mirrored, where), repeat: repeat !== "once" });
+      numbers.set(name, made);
+      if (file.cues === undefined) continue;
+      const length = frames.reduce((sum, { seconds }) => sum + seconds, 0), cues = readCues(file.cues, frames, count, this.project, where);
+      if (cues.length > 0) this.cues.set(made, { cues, length, repeats: repeat !== "once" });
     }
     this.animations.set(set, numbers);
   }
@@ -846,6 +883,11 @@ function firstOf(node: AnyNode, wanted: (node: AnyNode) => boolean): AnyNode | u
 }
 
 const canVisit = (node: AnyNode | undefined): node is Character | Area => node instanceof Character || node instanceof Area;
+/** What is in a backdrop isn't where it is drawn, so its sounds are heard from everywhere. */
+function inBackdrop(node: AnyNode): boolean {
+  for (let at: AnyNode | null | undefined = node; at; at = at.parent) if (at instanceof Backdrop) return true;
+  return false;
+}
 /** Whether a node is another one, or somewhere in it. */
 function isIn(node: AnyNode, outer: AnyNode): boolean {
   for (let at: AnyNode | null | undefined = node; at; at = at.parent) if (at === outer) return true;

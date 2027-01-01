@@ -1,6 +1,6 @@
 import { Draw, Flag, Int, Kind, Num } from "./layout";
 import { capacity, has, int, num, longer } from "./nodes";
-import { isMirrored } from "./animate";
+import { isMirrored, movedBy } from "./animate";
 
 /** What to draw, one row for each picture, from back to front. */
 export let drawing = new StaticArray<f64>(0);
@@ -56,6 +56,14 @@ function add(node: i32): void {
   unchecked(drawing[at + Draw.scaleX] = has(node, Flag.flipped) != isMirrored(node) ? -across : across);
   unchecked(drawing[at + Draw.scaleY] = scale * num(node, Num.stretchY));
   unchecked(drawing[at + Draw.turn] = num(node, Num.worldTurn));
+  if (int(node, Int.kind) == Kind.AnimatedSprite) {
+    const right = movedBy(node, 0) * unchecked(drawing[at + Draw.scaleX]), down = movedBy(node, 1) * unchecked(drawing[at + Draw.scaleY]);
+    if (right != 0 || down != 0) {
+      const angle = num(node, Num.worldTurn) * (Math.PI / 180), cos = Math.cos(angle), sin = Math.sin(angle);
+      unchecked(drawing[at + Draw.x] += right * cos - down * sin);
+      unchecked(drawing[at + Draw.y] += right * sin + down * cos);
+    }
+  }
   unchecked(drawing[at + Draw.alpha] = min<f64>(1, num(node, Num.worldAlpha)));
   unchecked(drawing[at + Draw.tint] = int(node, Int.tint));
 }

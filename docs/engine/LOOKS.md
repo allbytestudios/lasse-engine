@@ -18,6 +18,22 @@ Built on 2026-12-31. The tests are in `packages/world/src/looks.test.ts`, and th
 
 What is drawn over what comes from the order in the file, and inside a `sorted` node from how far down things stand. There is no separate number for it.
 
+### Cues and offsets in an animation
+
+```json
+{ "sheet": "swing", "frames": [5, 6, { "cell": 7, "offset": [4, -2] }, 4], "repeat": "once",
+  "cues": [{ "frame": 2, "name": "hit" }, { "at": 0.18, "sound": "swish" }, { "frame": 3, "shift": -0.05, "sound": "step" }] }
+```
+
+- A cue has a `name` that scripts hear, a `sound` (with its own `volume` if needed), or both: `sprite.on("cue", ({ name, frame, animation }) => ...)`. What a hit does stays in the script.
+- Its place is either `frame` or `at`. `frame` is the place in `frames`, counted from 0, and not the cell: frame 2 here shows cell 7. `at` is in seconds from the start at normal speed. Both go along with the speed of the animation.
+- **`shift` is time:** seconds of the game, earlier or later, whatever the speed. It makes up for a sound file that begins late.
+- **`offset` is place:** how far the picture of one frame is moved, in the same pixels as the cells of the sheet. The node, its shapes and its feet stay. It is mirrored, turned and made larger with the picture, and it jumps from frame to frame. To let something glide, use `tween` on the node.
+- Each cue comes once in every round, also when one step passes several. All of them come before `end`. In a back-and-forth, `frame` counts on the way there; `at` can also be on the way back.
+- A shift before the start comes at once, and in a loop at the end of the round before. One after the end comes just before `end`, and in a loop in the next round.
+- When another animation begins, what was still to come is dropped. Setting `frame` by hand jumps over cues.
+- The editor keeps them when frames are moved or removed, but can't change them yet.
+
 ## 3. Backdrops
 
 `{ "kind": "Backdrop", "pace": [0.4, 1], "repeat": [3500, 0] }` holds pictures that move less than the room when the camera does, so they look far away.

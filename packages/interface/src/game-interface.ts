@@ -22,6 +22,8 @@ export class GameInterface extends Emitter<{ entry: Entry }> {
   private going: Going | undefined;
   private before = { keys: "", line: undefined as unknown };
   private closed = false;
+  /** The last one that came. */
+  private cue: { cue: string; of: string; step: number } | undefined;
 
   constructor(private readonly world: World, private readonly hands: Hands) {
     super();
@@ -31,6 +33,10 @@ export class GameInterface extends Emitter<{ entry: Entry }> {
       world.on("step", () => this.step()),
       world.on("room", (room) => this.write({ happened: "room", room })),
       world.on("event", ({ name, what }) => this.write({ happened: "event", event: name, what })),
+      world.on("cue", ({ name, node, animation, frame }) => {
+        this.cue = { cue: name, of: pathOf(node), step: world.steps };
+        this.write({ happened: "cue", cue: name, of: pathOf(node), animation, frame });
+      }),
       world.on("used", ({ thing, does, seen }) => { if (seen) this.write({ happened: "used", thing: pathOf(thing), does }); }),
       world.on("report", ({ name, value }) => this.write({ happened: "report", name, ...(value !== undefined && { value }) })),
       hands.on("holder", (who) => { if (who === "person") this.cancel("the person has the controls again"); }),
@@ -86,7 +92,7 @@ export class GameInterface extends Emitter<{ entry: Entry }> {
       things: grid.things.filter(({ node }) => node.visible && node.alpha > 0).map(({ node, square }) => ({ thing: node.name, square })),
       marks: grid.marks.map(({ name, ...mark }) => ({ mark: name, ...mark })),
     })) : [];
-    return { ...look, state: this.state, ...(boards.length > 0 && { boards }), can: look.ready ? world.offers.noticed.map((offer) => this.can(offer, ways)) : [], buttons };
+    return { ...look, ...(this.cue && { cue: this.cue }), state: this.state, ...(boards.length > 0 && { boards }), can: look.ready ? world.offers.noticed.map((offer) => this.can(offer, ways)) : [], buttons };
   }
 
   /** What only the inside of the game knows. */

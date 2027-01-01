@@ -13,6 +13,7 @@ export { Script, type AnyScript, type ScriptClass, type Scripts } from "./script
 export { defaultKeys } from "./default-keys";
 export { edgesOf, edgesWithin, listNodes, nodesAt, placeOf, setValue, valuesOf, type CellOf, type Listed, type Simple, type Value } from "./inspect";
 export { lookAt, lookInside, pathOf, type Inside, type Look, type Says, type Seen } from "./look";
+export { type CueHeard } from "./cues";
 export { Menu, type Item } from "./menu";
 export { Hands } from "./hands";
 export { Offers, type Offer, type OfferOptions } from "./offers";

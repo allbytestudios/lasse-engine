@@ -6,7 +6,7 @@ import type { Panel, Shared } from "./editor";
 import { nameField, numberField, selectField, switchField } from "./fields";
 import { Preview } from "./preview";
 import {
-  cellOf, FRAMES_PER_SECOND, framesOf, lengthOf, moveFrame, otherDirections, putAnimation, removeAnimation, renameAnimation, scenesWith, secondsOf, setSeconds, shareTiming, splitName,
+  cellOf, FRAMES_PER_SECOND, framesOf, lengthOf, moveCues, moveFrame, otherDirections, putAnimation, removeAnimation, renameAnimation, scenesWith, secondsOf, setSeconds, shareTiming, splitName,
   useSheet, type Frame, type Repeat,
 } from "./project";
 import { SheetView } from "./sheet-view";
@@ -68,14 +68,14 @@ export function animationPanel(shared: Shared, set: string, name: string, action
     const from = chosen;
     chosen = to;
     preview.goTo(to); // the preview follows the frame that moves
-    put((_, all) => ({ frames: moveFrame(all, from, to) }));
+    put((old, all) => ({ frames: moveFrame(all, from, to), ...moveCues(old, (frame) => (frame === from ? to : frame === to ? from : frame)) }));
   };
   const remove = () => {
     if (frames().length === 1) return shared.say("An animation needs at least one frame.");
     const at = chosen;
     chosen = Math.max(0, Math.min(at, frames().length - 2));
     preview.goTo(chosen);
-    put((_, all) => ({ frames: all.filter((_, i) => i !== at) }));
+    put((old, all) => ({ frames: all.filter((_, i) => i !== at), ...moveCues(old, (frame) => (frame === at ? undefined : frame > at ? frame - 1 : frame)) }));
   };
   const frameTools = element("div", "jq-frame-tools", chosenTitle, own.element,
     button({ icon: ArrowLeft, label: "Move frame earlier", iconOnly: true, onClick: () => move(-1) }),
@@ -118,7 +118,7 @@ export function animationPanel(shared: Shared, set: string, name: string, action
     // The whole animation should take as long as walking this far. Frames with their own time are stretched along.
     put((old, all) => {
       const factor = value! / looks.walking / lengthOf(shared.project, { ...old, frames: all });
-      const at = all.map((frame) => (typeof frame === "number" ? frame : { ...frame, seconds: frame.seconds * factor }));
+      const at = all.map((frame) => (typeof frame === "number" || frame.seconds === undefined ? frame : { ...frame, seconds: frame.seconds * factor }));
       return { framesPerSecond: (old.framesPerSecond ?? FRAMES_PER_SECOND) / factor, frames: at };
     }, "distance");
   } });
@@ -149,7 +149,7 @@ export function animationPanel(shared: Shared, set: string, name: string, action
     const all = frames(), frame = all[chosen]!;
     for (const [i, item] of [...strip.children].entries()) item.setAttribute("aria-pressed", String(i === chosen));
     chosenTitle.textContent = `Frame ${chosen}`;
-    own.set(typeof frame === "number" ? undefined : frame.seconds * 1000);
+    own.set(typeof frame === "number" || frame.seconds === undefined ? undefined : frame.seconds * 1000);
   }
 
   function showStrip(): void {

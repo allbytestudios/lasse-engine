@@ -62,6 +62,7 @@ export function cutSheet(project: Project, name: string, cut: Partial<SheetFile>
     Object.assign(files.sheets[name]!, cut);
     if (columns === old && rows === (before.rows ?? 1)) return;
     for (const animation of animationsOf(files, name)) {
+      if (animation.frames) Object.assign(animation, moveCues(animation, kept(animation.frames, (frame) => moved(cellOf(frame)) !== undefined)));
       const frames = animation.frames?.flatMap((frame): Frame[] => {
         const cell = moved(cellOf(frame));
         return cell === undefined ? [] : [typeof frame === "number" ? cell : { ...frame, cell }];
@@ -107,7 +108,16 @@ const animationsOf = (files: ProjectFile, sheet: string) =>
 
 export const cellOf = (frame: Frame): number => (typeof frame === "number" ? frame : frame.cell);
 export const secondsOf = (frame: Frame, { framesPerSecond = FRAMES_PER_SECOND }: AnimationFile): number =>
-  typeof frame === "number" ? 1 / framesPerSecond : frame.seconds;
+  (typeof frame === "number" ? undefined : frame.seconds) ?? 1 / framesPerSecond;
+/** The same frame with another time of its own, or without one. */
+const timed = (frame: Frame, seconds: number | undefined): Frame => {
+  const offset = typeof frame === "number" ? undefined : frame.offset;
+  return seconds === undefined && !offset ? cellOf(frame) : { cell: cellOf(frame), ...(seconds !== undefined && { seconds }), ...(offset && { offset }) };
+};
+/** Cues stay with their frames. `to` says where a frame goes, or nothing when it is removed. */
+export const moveCues = ({ cues }: AnimationFile, to: (frame: number) => number | undefined): Partial<AnimationFile> => (cues ? { cues: cues.flatMap((cue) => { if (cue.frame === undefined) return [cue]; const frame = to(cue.frame); return frame === undefined ? [] : [{ ...cue, frame }]; }) } : {});
+/** Where the frames go when only some of them stay. */
+const kept = (frames: readonly Frame[], stays: (frame: Frame) => boolean) => (at: number): number | undefined => (frames[at] !== undefined && stays(frames[at]) ? frames.slice(0, at).filter(stays).length : undefined);
 
 /** Its frames. An animation that doesn't name any has all cells of its sheet. */
 export function framesOf({ files }: Project, animation: AnimationFile): Frame[] {
@@ -171,13 +181,13 @@ export function removeAnimation(project: Project, set: string, name: string): Pr
 export function useSheet(project: Project, set: string, name: string, sheet: string): Project {
   const animation = project.files.animations![set]![name]!;
   const { columns = 1, rows = 1 } = project.files.sheets[sheet]!;
-  const frames = framesOf(project, animation).filter((frame) => cellOf(frame) < columns * rows);
-  return putAnimation(project, set, name, { ...animation, sheet, frames: frames.length > 0 ? frames : [0] });
+  const all = framesOf(project, animation), stays = (frame: Frame) => cellOf(frame) < columns * rows, frames = all.filter(stays);
+  return putAnimation(project, set, name, { ...animation, ...moveCues(animation, kept(all, stays)), sheet, frames: frames.length > 0 ? frames : [0] });
 }
 
 /** Gives a frame its own time, or with `undefined` the time of the animation. */
 export function setSeconds(frames: readonly Frame[], at: number, seconds: number | undefined): Frame[] {
-  return frames.map((frame, i) => (i !== at ? frame : seconds === undefined ? cellOf(frame) : { cell: cellOf(frame), seconds }));
+  return frames.map((frame, i) => (i !== at ? frame : timed(frame, seconds)));
 }
 
 export function moveFrame(frames: readonly Frame[], from: number, to: number): Frame[] {
@@ -226,8 +236,8 @@ export function shareTiming(project: Project, set: string, name: string): Projec
       const frames = framesOf(project, animation);
       if (frames.length !== own.length) continue;
       animation.frames = frames.map((frame, i) => {
-        const timed = own[i]!;
-        return typeof timed === "number" ? cellOf(frame) : { cell: cellOf(frame), seconds: timed.seconds };
+        const like = own[i]!;
+        return timed(frame, typeof like === "number" ? undefined : like.seconds);
       });
     }
   });

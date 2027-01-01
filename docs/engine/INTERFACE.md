@@ -165,3 +165,8 @@ Each button, and each square of a board that can be chosen, has a real one of th
 - Places measured from an edge of the screen.
 - Parts of a text with another color or size.
 - The editor doesn't show them yet.
+
+## Cues of animations, for programs
+
+The log has each cue with a name as `{ "happened": "cue", "cue": "hit", "of": "...", "animation": "swing", "frame": 2 }`, and `look().cue` is the last one with its step.
+`{ "do": "wait", "cue": "hit" }` lets the game go on until the next one with that name, for at most 10 seconds, or `seconds`. How they are written: [LOOKS.md](LOOKS.md), section 2.

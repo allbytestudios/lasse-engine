@@ -23,8 +23,8 @@ export type Action =
   | { do: "choose"; item: string }
   /** Chooses a square of a board, by its column and row. `grid` is the name of the board, if there are several. */
   | { do: "choose"; square: readonly [number, number]; grid?: string }
-  /** Lets time of the game pass, until it takes input again or for some seconds. */
-  | { do: "wait"; seconds?: number };
+  /** Lets time of the game pass, until it takes input again or for some seconds. With `cue`, until an animation comes to the cue with this name, and for `seconds` at most. */
+  | { do: "wait"; seconds?: number; cue?: string };
 
 /** Sets something up without playing. It is marked in the log, and never shows that a player can do it. */
 export type Preparation = { do: "prepare"; change: Change };
@@ -97,6 +97,8 @@ export type Entry = { n: number; step: number } & (
   | { happened: "event"; event: string; what: "begins" | "ends" }
   | { happened: "says"; who?: string; text: string; choices?: readonly string[] }
   | { happened: "used"; thing: string; does: string }
+  /** An animation came to a cue with a name, such as the moment of a hit. */
+  | { happened: "cue"; cue: string; of: string; animation: string; frame: number }
   | { happened: "report"; name: string; value?: unknown }
   | { happened: "keys"; keys: string }
   | { happened: "error"; message: string }
@@ -122,6 +124,8 @@ export interface Can {
 
 /** What someone who plays could notice now. */
 export interface Sight extends Look {
+  /** The last cue of an animation that came, and in which step. */
+  cue?: { cue: string; of: string; step: number };
   state: State;
   can: Can[];
   /** The buttons on the screen, by their words. */

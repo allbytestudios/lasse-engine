@@ -11,7 +11,7 @@ interface Exports {
   remove(node: number): void;
   reserve(node: number, count: number): number;
   addAnimation(sheet: number, mirrored: number, repeat: number): number;
-  addFrame(animation: number, cell: number, seconds: number): void;
+  addFrame(animation: number, cell: number, seconds: number, x: number, y: number): void;
   play(node: number, animation: number): void;
   showFrame(node: number, frame: number): void;
   move(character: number, dx: number, dy: number): void;
@@ -88,9 +88,9 @@ export class Core {
     return Array.from({ length: count }, (_, i) => ({ x: this.points[start + i * 2]!, y: this.points[start + i * 2 + 1]! }));
   }
 
-  addAnimation(sheet: number, frames: readonly { cell: number; seconds: number }[], { mirrored = false, repeat = true } = {}): number {
+  addAnimation(sheet: number, frames: readonly { cell: number; seconds: number; offset?: readonly [number, number] }[], { mirrored = false, repeat = true } = {}): number {
     const animation = this.wasm.addAnimation(sheet, Number(mirrored), Number(repeat));
-    for (const { cell, seconds } of frames) this.wasm.addFrame(animation, cell, seconds);
+    for (const { cell, seconds, offset: [x, y] = [0, 0] } of frames) this.wasm.addFrame(animation, cell, seconds, x, y);
     this.refresh();
     return animation;
   }

@@ -93,8 +93,15 @@ async function open({ wasm = false, relay = undefined } = {}) {
   const canvas = page.frameLocator("iframe[title=Game]").locator("canvas");
   const inFrame = async (fn) => (await (await page.locator("iframe[title=Game]").elementHandle()).contentFrame()).evaluate(fn);
   const tap = async (x, y) => {
-    const box = await canvas.boundingBox();
-    await page.mouse.click(box.x + (x / 480) * box.width, box.y + (y / 640) * box.height);
+    const box = await canvas.boundingBox(), at = [box.x + (x / 480) * box.width, box.y + (y / 640) * box.height];
+    // Just after a screenshot, Edge can give the mouse to the page around the frame. So the frame has to notice the mouse first. The click itself is never repeated.
+    await inFrame(() => { window.noticed = false; addEventListener("pointermove", () => (window.noticed = true), { once: true, capture: true }); });
+    for (let i = 0; i < 20; i++) {
+      await page.mouse.move(at[0] + (i % 2), at[1]);
+      if (await inFrame(() => new Promise((done) => requestAnimationFrame(() => done(window.noticed))))) break;
+      await page.waitForTimeout(50);
+    }
+    await page.mouse.click(...at);
     await page.waitForTimeout(80);
     // The game hears about it in its next step, which takes longer than that without a graphics card.
     await inFrame(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -113,8 +120,18 @@ async function open({ wasm = false, relay = undefined } = {}) {
     /** Waits for animations, then returns a picture of the game. */
     picture: async () => {
       await settled(canvas);
+      const now = async () => (await canvas.screenshot({ style: ".jq-paused { visibility: hidden }" })).toString("base64");
       await page.waitForTimeout(600);
-      return (await canvas.screenshot({ style: ".jq-paused { visibility: hidden }" })).toString("base64");
+      // Without a graphics card an animation can take longer than that.
+      let last = await now();
+      for (let same = 0, tries = 0; same < 2; tries++) {
+        assert.ok(tries < 40, "the picture never stops changing");
+        await page.waitForTimeout(150);
+        const next = await now();
+        same = next === last ? same + 1 : 0;
+        last = next;
+      }
+      return last;
     },
     shot: async (name) => {
       await page.waitForTimeout(600);
@@ -1625,7 +1642,15 @@ async function shapesATable() {
       reading.onsuccess = () => { opening.result.close(); resolve(JSON.parse(reading.result)); };
     };
   }));
-  const parts = async () => (await saved()).scenes.table.children;
+  // Saving takes a moment, so this reads until nothing changes any more.
+  const parts = async () => {
+    for (let last = JSON.stringify(await saved()); ;) {
+      await page.waitForTimeout(150);
+      const now = await saved(), text = JSON.stringify(now);
+      if (text === last) return now.scenes.table.children;
+      last = text;
+    }
+  };
   const png = await page.evaluate(() => {
     const canvas = Object.assign(document.createElement("canvas"), { width: 64, height: 48 }), draw = canvas.getContext("2d");
     draw.fillStyle = "#5e3c22";
@@ -2101,7 +2126,7 @@ async function walksInARoom() {
     return x > from + 20 && { x, y, facing: scripts[0].facing, moving: body.animation.startsWith("walk") };
   }, start.x)).jsonValue();
   await page.keyboard.up("ArrowRight");
-  await page.waitForTimeout(100);
+  await page.waitForFunction(() => !window.room.world.root.find("things/player").children[0].animation.startsWith("walk"), undefined, { timeout: 3000 }).catch(() => {}); // judged below
   assert.ok(right.x > start.x + 20 && right.y === start.y, "walks right");
   assert.deepEqual([right.facing, right.moving], ["right", true]);
   assert.equal((await walker()).moving, false, "stops when the key is let go");

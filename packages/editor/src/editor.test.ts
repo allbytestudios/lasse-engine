@@ -5,7 +5,7 @@ import { animationFor, guessSources, hasDirection } from "./directions";
 import { readProject, writeProject } from "./file";
 import { History } from "./history";
 import {
-  addDirections, addSheet, cutSheet, directions, emptyProject, freeName, framesOf, lengthOf, moveFrame, playOrder, putAnimation, removeSheet, renameSet, renameSheet, setSeconds,
+  addDirections, addSheet, cutSheet, directions, emptyProject, freeName, framesOf, lengthOf, moveCues, moveFrame, playOrder, putAnimation, removeSheet, renameSet, renameSheet, setSeconds,
   renameAnimation, scenesWith, shareTiming, splitName, usesOfSheet, useSheet, type Project,
 } from "./project";
 
@@ -118,6 +118,16 @@ describe("a project", () => {
     expect(moveFrame([1, 2, 3], 0, 2)).toEqual([2, 3, 1]);
     const other = addSheet(animated({ frames: [0, 7] }), "small", PNG, { columns: 2 });
     expect(walk(useSheet(other, "hero", "walk", "small"))).toEqual({ sheet: "small", frames: [0] });
+  });
+
+  it("keeps cues with their frames, and offsets", () => {
+    const cues = [{ frame: 0, name: "a" }, { frame: 1, name: "b" }, { at: 0.1, name: "c" }];
+    expect(moveCues({ sheet: "hero", cues }, (frame) => (frame === 0 ? undefined : frame - 1))).toEqual({ cues: [{ frame: 0, name: "b" }, { at: 0.1, name: "c" }] });
+    expect(moveCues({ sheet: "hero" }, () => 0)).toEqual({});
+    const other = addSheet(animated({ frames: [7, 0], cues }), "small", PNG, { columns: 2 });
+    expect(walk(useSheet(other, "hero", "walk", "small"))).toEqual({ sheet: "small", frames: [0], cues: [{ frame: 0, name: "b" }, { at: 0.1, name: "c" }] });
+    expect(setSeconds([{ cell: 4, offset: [1, 2] }], 0, 0.5)).toEqual([{ cell: 4, seconds: 0.5, offset: [1, 2] }]);
+    expect(setSeconds([{ cell: 4, seconds: 0.5, offset: [1, 2] }], 0, undefined)).toEqual([{ cell: 4, offset: [1, 2] }]);
   });
 
   it("gives all directions the same timing", () => {
