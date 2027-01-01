@@ -31,7 +31,7 @@ What people say is data in the project, not code. So an AI or an editor can writ
 ```
 
 - **Out of everything in `says` that fits now, one is taken by chance**, and not the same twice in a row. `or` is the same in other words.
-- **`when`** compares what the game remembers: a value, `from` and `to`, or `not`. All of them have to be so. What was never set counts as 0 and as false. A choice can have it too.
+- **`when`** compares what the game remembers: a value, `from` and `to`, or `not`. All of them have to be so. What was never set counts as 0 and as false. When the project has a list of `facts`, a name that isn't in it is a mistake (`REMEMBERING.md`). A choice can have it too.
 - **`first`**: as long as something with it fits, nothing else is said. **`once`**: one time in a game. It counts as said when its last line is over, not when someone walks away. It needs an `id`, which never changes, because saved games know it.
 - **`to`** leads to one of the `answers`, which can have choices again, also back to an earlier one.
 - **`remember`** sets something in `world.memory`, or adds to it: `{ "coins": { "add": 5 } }`.

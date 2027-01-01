@@ -21,21 +21,23 @@ interface Running {
   inside: boolean;
   cancel: (() => void) | undefined;
   over: boolean;
+  /** Gives the keys back. */
+  release(): void;
 }
 
 /** What happens step by step, such as two people who meet and talk. It takes the time of the game, so it stands still when the game does. */
 export class Stories {
   private running: Running[] = [];
 
-  /** `after` waits for some seconds, in the time of the game. */
-  constructor(private readonly after: (seconds: number, call: () => void) => () => void) {}
+  /** `after` waits for some seconds, in the time of the game. `takeKeys` takes the keys from the player, and gives a function that gives them back. */
+  constructor(private readonly after: (seconds: number, call: () => void) => () => void, private readonly takeKeys: () => () => void) {}
 
   /** Whether one of them keeps the player from doing something. */
   get open(): boolean { return this.running.some(({ free }) => !free); }
 
   /** For the scripts: see `Script.story`. */
   start(owner: unknown, steps: Steps, { free = false, then }: StoryOptions = {}): () => void {
-    const story: Running = { owner, free, steps, inside: false, cancel: undefined, over: false };
+    const story: Running = { owner, free, steps, inside: false, cancel: undefined, over: false, release: free ? () => {} : this.takeKeys() };
     this.running.push(story);
     const go = (result: unknown): void => {
       // A step that is over at once doesn't call the next one from inside it, so a story can have any number of them.
@@ -96,6 +98,7 @@ export class Stories {
 
   private end(story: Running): void {
     story.over = true;
+    story.release();
     this.running = this.running.filter((other) => other !== story);
   }
 

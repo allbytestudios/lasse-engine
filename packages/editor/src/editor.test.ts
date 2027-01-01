@@ -6,7 +6,7 @@ import { readProject, writeProject } from "./file";
 import { History } from "./history";
 import {
   addDirections, addSheet, cutSheet, directions, emptyProject, freeName, framesOf, lengthOf, moveFrame, playOrder, putAnimation, removeSheet, renameSet, renameSheet, setSeconds,
-  shareTiming, splitName, usesOfSheet, useSheet, type Project,
+  renameAnimation, scenesWith, shareTiming, splitName, usesOfSheet, useSheet, type Project,
 } from "./project";
 
 /** A see-through picture with solid boxes in it: left, top, width, height. */
@@ -83,6 +83,14 @@ describe("a project", () => {
     expect(renamed.files.scenes.room).toEqual({ children: [{ kind: "Sprite", sheet: "person", cell: 5 }, { children: [{ kind: "AnimatedSprite", animations: "people" }] }] });
     expect(usesOfSheet(renamed, "person")).toEqual(["people, walk", "the scene room"]);
     expect(cutSheet(renamed, "person", { columns: 5 }).files.scenes.room!.children![0]!.cell).toBe(6);
+  });
+
+  it("does the same in the states of a node", () => {
+    const project = animated({});
+    project.files.scenes.room = { children: [{ kind: "Sprite", sheet: "other", states: [{ when: { met: true }, sheet: "hero", cell: 5 }] }, { kind: "AnimatedSprite", animations: "hero", play: "still", states: [{ play: "walk" }] }] };
+    expect([usesOfSheet(project, "hero").includes("the scene room"), scenesWith(project, "hero", "walk")]).toEqual([true, ["room"]]);
+    const [lamp, cat] = cutSheet(renameSheet(renameAnimation(project, "hero", "walk", "run"), "hero", "person"), "person", { columns: 5 }).files.scenes.room!.children!;
+    expect([lamp!.states, cat!.states]).toEqual([[{ when: { met: true }, sheet: "person", cell: 6 }], [{ play: "run" }]]);
   });
 
   it("removes a picture with the last sheet that shows it", () => {

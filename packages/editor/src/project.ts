@@ -31,6 +31,9 @@ function rename<T>(all: Record<string, T>, from: string, to: string): Record<str
   return Object.fromEntries(Object.entries(all).map(([name, value]) => [name === from ? to : name, value]));
 }
 
+/** Everything a node can look like: as it is, and in each of its states. */
+const looksOf = (node: NodeFile): { [property: string]: unknown }[] => [node, ...(node.states ?? [])];
+
 export function eachNode(files: ProjectFile, visit: (node: NodeFile) => void): void {
   const go = (node: NodeFile) => {
     visit(node);
@@ -66,7 +69,7 @@ export function cutSheet(project: Project, name: string, cut: Partial<SheetFile>
       if (frames) animation.frames = frames.length > 0 ? frames : [0];
     }
     eachNode(files, (node) => {
-      if (node.sheet === name && typeof node.cell === "number") node.cell = moved(node.cell) ?? 0;
+      for (const look of looksOf(node)) if (look.sheet === name && typeof look.cell === "number") look.cell = moved(look.cell) ?? 0;
     });
   });
 }
@@ -75,7 +78,7 @@ export function renameSheet(project: Project, from: string, to: string): Project
   return change(project, (files) => {
     files.sheets = rename(files.sheets, from, to);
     for (const animation of animationsOf(files, from)) animation.sheet = to;
-    eachNode(files, (node) => { if (node.sheet === from) node.sheet = to; });
+    eachNode(files, (node) => { for (const look of looksOf(node)) if (look.sheet === from) look.sheet = to; });
   });
 }
 
@@ -84,7 +87,7 @@ export function usesOfSheet({ files }: Project, sheet: string): string[] {
   const uses = Object.entries(files.animations ?? {}).flatMap(([set, animations]) =>
     Object.entries(animations).filter(([, animation]) => animation.sheet === sheet).map(([name]) => `${set}, ${name}`));
   for (const [scene, root] of Object.entries(files.scenes)) {
-    eachNode({ ...files, scenes: { [scene]: root } }, (node) => { if (node.sheet === sheet) uses.push(`the scene ${scene}`); });
+    eachNode({ ...files, scenes: { [scene]: root } }, (node) => { if (looksOf(node).some((look) => look.sheet === sheet)) uses.push(`the scene ${scene}`); });
   }
   return uses;
 }
@@ -147,7 +150,7 @@ export function putAnimation(project: Project, set: string, name: string, animat
 export function renameAnimation(project: Project, set: string, from: string, to: string): Project {
   return change(project, (files) => {
     files.animations[set] = rename(files.animations[set]!, from, to);
-    eachNode(files, (node) => { if (node.animations === set && node.play === from) node.play = to; });
+    eachNode(files, (node) => { if (node.animations === set) for (const look of looksOf(node)) if (look.play === from) look.play = to; });
   });
 }
 
@@ -155,7 +158,7 @@ export function renameAnimation(project: Project, set: string, from: string, to:
 export function scenesWith({ files }: Project, set: string, name?: string): string[] {
   return Object.entries(files.scenes).filter(([scene, root]) => {
     let uses = false;
-    eachNode({ ...files, scenes: { [scene]: root } }, (node) => { uses ||= node.animations === set && (name === undefined || node.play === name); });
+    eachNode({ ...files, scenes: { [scene]: root } }, (node) => { uses ||= node.animations === set && (name === undefined || looksOf(node).some((look) => look.play === name)); });
     return uses;
   }).map(([scene]) => scene);
 }

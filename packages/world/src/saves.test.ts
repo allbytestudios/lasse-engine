@@ -29,7 +29,7 @@ async function savedGame(): Promise<Saved> {
 
 it("goes on where it was, with what the game remembered", async () => {
   const saved = await savedGame();
-  expect(saved).toEqual({ saved: 1, room: "two", player: { x: expect.closeTo(45, 0), y: expect.closeTo(-20, 0), facing: "up" }, memory: { "two/spot": 1 } });
+  expect(saved).toEqual({ saved: 1, room: "two", player: { x: expect.closeTo(45, 0), y: expect.closeTo(-20, 0), facing: "up" }, memory: { "two/spot": 1 }, playthrough: expect.any(String) });
   const play = await Play.start({ ...options, saved: JSON.parse(JSON.stringify(saved)) });
   const { player } = play.world;
   expect([play.world.room, player!.worldPosition, player!.find("body"), play.world.save()]).toEqual(["two", { x: saved.player.x, y: saved.player.y }, expect.objectContaining({ animation: "stand-up" }), saved]);

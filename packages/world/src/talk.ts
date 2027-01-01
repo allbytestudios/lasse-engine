@@ -77,6 +77,8 @@ interface Running {
   passed: number;
   whole: boolean;
   chosen: number;
+  /** Gives the keys back. */
+  release(): void;
 }
 
 const LETTERS = 50;
@@ -123,7 +125,7 @@ export class Talk {
   private running: Running | undefined;
   private shown: Shown | undefined;
 
-  constructor(private readonly style: TalkFile, private readonly play: (sound: string) => void) {}
+  constructor(private readonly style: TalkFile, private readonly play: (sound: string) => void, private readonly takeKeys: () => () => void) {}
 
   get open(): boolean { return this.running !== undefined; }
   /** Whether letters are appearing. */
@@ -145,13 +147,14 @@ export class Talk {
     if (this.running) throw new Error(`someone is talking already: ${JSON.stringify(this.running.lines[this.running.at]!.line.text)}. world.talk.open says so`);
     if (lines.length === 0) throw new Error("a conversation needs at least one line");
     const running: Running = {
-      owner, choices: [...choices], beside: [...beside], then, at: 0, passed: 0, whole: false, chosen: 0,
+      owner, choices: [...choices], beside: [...beside], then, at: 0, passed: 0, whole: false, chosen: 0, release: () => {},
       lines: lines.map((given) => {
         const line = { ...(who !== undefined && { who }), ...(portrait !== undefined && { portrait }), ...(typeof given === "string" ? { text: given } : given) };
         if (line.text.trim() === "") throw new Error("a line of a conversation is empty");
         return { line, letters: [...line.text] };
       }),
     };
+    running.release = this.takeKeys();
     this.running = running;
     this.shown = undefined;
     return () => { if (this.running === running) this.end(); };
@@ -188,6 +191,7 @@ export class Talk {
   }
 
   private end(): void {
+    this.running?.release();
     this.running = this.shown = undefined;
   }
 

@@ -1,7 +1,7 @@
 import type { Random } from "@lasse-engine/core";
-import { FileError, list, named, number, object, only, text, yesNo, type ProjectFile } from "./files";
+import { FileError, list, named, object, only, text, yesNo, type ProjectFile } from "./files";
+import { checkRemember, checkWhen, isSo, type Memory, type Remember, type When } from "./facts";
 import type { AnyNode } from "./nodes";
-import type { Plain } from "./recording";
 import type { Line, Talk } from "./talk";
 
 /** Someone who speaks. */
@@ -11,12 +11,6 @@ export interface PersonFile {
   /** Pictures by mood, by their names among those that the game was given. `usual` is for lines that don't say a mood. */
   portraits?: Record<string, string>;
 }
-
-/** Tests for what the game remembers: `{ "story": 3 }`, `{ "story": { "from": 6, "to": 8 } }`, `{ "met": { "not": true } }`. All of them have to be so. */
-export type When = Record<string, Test>;
-export type Test = string | number | boolean | { from?: number; to?: number } | { not: string | number | boolean };
-/** What the game remembers from now on: `{ "met": true }`, or `{ "coins": { "add": 5 } }`. */
-export type Remember = Record<string, string | number | boolean | { add: number }>;
 
 export type DialogueLine = string | { text: string; /** One of the project's people. */ who?: string; mood?: string };
 
@@ -71,7 +65,7 @@ const USUAL = "usual";
 type Files = Pick<ProjectFile, "people" | "dialogues">;
 
 /** For the world: finds the mistakes in the people and dialogues of a project. */
-export function checkDialogues(project: Files): void {
+export function checkDialogues(project: Files, facts: Memory["facts"]): void {
   const people = object(project.people ?? {}, "people");
   for (const [key, value] of Object.entries(people)) {
     const where = `people, ${key}`, person = object(value, where);
@@ -99,6 +93,10 @@ export function checkDialogues(project: Files): void {
       }
     };
     const led = new Set<string>();
+    const checkResult = (result: Record<string, unknown>, at: string) => {
+      checkRemember(result.remember, `${at}, remember`, facts);
+      if (result.does !== undefined) text(result.does, `${at}, does`);
+    };
     const checkAnswer = (value: unknown, at: string, more: string[] = []) => {
       const answer = object(value, at);
       only(answer, ["lines", "choices", "remember", "does", ...more], at);
@@ -108,7 +106,7 @@ export function checkDialogues(project: Files): void {
         const here = `${at}, choice ${i + 1}`, choice = object(one, here);
         only(choice, ["text", "when", "to", "remember", "does"], here);
         text(choice.text, `${here}, text`);
-        checkWhen(choice.when, `${here}, when`);
+        checkWhen(choice.when, `${here}, when`, facts);
         checkResult(choice, here);
         if (choice.to === undefined) continue;
         named(answers, text(choice.to, `${here}, to`), "answer", `${here}, to`);
@@ -124,7 +122,7 @@ export function checkDialogues(project: Files): void {
         if (ids.has(id)) throw new FileError(`${at}, id`, "there is another one with it");
         ids.add(id);
       }
-      checkWhen(remark.when, `${at}, when`);
+      checkWhen(remark.when, `${at}, when`, facts);
       for (const key of ["once", "first"]) if (remark[key] !== undefined) yesNo(remark[key], `${at}, ${key}`);
       if (remark.once === true && id === undefined) throw new FileError(at, "something that is said once needs an id, so that a saved game knows it");
       for (const [j, lines] of list(remark.or ?? [], `${at}, or`).entries()) checkLines(lines, `${at}, or, ${j + 1}`);
@@ -134,46 +132,12 @@ export function checkDialogues(project: Files): void {
   }
 }
 
-const isValue = (value: unknown) => ["string", "number", "boolean"].includes(typeof value);
-
-function checkWhen(when: unknown, where: string): void {
-  for (const [key, value] of Object.entries(object(when ?? {}, where))) {
-    if (isValue(value)) continue;
-    const at = `${where}, ${key}`, test = object(value, at);
-    only(test, ["from", "to", "not"], at);
-    if ("not" in test ? Object.keys(test).length > 1 || !isValue(test.not) : Object.keys(test).length === 0) throw new FileError(at, 'expected a value, { "from": 1, "to": 3 } or { "not": 1 }');
-    for (const end of ["from", "to"]) if (test[end] !== undefined) number(test[end], `${at}, ${end}`);
-  }
-}
-
-function checkResult(result: Record<string, unknown>, where: string): void {
-  for (const [key, value] of Object.entries(object(result.remember ?? {}, `${where}, remember`))) {
-    if (isValue(value)) continue;
-    const at = `${where}, remember, ${key}`, change = object(value, at);
-    only(change, ["add"], at);
-    number(change.add, at);
-  }
-  if (result.does !== undefined) text(result.does, `${where}, does`);
-}
-
-/** Whether something is so in what the game remembers. What was never set counts as 0 for numbers, and as false. */
-export function isSo(when: When | undefined, memory: ReadonlyMap<string, unknown>): boolean {
-  const same = (known: unknown, value: unknown) => known === value || (known === undefined && (value === 0 || value === false));
-  return Object.entries(when ?? {}).every(([key, test]) => {
-    const known = memory.get(key);
-    if (typeof test !== "object") return same(known, test);
-    if ("not" in test) return !same(known, test.not);
-    const amount = known === undefined ? 0 : known;
-    return typeof amount === "number" && amount >= (test.from ?? -Infinity) && amount <= (test.to ?? Infinity);
-  });
-}
-
 /** What was said in a dialogue. It is in the game's memory, so also in saved games. */
 interface Said { last: string; once: string[] }
 
 /** What people say, from the files of the project. */
 export class Dialogues {
-  constructor(private readonly project: Files, private readonly memory: Map<string, unknown>, private readonly random: Random, private readonly talk: Talk) {}
+  constructor(private readonly project: Files, private readonly memory: Memory, private readonly random: Random, private readonly talk: Talk) {}
 
   /** Whether there is something to say now. */
   has(name: string): boolean {
@@ -198,7 +162,7 @@ export class Dialogues {
           const choice = chosen === undefined ? undefined : choices[chosen]!;
           for (const result of [part, choice]) {
             if (!result) continue;
-            this.remember(result.remember);
+            this.memory.remember(result.remember);
             if (result.does !== undefined) does?.(result.does);
           }
           // What it does may have cancelled it, or begun to talk itself.
@@ -227,10 +191,6 @@ export class Dialogues {
 
   private said(name: string): Said {
     return (this.memory.get(keyOf(name)) as Said | undefined) ?? { last: "", once: [] };
-  }
-
-  private remember(changes: Remember = {}): void {
-    for (const [key, value] of Object.entries(changes)) this.memory.set(key, typeof value === "object" ? (Number(this.memory.get(key)) || 0) + value.add : (value as Plain));
   }
 
   /** A line as the player sees it: with the name and the picture of who says it. */

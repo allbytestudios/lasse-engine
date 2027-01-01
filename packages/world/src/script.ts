@@ -1,4 +1,5 @@
 import { Emitter } from "@lasse-engine/core";
+import type { Hold } from "./control";
 import type { SpeakOptions } from "./dialogue";
 import type { AnyNode, Character, Node } from "./nodes";
 import type { Numbers, TweenOptions } from "./tweens";
@@ -69,6 +70,15 @@ export abstract class Script<On extends AnyNode = Node, Signals extends object =
    */
   story(steps: (this: this) => Steps, options?: StoryOptions): () => void {
     return this.world.stories.start(this, steps.call(this), options);
+  }
+
+  /**
+   * Takes the keys from the player, for something that isn't walking, such as a fight or a menu: `const keys = this.takeKeys("fight", (action) => …)`. `press` hears what
+   * is pressed, and `keys.isDown` says what is held. Whatever comes later has them first, such as a conversation in the fight, and then they come back here by themselves.
+   * `keys.release()` gives them back. That also happens when its node is removed.
+   */
+  takeKeys(name: string, press?: (action: string) => void): Hold {
+    return this.world.takeKeys(this, name, press);
   }
 
   /** Once, when the whole scene is there. */

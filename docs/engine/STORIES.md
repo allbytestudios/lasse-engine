@@ -17,7 +17,7 @@ this.story(function* () {
 - **The player can't do anything meanwhile**, unless the story is `free`. A conversation in it still gets its keys.
 - It takes the time of the game: it stands still with it, and is the same in a recording.
 - It is cancelled when its node is removed or the room changes. What it waited for is cancelled too, and what the code has in `finally` still happens.
-- `world.stories.open` says whether one keeps the player waiting.
+- `world.stories.open` says whether one keeps the player waiting, and `world.keysOf` who has the keys (`REMEMBERING.md`).
 
 The engine has no list of story commands, and no file format for them. A game that has its own table reads it in a script and turns each row into one of these steps.
 
@@ -36,9 +36,9 @@ if (world.canSave) saves.write("1", world.save());
 world.prepare({ do: "load", saved: saves.read("1")! });     // or World.open({ …, saved })
 ```
 
-- A saved game is the room, where the player stands and where they look, and `world.memory`. It is plain data with a version number.
+- A saved game is the room, where the player stands and where they look, and what is remembered as long as a save (`REMEMBERING.md`). It is plain data with a version number.
 - **The rest of the room begins anew.** Whatever should stay, such as an open chest, has to be in `memory`.
-- Not in the middle of a conversation, a story or a change of rooms: those can't go on from the middle.
+- Only while the player has the keys, so not in the middle of a conversation, a story, a fight or a change of rooms: those can't go on from the middle.
 - `browserSaves(game, project)` keeps them in the browser (`localStorage`), by name. `write` gives false when the browser refuses.
 - The room needs a player of its own.
 

@@ -12,7 +12,10 @@ export interface Saved {
   saved: 1;
   room: string;
   player: Place;
+  /** What lasts as long as `save`. */
   memory: { [key: string]: Plain };
+  /** Which playthrough it belongs to: all saved games that come from the same new game have the same one. */
+  playthrough?: string;
 }
 
 const isDirection = (value: unknown): value is Direction => {
@@ -35,10 +38,11 @@ export function checkPlace(value: unknown, where: string): Place {
 export function readSaved(data: unknown, project: Pick<ProjectFile, "scenes">): Saved {
   const file = object(data, "saved game");
   if (file.saved !== 1) throw new FileError("saved game", `this is version ${JSON.stringify(file.saved)}, and only version 1 can be read`);
-  only(file, ["saved", "room", "player", "memory"], "saved game");
+  only(file, ["saved", "room", "player", "memory", "playthrough"], "saved game");
   named(project.scenes, text(file.room, "saved game, room"), "scene", "saved game, room");
   checkPlace(file.player, "saved game, player");
   object(file.memory, "saved game, memory");
+  if (file.playthrough !== undefined) text(file.playthrough, "saved game, playthrough");
   return file as unknown as Saved;
 }
 

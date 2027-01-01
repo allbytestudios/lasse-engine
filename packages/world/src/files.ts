@@ -1,6 +1,8 @@
 // The files of a project, as plain JSON. They come from people and from the editor, so everything is checked when it is read.
 import type { Point } from "@lasse-engine/core";
 import type { DialogueFile, PersonFile } from "./dialogue";
+import type { FactFile } from "./facts";
+import type { StateFile } from "./states";
 import type { TalkFile } from "./talk";
 
 /** A picture with one cell or a grid of them. */
@@ -51,10 +53,14 @@ export interface NodeFile {
   scripts?: Record<string, Values>;
   /** Sheets that only its scripts show, so that their pictures are loaded with the room. */
   uses?: string[];
+  /** How it is while the game remembers certain things. The first that fits counts. */
+  states?: StateFile[];
   [property: string]: unknown;
 }
 
 export interface ProjectFile {
+  /** Everything the files can test and remember, each with its first value. With this list, a name that isn't in it is a mistake. */
+  facts?: Record<string, FactFile>;
   /** Names for what blocks and notices what. Default `walls` and `people`. At most 32. */
   layers?: string[];
   sheets: Record<string, SheetFile>;

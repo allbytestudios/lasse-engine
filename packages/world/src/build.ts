@@ -52,13 +52,14 @@ function build(world: World, file: NodeFile, parent: AnyNode | World, { where, s
   for (const [script, settings] of Object.entries(object(file.scripts ?? {}, `${where}, scripts`))) {
     attach(world, node, script, object(settings, `${where}, ${script}`), `${where}, ${script}`);
   }
+  if (file.states !== undefined) world.states.add(node, file.states, where);
   return node;
 }
 
 /** Changes a node that is there, with the same properties and checks as in a scene file. */
 export function changeNode(world: World, node: AnyNode, values: Values, where: string): void {
   const { scripts = {}, ...properties } = values;
-  for (const name of ["name", "kind", "scene", "children"]) if (name in properties) throw new FileError(where, `its ${name} can't be changed`);
+  for (const name of ["name", "kind", "scene", "children", "states"]) if (name in properties) throw new FileError(where, `its ${name} can't be changed`);
   const settings = Object.entries(object(scripts, `${where}, scripts`));
   for (const [name] of settings) {
     const kind = named(world.scripts, name, "script", where);
@@ -90,7 +91,7 @@ function attach(world: World, node: AnyNode, name: string, settings: Values, whe
   if (!known) world.attach(node, script);
 }
 
-const everyNode = ["kind", "scene", "name", "children", "scripts", "uses", "x", "y", "scale", "turn", "alpha", "visible", "sorted"];
+const everyNode = ["kind", "scene", "name", "children", "scripts", "uses", "states", "x", "y", "scale", "turn", "alpha", "visible", "sorted"];
 
 function setProperties(world: World, node: AnyNode, file: NodeFile, where: string): void {
   const known = [...everyNode];

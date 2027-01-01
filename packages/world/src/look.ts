@@ -34,6 +34,8 @@ export interface Look {
   room: string;
   /** While the room changes, nothing can be done, and `sees` is empty. */
   ready: boolean;
+  /** Who the keys belong to now: `player`, `talk`, `story`, `loading`, or something of the game's own, such as `fight`. */
+  keys: string;
   player?: { x: number; y: number };
   sees: Seen[];
   /** The conversation that is open. Until it is over, keys only work for it. */
@@ -68,7 +70,7 @@ function* all(node: AnyNode, path = "", visible = true, near = false): Generator
 
 export function lookAt(world: World): Look {
   const { room, steps: step, time, player, camera, ready, screen } = world;
-  const look: Look = { step, time: Math.round(time * 1000) / 1000, room, ready, sees: [], hears: world.sound.music ? [world.sound.music.sound] : [] };
+  const look: Look = { step, time: Math.round(time * 1000) / 1000, room, ready, keys: world.keysOf, sees: [], hears: world.sound.music ? [world.sound.music.sound] : [] };
   if (player) {
     const { x, y } = player.worldPosition;
     look.player = { x: round(x), y: round(y) };

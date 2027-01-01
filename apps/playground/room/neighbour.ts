@@ -14,8 +14,6 @@ export class Neighbour extends Script<Node, { answered: string }> {
   }
 
   private use(): void {
-    // Someone nearer may have heard it first.
-    if (this.world.talk.open) return;
     const { worldPosition } = this.node;
     const visitor = [...this.node.find("reach", Area).visitors].find((who) => isFacing(who.worldPosition, who.script(Walk).facing, worldPosition));
     if (visitor) this.ask(visitor);

@@ -1,4 +1,6 @@
-export { Dialogues, isSo, type AnswerFile, type ChoiceFile, type DialogueFile, type DialogueLine, type PersonFile, type Remember, type RemarkFile, type SpeakOptions, type Test, type When } from "./dialogue";
+export { type Hold, type Owner } from "./control";
+export { Dialogues, type AnswerFile, type ChoiceFile, type DialogueFile, type DialogueLine, type PersonFile, type RemarkFile, type SpeakOptions } from "./dialogue";
+export { browserKeeper, isSo, type FactFile, type Keeper, type Lasts, type Remember, type Test, type When } from "./facts";
 export { FileError, type AnimationFile, type NodeFile, type ProjectFile, type SheetFile, type SoundFile } from "./files";
 export { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode, type Limits, type Way } from "./nodes";
 export { browserSaves, readSaved, type Place, type Saved, type Saves } from "./saves";
@@ -10,6 +12,7 @@ export { readRecording, type Change, type Entry, type Plain, type Recording } fr
 export { showGame, type GameOptions, type GameView } from "./show";
 export { soundGroups, Sounds, type Heard, type Music, type SoundGroup } from "./sounds";
 export { type FrameFile, type Line, type Shown, type TalkFile, type TalkOptions } from "./talk";
+export { type StateFile } from "./states";
 export { type Steps, type StoryOptions, type Wait } from "./stories";
 export { type Curve, type TweenOptions } from "./tweens";
 export { Walk, type WalkOptions } from "./walk";
