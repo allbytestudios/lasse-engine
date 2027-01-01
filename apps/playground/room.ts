@@ -1,10 +1,12 @@
 import type { AssetManifest } from "@lasse-engine/assets";
 import { synthesize } from "@lasse-engine/audio";
 import { Door } from "@lasse-engine/editor/src/starter/door";
-import { showGame, Walk, World, type GameView, type ProjectFile } from "@lasse-engine/world";
+import { Menu, showGame, Walk, World, type GameView, type ProjectFile } from "@lasse-engine/world";
 import chest from "./room/chest.json";
 import { Chest } from "./room/chest";
 import door from "./room/door.json";
+import pause from "./room/pause.json";
+import { Pause } from "./room/pause";
 import player from "./room/player.json";
 import files from "./room/project.json";
 import room from "./room/room.json";
@@ -58,14 +60,14 @@ const images: AssetManifest["images"] = {
 /** Many soft, short notes, so that it sounds a little like water. */
 const water = synthesize(Array.from({ length: 120 }, (_, i) => ({ pitch: 70 + ((i * 37) % 23), start: (i / 120) * 4, length: 0.12, volume: 0.08 })), 4, 22050, true);
 const sounds: AssetManifest["sounds"] = { water: { samples: water, sampleRate: 22050 } };
-const project = { ...files, scenes: { room, yard, player, neighbour, table, chest, door } } as unknown as ProjectFile;
+const project = { ...files, scenes: { room, yard, player, neighbour, table, chest, door, pause } } as unknown as ProjectFile;
 
-const scripts = { Walk, Chest, Door, Neighbour };
+const scripts = { Walk, Menu, Chest, Door, Neighbour, Pause };
 
 export async function mountRoom(host: HTMLElement): Promise<GameView> {
   const view = await showGame(host, {
     project, images, sounds, start: "room", scripts, screen: { width: 800, height: 600, background: "#0d1628" },
-    label: "A room. Walk with the arrow keys or W, A, S and D. Use things with E, and talk to people with it.",
+    label: "A room. Walk with the arrow keys or W, A, S and D. Use things with E, and talk to people with it. Escape opens the menu.",
   });
   // For the browser checks.
   const reports: string[] = [];

@@ -23,6 +23,8 @@ import { States } from "./states";
 import { Stories } from "./stories";
 import { checkTalk, Talk, type Mark } from "./talk";
 import { Tweens } from "./tweens";
+import type { NodeFile } from "./files";
+import type { Menu } from "./menu";
 import { Walk } from "./walk";
 
 export type { Keys } from "./controls";
@@ -124,6 +126,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   private readonly layerNames: readonly string[];
   private readonly animations = new Map<string, Map<string, number>>();
   private readonly nodes = new Map<number, AnyNode>();
+  private menus: { menu: Menu; pauses: boolean }[] = [];
   private running: AnyScript[] = [];
   private starting: AnyScript[] = [];
 
@@ -221,7 +224,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   }
 
   /** Whether the game can be saved now. It can't while the room changes, or in the middle of a conversation, a story or a fight, because those can't go on from the middle. */
-  get canSave(): boolean { return this.keysOf === "player" && this.player !== undefined; }
+  get canSave(): boolean { return this.control.isCalm && this.player !== undefined; }
 
   /**
    * The room, where the player stands, and everything in `memory`. The rest of the room begins anew, so whatever should stay has to be in `memory`.
@@ -303,17 +306,21 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     this.talk.advance(dt);
     this.control.press(pressed);
     this.tap();
-    this.timers.advance(dt);
-    this.tweens.advance(dt);
+    // Under a menu everything stands still, apart from what is in an open menu.
+    const open = this.menus.map(({ menu }) => menu.node), still = this.menus.some(({ pauses }) => pauses);
+    if (!still) {
+      this.timers.advance(dt);
+      this.tweens.advance(dt);
+    }
     // A script may remove nodes that come later.
-    for (const script of [...this.running]) if (!script.node.removed) script.update(dt);
+    for (const script of [...this.running]) if (!script.node.removed && (!still || open.some((node) => isIn(script.node, node)))) script.update(dt);
     // During a story or a fight this waits, so that nobody is pulled out of it.
     if (this.memory.changed && this.keysOf === "player") {
       this.memory.changed = false;
       this.states.update();
       this.place.emit("changed", undefined);
     }
-    this.finish(dt);
+    this.finish(still ? 0 : dt);
   }
 
   /** Text, bars and buttons as they are drawn now, from back to front. */
@@ -348,11 +355,35 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   private tap(): void {
     for (const at of this.controls.tapped) {
       if (["loading", "talk", "story"].includes(this.keysOf)) return;
-      const button = this.buttonAt(at);
-      if (!button) this.taps.emit("tap", this.fromScreen(at));
+      const button = this.buttonAt(at), { menu } = this;
+      if (menu) {
+        if (button && this.hears(button)) menu.pressed(button);
+      } else if (!button) this.taps.emit("tap", this.fromScreen(at));
       else if (button.enabled) button.emit("tap", undefined);
     }
   }
+
+  /** The menu that has the keys now. */
+  get menu(): Menu | undefined { return this.menus.filter(({ menu }) => menu.active).at(-1)?.menu; }
+  /** Whether a tap on a button would be for it now: not during a conversation, and under a menu only for the buttons of that menu. */
+  hears(button: Button): boolean {
+    if (["loading", "talk", "story"].includes(this.keysOf)) return false;
+    return this.menu ? button.parent === this.menu.node : true;
+  }
+  /** For a menu that opens. Gives a function for when it closes. */
+  openMenu(menu: Menu, pauses: boolean): () => void {
+    const before = this.menus.length, one = { menu, pauses };
+    this.menus.push(one);
+    return () => {
+      // Those that were opened from it can't stay without it.
+      const later = this.menus.slice(before);
+      this.menus = this.menus.filter((other) => other !== one);
+      for (const { menu: other } of later.reverse()) if (other !== menu) other.close();
+    };
+  }
+
+  /** Makes one node from what a scene file says about it, and puts it in `parent`. */
+  make(file: NodeFile, parent: AnyNode): AnyNode { return buildNode(this, file, parent); }
 
   /** What is in the middle of the screen, and how much larger it is. Without a camera that is the point 0, 0. */
   get view(): { x: number; y: number; zoom: number } {
@@ -691,6 +722,11 @@ function firstOf(node: AnyNode, wanted: (node: AnyNode) => boolean): AnyNode | u
 }
 
 const canVisit = (node: AnyNode | undefined): node is Character | Area => node instanceof Character || node instanceof Area;
+/** Whether a node is another one, or somewhere in it. */
+function isIn(node: AnyNode, outer: AnyNode): boolean {
+  for (let at: AnyNode | null | undefined = node; at; at = at.parent) if (at === outer) return true;
+  return false;
+}
 const playerIn = (root: AnyNode) => firstOf(root, (node) => node instanceof Character && node.scripts.some((script) => script instanceof Walk && script.player)) as Character | undefined;
 const sortedIn = (root: AnyNode) => firstOf(root, (node) => node.sorted);
 

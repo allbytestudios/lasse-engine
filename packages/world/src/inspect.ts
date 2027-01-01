@@ -1,7 +1,7 @@
 // For looking inside a running scene with a tool: its nodes, their values, and where they are in the picture. A game never needs it.
 import type { Point } from "@lasse-engine/core";
 import { fieldsOf } from "./build";
-import { Bar, Button, Drawn, Text, type Piece } from "./interface";
+import { Bar, Box, Button, Drawn, Text, type Piece } from "./interface";
 import { pathOf } from "./look";
 import { AnimatedSprite, Area, Backdrop, Camera, Character, Shape, Solid, Sound, Sprite, type AnyNode } from "./nodes";
 import type { AnyScript } from "./script";
@@ -60,8 +60,8 @@ function nameOf(node: AnyNode): string | undefined {
 const common = ["x", "y", "scale", "turn", "alpha", "visible"];
 /** In the order of a scene file, under the same names. Those after the bar can only be read. */
 const more: [new (...given: never[]) => AnyNode, string][] = [
-  [AnimatedSprite, "flipped tint speed | animations animation frame"], [Sprite, "flipped tint | sheet cell"], [Text, "text fontSize color width | align"],
-  [Bar, "value most width height color background"], [Button, "text enabled fontSize width height color background"], [Solid, "active"], [Area, "active"],
+  [AnimatedSprite, "flipped tint speed | animations animation frame"], [Sprite, "flipped tint | sheet cell"], [Text, "text fontSize color outline outlineColor width | align"],
+  [Bar, "value most width height round color background"], [Box, "width height round color background"], [Button, "text enabled fontSize width height color outline outlineColor background | align padding"], [Solid, "active"], [Area, "active"],
   [Camera, "zoom follow smooth"], [Sound, "playing volume reach | sound music"], [Backdrop, "| paceX paceY repeatX repeatY"],
 ];
 
@@ -158,12 +158,13 @@ export function nodesAt(world: World, at: Point, cellOf: CellOf): AnyNode[] {
 
 function around(pieces: readonly Piece[]): Point[] {
   const sides = pieces.map((piece) => {
-    if (piece.kind === "box") return { left: piece.x - piece.width / 2, right: piece.x + piece.width / 2, high: piece.height / 2, y: piece.y };
+    if (piece.kind !== "words") return { left: piece.x - piece.width / 2, right: piece.x + piece.width / 2, high: piece.height / 2, y: piece.y };
     // Only whoever draws the letters knows how wide they really are. This is close enough to find them.
     const { text, size, align, x, y } = piece, longest = Math.max(...text.split("\n").map((line) => line.length)) * size * 0.56, width = piece.width > 0 ? Math.min(piece.width, longest) : longest;
     const lines = text.split("\n").reduce((count, line) => count + Math.max(1, Math.ceil((line.length * size * 0.56) / (piece.width || Infinity))), 0);
     const left = align === "left" ? x : align === "right" ? x - width : x - width / 2;
-    return { left, right: left + width, high: (lines * size * 1.25) / 2, y };
+    const high = (lines * size * 1.25) / 2;
+    return { left, right: left + width, high, y: piece.down ? y + high : y };
   });
   return box(Math.min(...sides.map(({ left }) => left)), Math.min(...sides.map(({ y, high }) => y - high)), Math.max(...sides.map(({ right }) => right)), Math.max(...sides.map(({ y, high }) => y + high)));
 }

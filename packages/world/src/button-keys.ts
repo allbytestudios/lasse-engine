@@ -21,7 +21,7 @@ export class ButtonKeys {
   draw(): void {
     const { canvas: { offsetLeft, offsetTop, clientLeft, clientTop, clientWidth, clientHeight }, world } = this, { screen, view: { x, y, zoom } } = world;
     const size = Math.min(clientWidth / screen.width, clientHeight / screen.height), width = screen.width * size, height = screen.height * size;
-    const buttons = ["loading", "talk", "story"].includes(world.keysOf) ? [] : world.interface.flatMap(({ node, ...place }) => (node instanceof Button ? [{ node, ...place }] : []));
+    const buttons = world.interface.flatMap(({ node, ...place }) => (node instanceof Button && world.hears(node) ? [{ node, ...place }] : []));
     const now = JSON.stringify([offsetLeft, offsetTop, width, height, x, y, zoom, buttons.map(({ node, ...place }) => [node.id, node.text, node.enabled, node.width, node.height, place])]);
     if (now === this.shown) return;
     this.shown = now;

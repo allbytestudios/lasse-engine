@@ -1933,6 +1933,20 @@ async function playsByProgram() {
     assert.ok(happened.some(({ happened, text }) => happened === "says" && text.length > 0), JSON.stringify(happened));
     assert.equal((await call("picture")).image.mimeType, "image/png");
     assert.equal((await call("walk", { to: [0, 0] })).why, "not now");
+    for (let i = 0; i < 20 && (await call("state")).keys === "talk"; i++) {
+      const { says } = await call("look");
+      await call(says?.choices ? "answer" : "next", says?.choices ? { choice: 1 } : {});
+    }
+    // The menu, with the chest that was opened.
+    await call("press", { keys: ["cancel"] });
+    assert.deepEqual((await call("look")).menu.items.map(({ button, on }) => [button, on]), [["Go on", true], ["What I found", true], ["Map", false]]);
+    assert.equal((await call("choose", { item: "What I found" })).ok, true);
+    const { menu, buttons } = await call("look");
+    assert.deepEqual([menu.items.map(({ button }) => button), buttons.length], [["A shell", "Back"], 2]);
+    await shot("menu");
+    await call("choose", { item: "Back" });
+    await call("choose", { item: "Go on" });
+    assert.equal((await call("state")).keys, "player");
     await shot("program");
     await call("release");
     assert.equal((await call("state")).holder, "person");

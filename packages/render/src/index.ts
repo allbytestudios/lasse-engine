@@ -1,7 +1,7 @@
 // Lets PixiJS run without generating code at runtime, so host pages can forbid `unsafe-eval`.
 import "pixi.js/unsafe-eval";
 import { cellBox, cellSize, type Grid } from "@lasse-engine/core";
-import { Application, Container, Graphics, Rectangle, Sprite, Text, Texture } from "pixi.js";
+import { Application, Container, Graphics, NineSliceSprite, Rectangle, Sprite, Text, Texture } from "pixi.js";
 
 /** Something on screen. `x` and `y` are its center. */
 export interface Drawable {
@@ -39,7 +39,11 @@ export interface Sheet extends Grid {
 /** A box or words, drawn by themselves and not from a sheet. Places are measured from the middle of what they belong to. A color can have how much is seen as its last two of eight digits. */
 export type Piece =
   | { kind: "box"; x: number; y: number; width: number; height: number; color: string; round: number; edge?: string }
-  | { kind: "words"; x: number; y: number; text: string; size: number; color: string; align: "left" | "center" | "right"; width: number; font?: string };
+  | { kind: "frame"; x: number; y: number; width: number; height: number; image: string; edge?: number; color?: string }
+  | { kind: "words"; x: number; y: number; text: string; size: number; color: string; outline?: { width: number; color: string }; align: "left" | "center" | "right"; width: number; down?: boolean; font?: string };
+
+/** `detail` is how many times larger it was loaded than its own size. */
+export interface FramePicture { picture: HTMLCanvasElement; detail: number }
 
 /** A part of the game world with a camera. */
 export interface Layer {
@@ -71,8 +75,8 @@ export interface Renderer {
   image(picture: HTMLCanvasElement, x: number, y: number, width: number, height: number): Drawable;
   label(text: string, x: number, y: number, style: { size: number; color: string }): Label;
   line(style: { width: number; color: string }): Line;
-  /** `onMissing` hears of a sheet without a picture that should be drawn. */
-  layer(sheets: readonly Sheet[], onMissing?: (sheet: number) => void): Layer;
+  /** `onMissing` hears of a sheet without a picture that should be drawn. `pictureOf` gives the pictures of frames, as soon as they are there. */
+  layer(sheets: readonly Sheet[], onMissing?: (sheet: number) => void, pictureOf?: (image: string) => FramePicture | undefined): Layer;
   /** One color over the whole screen, to let it go dark. */
   cover(color: string): Drawable & { color: string };
   render(): void;
@@ -170,7 +174,11 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
       };
     },
 
-    layer(sheets, onMissing) {
+    layer(sheets, onMissing, pictureOf) {
+      const frameOf = (image: string) => {
+        const found = pictureOf?.(image);
+        return found && { texture: textureOf(found.picture), detail: found.detail };
+      };
       const looks = sheets.map(cellsOf);
       // Pictures and pieces lie in one pile, and `zIndex` is their row.
       const world = app.stage.addChild(new Container({ sortableChildren: true }));
@@ -201,7 +209,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
               const cell = rows[at + 1]!, copy = used.get(cell) ?? 0, key = `${cell} ${copy}`;
               used.set(cell, copy + 1);
               let made = drawnPieces.get(key);
-              if (!made) drawnPieces.set(key, (made = new Pieces(world)));
+              if (!made) drawnPieces.set(key, (made = new Pieces(world, frameOf)));
               now.add(made);
               if (made.show(piecesOf?.(cell) ?? [], i, app.renderer.resolution * rows[at + 5]! * zoomed)) different = true;
               made.node.position.set(rows[at + 2]!, rows[at + 3]!);
@@ -275,12 +283,13 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
 class Pieces {
   readonly node: Container;
   private readonly boxes = new Graphics();
+  private readonly frames = new Container();
   private readonly words: Text[] = [];
   private shown: readonly Piece[] | undefined;
 
-  constructor(parent: Container) {
+  constructor(parent: Container, private readonly frameOf: (image: string) => { texture: Texture; detail: number } | undefined) {
     this.node = parent.addChild(new Container());
-    this.node.addChild(this.boxes);
+    this.node.addChild(this.frames, this.boxes);
   }
 
   /** `detail` is how many pixels of the screen one unit has, so that letters are sharp at any size. Says whether anything is different now. */
@@ -296,21 +305,34 @@ class Pieces {
     if (pieces === this.shown) return changed;
     this.shown = pieces;
     this.boxes.clear();
+    for (const frame of this.frames.removeChildren()) frame.destroy();
     let count = 0;
     for (const piece of pieces) {
       const { x, y, color } = piece;
       if (piece.kind === "box") {
         const { width, height, round, edge } = piece;
-        this.boxes.roundRect(x - width / 2, y - height / 2, width, height, round).fill(color);
+        this.boxes.roundRect(x - width / 2, y - height / 2, width, height, round).fill(color!);
         if (edge !== undefined) this.boxes.stroke({ color: edge, width: 2, alignment: 1 });
         continue;
       }
-      const { text, size, align, width, font } = piece;
+      if (piece.kind === "frame") {
+        const { image, width, height, edge = 0 } = piece, found = this.frameOf(image);
+        // It is tried again for the next picture, until it is there.
+        if (!found) this.shown = undefined;
+        else {
+          const { texture, detail } = found, side = edge * detail, frame = new NineSliceSprite({ texture, leftWidth: side, rightWidth: side, topHeight: side, bottomHeight: side, width: width * detail, height: height * detail, tint: color ?? "#ffffff" });
+          frame.scale.set(1 / detail);
+          frame.position.set(x - width / 2, y - height / 2);
+          this.frames.addChild(frame);
+        }
+        continue;
+      }
+      const { text, size, align, width, font, down, outline } = piece;
       const one = (this.words[count++] ??= this.node.addChild(new Text({ resolution: sharp })));
-      const style = { fontFamily: `${font === undefined ? "" : `${JSON.stringify(font)}, `}system-ui, sans-serif`, fontWeight: "600" as const, fontSize: size, fill: color, align, lineHeight: size * 1.25, wordWrap: width > 0, ...(width > 0 && { wordWrapWidth: width }) };
+      const style = { fontFamily: `${font === undefined ? "" : `${JSON.stringify(font)}, `}system-ui, sans-serif`, fontWeight: font === undefined ? ("600" as const) : ("normal" as const), fontSize: size, fill: color!, stroke: { width: 2 * (outline?.width ?? 0), color: outline?.color ?? "#000000", join: "round" as const }, align, lineHeight: size * 1.25, wordWrap: width > 0, ...(width > 0 && { wordWrapWidth: width }) };
       if (one.text !== text) one.text = text;
       Object.assign(one.style, style);
-      one.anchor.set(align === "left" ? 0 : align === "right" ? 1 : 0.5, 0.5);
+      one.anchor.set(align === "left" ? 0 : align === "right" ? 1 : 0.5, down ? 0 : 0.5);
       one.position.set(x, y);
     }
     for (const one of this.words.splice(count)) one.destroy();

@@ -5,13 +5,14 @@ export { type EventFile, type EventHere, type GameEvent } from "./events/events"
 export { Command, commandWith, Condition, conditionWith, describe, fields, Trigger, triggerWith, type CommandKind, type ConditionKind, type Field, type Fields, type TriggerKind } from "./events/parts";
 export { type Actor, type Stage } from "./events/stage";
 export { FileError, type AnimationFile, type NodeFile, type ProjectFile, type SheetFile, type SoundFile } from "./files";
-export { Bar, Button, Drawn, Text, type Align, type Piece } from "./interface";
+export { Bar, Box, Button, Drawn, Text, type Align, type Frame, type Piece } from "./interface";
 export { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode, type Limits, type Way } from "./nodes";
 export { browserSaves, readSaved, type Place, type Saved, type Saves } from "./saves";
 export { Script, type AnyScript, type ScriptClass, type Scripts } from "./script";
 export { defaultKeys } from "./default-keys";
 export { edgesOf, edgesWithin, listNodes, nodesAt, placeOf, setValue, valuesOf, type CellOf, type Listed, type Simple, type Value } from "./inspect";
 export { lookAt, lookInside, pathOf, type Inside, type Look, type Says, type Seen } from "./look";
+export { Menu, type Item } from "./menu";
 export { Hands } from "./hands";
 export { Offers, type Offer, type OfferOptions } from "./offers";
 export { Play, PlayError, type PlayOptions } from "./play";

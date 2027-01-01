@@ -18,7 +18,7 @@ The page with the game must stay visible: browsers let hidden pages stand still.
 
 | Kind | Commands |
 |---|---|
-| **Playing** | `press`, `tap`, `walk`, `use`, `next`, `answer`, `wait` |
+| **Playing** | `press`, `tap`, `walk`, `use`, `next`, `answer`, `choose` (a line of the open menu), `wait` |
 | **Seeing** | `look` (what a player could notice), `state`, `log`, `picture` |
 | **For finding faults** | `inside`: all nodes, hidden places, events and the memory. Nobody should play with it |
 | **Setting up** | `prepare`, `clock`, `save`. What `prepare` does is marked in the log, because it never shows that a player could do it |
@@ -62,7 +62,6 @@ Don't listen for the `use` key by hand: a program can't find that.
 
 ## 6. Not yet
 
-- Menus: what can be chosen, and moving in them. Buttons can be tapped already.
 - Permissions for delivered games. For now anyone may use what is connected.
 - Scenes inside the workspace: only a game on its own page can be connected.
 - Checks that run on any game.

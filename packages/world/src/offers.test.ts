@@ -45,10 +45,12 @@ describe("what can be done", () => {
     const events = { talk: { room: "start", starts: { on: "use", thing: "low" }, once: "save", steps: [{ do: "delay", seconds: 0.1 }] } };
     const { world, use, steps } = await open([thing("low", 0, 20)], events);
     expect(world.offers.here.map(({ does, seen }) => [does, seen])).toEqual([["do", true], ["use", true]]);
+    expect(world.offers.noticed.map(({ does }) => does)).toEqual(["use"]);
     expect(use()).toEqual([]);
     expect(world.events.now).toBeDefined();
     expect(world.offers.next).toBeUndefined();
     steps([], 20);
+    expect(world.offers.noticed.map(({ does }) => does)).toEqual(["do"]);
     expect(use()).toEqual(["low"]);
     world.root.find("low").remove();
     steps([]);

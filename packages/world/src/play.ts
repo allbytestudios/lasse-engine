@@ -60,6 +60,7 @@ export class Play {
     if (found.length !== 1) this.fail(`There ${found.length === 0 ? "is no" : `are ${found.length} of the`} button "${button}". There is ${all.map(({ node, path }) => `"${node.text}" (${path})`).join(", ") || "none"}`);
     const [{ node, ...place }] = found as [typeof found[number]], at = { x: width / 2 + (place.x - x) * zoom, y: height / 2 + (place.y - y) * zoom };
     if (!node.enabled) this.fail(`The button "${button}" is off`);
+    if (!world.hears(node)) this.fail(`The button "${button}" can't be tapped now: ${world.menu ? `the menu "${world.menu.node.name}" is open` : world.keysOf}`);
     if (at.x < 0 || at.y < 0 || at.x > width || at.y > height) this.fail(`The button "${button}" isn't on the screen`);
     const top = world.buttonAt(at);
     if (top !== node) this.fail(`The button "${button}" is behind "${top?.text}"`);

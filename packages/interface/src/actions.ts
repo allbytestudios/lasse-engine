@@ -1,6 +1,6 @@
 // How each action is carried out, step by step. Each `yield` is one step of the game with these keys held. They only press keys and look; what comes of it, the game decides.
 import { directionOf, stepToward, type Point } from "@lasse-engine/core";
-import { Button, pathOf, type Area, type Hands, type Offer, type World } from "@lasse-engine/world";
+import { Button, pathOf, type Area, type Hands, type Menu, type Offer, type World } from "@lasse-engine/world";
 import type { Action, Result } from "./contract";
 import { facingOf, firstWay, keysToward, Line, placesIn, placesOut, wayAround } from "./ways";
 
@@ -27,6 +27,7 @@ export class Actions {
       case "use": return this.use(command);
       case "next": return this.next();
       case "answer": return this.answer(command);
+      case "choose": return this.choose(command);
       case "wait": return this.wait(command);
     }
   }
@@ -54,6 +55,30 @@ export class Actions {
       hands.tap(place);
       yield NONE;
       return { ok: true };
+    })();
+  }
+
+  private choose({ item }: Action & { do: "choose" }): Running | Result {
+    const { world } = this, { menu } = world;
+    if (!menu) return fail("not now", "no menu is open");
+    const { buttons } = menu, named = buttons.filter((button) => button.label === item), found = named.length > 0 ? named : buttons.filter((button) => button.name === item);
+    if (found.length !== 1) return fail(found.length === 0 ? "unknown" : "bad command", `there ${found.length === 0 ? "is no" : `are ${found.length} lines`} "${item}" in this menu. There is ${buttons.map((button) => `"${button.label}"`).join(", ") || "nothing"}`);
+    const [button] = found as [Button];
+    if (!button.enabled) return fail("not now", `"${item}" is off`);
+    const keys = keysTo(menu, button);
+    if (!keys) return fail("no way", `the arrows don't get to "${item}"`);
+    return (function* (): Running {
+      for (const key of keys) {
+        yield [key];
+        yield NONE;
+      }
+      if (menu.chosen !== button || !menu.active) return fail("no effect", "another line stays chosen");
+      let pressed = false;
+      const stop = menu.on("choose", (one) => { if (one === button) pressed = true; });
+      yield ["use"];
+      stop();
+      yield NONE;
+      return pressed ? { ok: true, chosen: button.label } : fail("no effect", "the key was pressed, and nothing came of it");
     })();
   }
 
@@ -124,7 +149,7 @@ export class Actions {
   private use({ thing, does, run = false }: Action & { do: "use" }): Running | Result {
     const { world } = this, { player } = world;
     if (!player) return fail("unknown", "nobody here walks with the keys");
-    const seen = world.offers.here.filter((offer) => offer.seen), named = seen.filter((offer) => pathOf(offer.thing) === thing), called = named.length > 0 ? named : seen.filter((offer) => offer.thing.name === thing);
+    const seen = world.offers.noticed, named = seen.filter((offer) => pathOf(offer.thing) === thing), called = named.length > 0 ? named : seen.filter((offer) => offer.thing.name === thing);
     const fitting = does === undefined ? called : called.filter((offer) => offer.does === does), known = () => [...new Set(seen.map((offer) => `"${pathOf(offer.thing)}" (${offer.does})`))].join(", ") || "nothing";
     if (fitting.length === 0) return fail("unknown", `there is no "${thing}"${does === undefined ? "" : ` to ${does}`}. There is ${known()}`);
     if (new Set(fitting.map((offer) => offer.thing)).size > 1) return fail("bad command", `several things are called "${thing}": ${fitting.map((offer) => pathOf(offer.thing)).join(", ")}`);
@@ -237,24 +262,38 @@ export class Actions {
   }
 }
 
+/** The fewest arrows from the chosen line to another one. */
+function keysTo(menu: Menu, goal: Button): string[] | undefined {
+  const start = menu.chosen, known = new Map<Button, string[]>(start ? [[start, []]] : []);
+  for (const [at, keys] of known) {
+    if (at === goal) return keys;
+    for (const key of ["down", "up", "right", "left"] as const) {
+      const to = menu.next(at, key);
+      if (!known.has(to)) known.set(to, [...keys, key]);
+    }
+  }
+  return undefined;
+}
+
 /** Where a button can be tapped, as a player could. */
 function spotOf(world: World, button: string): Point | Result {
   const { view: { x, y, zoom }, screen: { width, height } } = world;
   const all = world.interface.flatMap(({ node, ...place }) => (node instanceof Button ? [{ ...place, node, path: pathOf(node) }] : []));
-  const found = [(one: typeof all[number]) => one.path === button, (one: typeof all[number]) => one.node.text === button, (one: typeof all[number]) => one.node.name === button].map((is) => all.filter(is)).find((some) => some.length > 0) ?? [];
-  if (found.length !== 1) return fail(found.length === 0 ? "unknown" : "bad command", `there ${found.length === 0 ? "is no" : `are ${found.length} of the`} button "${button}". There is ${all.map(({ node, path }) => `"${node.text}" (${path})`).join(", ") || "none"}`);
+  const found = [(one: typeof all[number]) => one.path === button, (one: typeof all[number]) => one.node.label === button, (one: typeof all[number]) => one.node.name === button].map((is) => all.filter(is)).find((some) => some.length > 0) ?? [];
+  if (found.length !== 1) return fail(found.length === 0 ? "unknown" : "bad command", `there ${found.length === 0 ? "is no" : `are ${found.length} of the`} button "${button}". There is ${all.map(({ node, path }) => `"${node.label}" (${path})`).join(", ") || "none"}`);
   const [{ node, ...place }] = found as [typeof found[number]], spot = { x: width / 2 + (place.x - x) * zoom, y: height / 2 + (place.y - y) * zoom };
   if (!node.enabled) return fail("not now", `the button "${button}" is off`);
+  if (!world.hears(node)) return fail("not now", world.menu ? `the menu "${world.menu.node.name}" is open` : "someone is talking");
   if (spot.x < 0 || spot.y < 0 || spot.x > width || spot.y > height) return fail("not now", `the button "${button}" isn't on the screen`);
   const top = world.buttonAt(spot);
-  return top === node ? spot : fail("not now", `the button "${button}" is behind "${top?.text}"`);
+  return top === node ? spot : fail("not now", `the button "${button}" is behind "${top?.label}"`);
 }
 
 /** Where something is that the player can see here: what can be done, or a picture. */
 function nodeCalled(world: World, name: string): Point | Result {
   const found = new Set<object>(), places: Point[] = [];
   const add = (node: { worldPosition: Point }) => { if (!found.has(node)) found.add(node), places.push(node.worldPosition); };
-  for (const { thing, seen } of world.offers.here) if (seen && (pathOf(thing) === name || thing.name === name)) add(thing);
+  for (const { thing } of world.offers.noticed) if (pathOf(thing) === name || thing.name === name) add(thing);
   if (places.length === 0) try {
     add(world.root.find(name));
   } catch {

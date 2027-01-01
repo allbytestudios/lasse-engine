@@ -1,10 +1,11 @@
 import { AssetLibrary, urlOf, type AssetManifest } from "@lasse-engine/assets";
 import { AudioPlayer } from "@lasse-engine/audio";
 import { Emitter, GameLoop, KeyInput, PointerInput, type KeyBindings, type Point } from "@lasse-engine/core";
-import { createRenderer, type RendererOptions } from "@lasse-engine/render";
+import { createRenderer, type FramePicture, type RendererOptions } from "@lasse-engine/render";
 import { ButtonKeys } from "./button-keys";
 import { defaultKeys } from "./default-keys";
 import { Hands } from "./hands";
+import { framesIn } from "./needs";
 import type { CellOf } from "./inspect";
 import type { Recording } from "./recording";
 import { TalkBox } from "./talk-box";
@@ -32,7 +33,7 @@ export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "scree
   images: AssetManifest["images"];
   sounds?: AssetManifest["sounds"];
   /** Fonts by name, each with where to download it. A project uses them for its text. */
-  fonts?: Record<string, { url: string }>;
+  fonts?: Record<string, { url: string; /** Forms of letters that the font has, such as `"lnum"` for numbers that are all equally high. */ features?: string }>;
   screen: RendererOptions;
   /** What the picture is and how to play, for people who can't see it. */
   label: string;
@@ -63,7 +64,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
   const hands = new Hands(keys.actions, { keys, taps });
   let renderer, box: TalkBox | undefined, buttons: ButtonKeys | undefined;
   // A game without its font still works, with a usual one.
-  const letters = Object.entries(fonts).map(([name, { url }]) => new FontFace(name, `url(${JSON.stringify(url)})`));
+  const letters = Object.entries(fonts).map(([name, { url, features }]) => new FontFace(name, `url(${JSON.stringify(url)})`, features === undefined ? {} : { featureSettings: features }));
   const noLetters = () => { for (const font of letters) document.fonts.delete(font); };
   try {
     await Promise.all(letters.map((font) => font.load().then(() => document.fonts.add(font), reportError)));
@@ -84,7 +85,21 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       // A script shows something that the files of the room don't name.
       const image = imageOf(world.sheets[sheet]!);
       if (!asked.has(image)) void load(image).catch(reportError);
+    }, (image) => {
+      // A script uses a frame that the files don't name.
+      if (!frames.has(image)) void loadFrame(image);
+      return frames.get(image);
     });
+    /** Of windows and buttons. They stay, because any room can open a menu. */
+    const frames = new Map<string, FramePicture | undefined>();
+    const loadFrame = async (image: string) => {
+      frames.set(image, undefined);
+      try {
+        frames.set(image, { picture: await assets.fetch(image), detail: detail(image) });
+      } catch (error) {
+        reportError(error);
+      }
+    };
     const asked = new Set<string>();
     let loaded = false, failed: unknown;
     const imageOf = (sheet: string) => world.project.sheets[sheet]!.image;
@@ -103,7 +118,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       loaded = true;
     };
     const letGo = () => {
-      const needed = new Set([...world.sheetsNeeded].map(imageOf));
+      const needed = new Set([...[...world.sheetsNeeded].map(imageOf), ...frames.keys()]);
       for (const image of asked) {
         if (needed.has(image)) continue;
         asked.delete(image);
@@ -112,7 +127,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       }
     };
     let closed = false, leaving = false;
-    await prepare();
+    await Promise.all([prepare(), ...[...framesIn(world.project.scenes)].map(loadFrame)]);
     world.on("room", () => {
       leaving = false;
       letGo();

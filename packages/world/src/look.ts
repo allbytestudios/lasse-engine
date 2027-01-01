@@ -40,6 +40,8 @@ export interface Look {
   sees: Seen[];
   /** The conversation that is open. Until it is over, keys only work for it. */
   says?: Says;
+  /** The menu that is open. The keys only work for it. */
+  menu?: { menu: string; items: { button: string; name: string; on: boolean; chosen: boolean }[] };
   /** The music, and what goes on in the room, such as wind. Only what is loud enough to hear. */
   hears: string[];
 }
@@ -84,6 +86,8 @@ export function lookAt(world: World): Look {
     const { line: { who }, text, whole, choices, chosen } = now;
     look.says = { ...(who !== undefined && { who }), text, whole, ...(choices.length > 0 && { choices, chosen }) };
   }
+  const { menu } = world;
+  if (menu) look.menu = { menu: pathOf(menu.node), items: menu.buttons.map((button) => ({ button: button.label, name: button.name, on: button.enabled, chosen: button === menu.chosen })) };
   look.hears.push(...world.sound.around.filter(({ volume }) => volume >= 0.01).map(({ sound }) => sound));
   for (const { node, path, visible } of all(world.root, "", true, true)) {
     if (!visible || node.alpha === 0 || !(node instanceof Sprite) || !node.sheet) continue;

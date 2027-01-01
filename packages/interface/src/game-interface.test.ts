@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Area, defaultKeys, Hands, Script, Walk, World, type NodeFile, type ProjectFile } from "@lasse-engine/world";
+import { Area, defaultKeys, Hands, Menu, Script, Walk, World, type NodeFile, type ProjectFile } from "@lasse-engine/world";
 import type { Action, Entry, Result } from "./contract";
 import { GameInterface } from "./game-interface";
 
@@ -34,7 +34,7 @@ const project = (more: NodeFile[] = [], events = {}): ProjectFile => ({
 
 async function open(more?: NodeFile[], events?: object) {
   const hands = new Hands(Object.keys({ ...defaultKeys, run: [] }));
-  const world = await World.open({ project: project(more, events), scripts: { Walk, Chest, Ben, Door, Gate }, start: "yard", seed: "a", screen: { width: 400, height: 320 }, keys: hands.keys, taps: hands.taps });
+  const world = await World.open({ project: project(more, events), scripts: { Menu, Walk, Chest, Ben, Door, Gate }, start: "yard", seed: "a", screen: { width: 400, height: 320 }, keys: hands.keys, taps: hands.taps });
   const game = new GameInterface(world, hands);
   /** Plays until the action is over and the game takes input again. */
   const act = (command: Action, most = 3000): Result => {
@@ -148,4 +148,20 @@ it("reaches a door that a player only touches with the edge of the feet", async 
   const { world, act } = await open([box("wall", 0, 147, 380, 20)]);
   expect(act({ do: "use", thing: "gate" })).toEqual({ ok: true });
   expect(world.room).toBe("house");
+});
+
+it("chooses in a menu with the arrows", async () => {
+  const items = (...names: string[]): NodeFile[] => names.map((name) => ({ kind: "Button", name, text: name, ...(name === "Load" && { enabled: false }) }));
+  const { world, act, game } = await open([{ name: "pause", scripts: { Menu: { opened: true, columns: 2, rows: 1 } }, children: items("Items", "Skills", "Save", "Load", "Quit") }]);
+  const chosen: string[] = [];
+  world.root.find("pause").script(Menu).on("choose", ({ text }) => chosen.push(text));
+  expect(game.look().menu!.items.map(({ button }) => button)).toEqual(["Items", "Skills", "Save", "Load", "Quit"]);
+  expect(act({ do: "choose", item: "Quit" })).toEqual({ ok: true, chosen: "Quit" });
+  expect(act({ do: "choose", item: "Skills" })).toMatchObject({ ok: true });
+  expect(act({ do: "choose", item: "Load" })).toMatchObject({ why: "not now" });
+  expect(act({ do: "choose", item: "Fly" })).toMatchObject({ why: "unknown" });
+  expect(act({ do: "walk", to: [10, 10] })).toMatchObject({ why: "not now" });
+  expect(act({ do: "press", keys: "cancel" })).toMatchObject({ ok: true });
+  expect([chosen, game.state.keys]).toEqual([["Quit", "Skills"], "player"]);
+  expect(act({ do: "choose", item: "Quit" })).toMatchObject({ why: "not now", about: "no menu is open" });
 });

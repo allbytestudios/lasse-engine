@@ -80,8 +80,8 @@ export class GameInterface extends Emitter<{ entry: Entry }> {
   look({ ways = false } = {}): Sight {
     const { world } = this, look = lookAt(world), { view, screen } = world;
     const onScreen = ({ x, y }: Point) => Math.abs(x - view.x) * view.zoom <= screen.width / 2 && Math.abs(y - view.y) * view.zoom <= screen.height / 2;
-    const buttons = !look.ready ? [] : world.interface.flatMap(({ node, x, y }) => (node instanceof Button && onScreen({ x, y }) ? [{ button: node.text, name: pathOf(node), on: node.enabled }] : []));
-    return { ...look, state: this.state, can: look.ready ? world.offers.here.filter(({ seen }) => seen).map((offer) => this.can(offer, ways)) : [], buttons };
+    const buttons = !look.ready ? [] : world.interface.flatMap(({ node, x, y }) => (node instanceof Button && world.hears(node) && onScreen({ x, y }) ? [{ button: node.label, name: pathOf(node), on: node.enabled }] : []));
+    return { ...look, state: this.state, can: look.ready ? world.offers.noticed.map((offer) => this.can(offer, ways)) : [], buttons };
   }
 
   /** What only the inside of the game knows. */

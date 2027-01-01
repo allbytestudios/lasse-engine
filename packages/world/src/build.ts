@@ -1,12 +1,12 @@
 // Makes the nodes that a scene file describes.
 import { FileError, list, named, number, object, only, point, text, wholeNumber, yesNo, type NodeFile, type Values } from "./files";
-import { Bar, Button, Text, type Align } from "./interface";
+import { Bar, Box, Button, Text, type Align, type Frame } from "./interface";
 import { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode } from "./nodes";
 import type { AnyScript } from "./script";
 import type { World } from "./world";
 
 /** The kinds a scene file can use. */
-export const kinds = { Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Text, Bar, Button };
+export const kinds = { Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Text, Bar, Box, Button };
 
 /** Where someone can look up a mistake, and which scenes this one is in. */
 interface Place {
@@ -116,6 +116,12 @@ function attach(world: World, node: AnyNode, name: string, settings: Values, whe
   if (!known) world.attach(node, script);
 }
 
+function frame(value: unknown, where: string): Frame {
+  const { image, edge = 0, color, ...more } = object(value, where);
+  only(more, [], where);
+  return { image: text(image, `${where}, image`), edge: wholeNumber(edge, `${where}, edge`, 0), ...(color !== undefined && { color: text(color, `${where}, color`) }) };
+}
+
 const everyNode = ["kind", "scene", "name", "children", "scripts", "uses", "states", "x", "y", "scale", "turn", "alpha", "visible", "sorted"];
 
 function setProperties(world: World, node: AnyNode, file: NodeFile, where: string): void {
@@ -154,25 +160,35 @@ function setProperties(world: World, node: AnyNode, file: NodeFile, where: strin
   if (node instanceof Text || node instanceof Button) {
     set("text", text, (value) => (node.text = value));
     set("fontSize", number, (value) => (node.fontSize = value));
+    set("outline", number, (value) => (node.outline = value));
+    set("outlineColor", text, (value) => (node.outlineColor = value));
     if (file.text === undefined && file.scene === undefined) throw new FileError(where, `a ${node.kind} needs a text. It can be "" when a script sets it`);
   }
-  if (node instanceof Text || node instanceof Bar || node instanceof Button) {
+  if (node instanceof Text || node instanceof Bar || node instanceof Box || node instanceof Button) {
     set("width", number, (value) => (node.width = value));
     set("color", text, (value) => (node.color = value));
   }
-  if (node instanceof Bar || node instanceof Button) {
+  if (node instanceof Box || node instanceof Button) set("frame", frame, (value) => (node.frame = value));
+  if (node instanceof Box || node instanceof Bar) set("round", number, (value) => (node.round = value));
+  if (node instanceof Bar || node instanceof Box || node instanceof Button) {
     set("height", number, (value) => (node.height = value));
     set("background", text, (value) => (node.background = value));
   }
+  if (node instanceof Text || node instanceof Button) set("align", text, (value) => (node.align = value as Align));
   if (node instanceof Text) {
-    set("align", text, (value) => (node.align = value as Align));
+    set("down", yesNo, (value) => (node.down = value));
     set("font", text, (value) => (node.font = value));
   }
   if (node instanceof Bar) {
     set("most", number, (value) => (node.most = value));
     set("value", number, (value) => (node.value = value));
   }
-  if (node instanceof Button) set("enabled", yesNo, (value) => (node.enabled = value));
+  if (node instanceof Button) {
+    set("enabled", yesNo, (value) => (node.enabled = value));
+    set("padding", number, (value) => (node.padding = value));
+    set("chosenFrame", frame, (value) => (node.chosenFrame = value));
+    set("offFrame", frame, (value) => (node.offFrame = value));
+  }
   if (node instanceof Backdrop) {
     set("pace", point, ({ x, y }) => ([node.paceX, node.paceY] = [x, y]));
     set("repeat", point, ({ x, y }) => ([node.repeatX, node.repeatY] = [x, y]));

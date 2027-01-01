@@ -19,6 +19,8 @@ export type Action =
   | { do: "next" }
   /** Answers, by the words or by the number, counted from 0. */
   | { do: "answer"; choice: string | number }
+  /** Moves to a line of the open menu, by its words or its name, and presses it. */
+  | { do: "choose"; item: string }
   /** Lets time of the game pass, until it takes input again or for some seconds. */
   | { do: "wait"; seconds?: number };
 

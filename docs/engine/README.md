@@ -56,7 +56,8 @@ and the example at `#room` and `#editor` in `apps/playground`.
 | Text, bars and buttons as nodes (`INTERFACE.md`) | Built and tested. The editor doesn't show them yet |
 | The frame for a project, with notebooks as tabs (`WORKSPACE.md`) | Built and tested, with code and running scenes as tabs, and up to three splits with their own tabs. The editor isn't in it yet |
 | Scenes that run alone from their own files, builds, settings and reports, taps, and stopping endless loops (`PLAYER.md`) | Built and tested, also scenes in notebooks with sliders. A scene's nodes as a tree, with their values, picked and changed while it runs |
-| The interface for programs, over MCP (`MCP.md`) | Built and tested, with the room at `?mcp#room` in the playground. Autoplay on top of it comes next, and menus |
+| The interface for programs, over MCP (`MCP.md`) | Built and tested, with the room at `?mcp#room` in the playground. Autoplay on top of it comes next |
+| Menus: lists, arrows, scrolling, menus in menus, the game stands still, pictures as frames (`INTERFACE.md`) | Built and tested, with Escape at `#room` in the playground |
 | Everything else | Not built. The owner said yes to the triggers and finding a way (2026-12-31), and decides about the rest |
 
 ## Proposed order of work

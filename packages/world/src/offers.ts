@@ -78,6 +78,12 @@ export class Offers {
   /** Everything in this room, whether it can be done now or not. */
   get here(): readonly Offer[] { return this.all.filter(({ thing, area }) => !thing.removed && !area.removed); }
 
+  /** What a player can know of. Where an event is due at a thing, the key only does that, so the rest of the thing isn't in it. */
+  get noticed(): readonly Offer[] {
+    const here = (this.here as readonly Made[]).filter(({ seen }) => seen);
+    return here.filter((offer) => offer.first || offer.by !== "use" || !here.some((other) => other.first && other.by === "use" && other.thing === offer.thing && other.now() === true));
+  }
+
   /** What the `use` key would do now. */
   get next(): Offer | undefined { return this.pick(); }
 

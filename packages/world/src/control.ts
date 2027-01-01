@@ -26,6 +26,9 @@ export class Control {
   /** `first` hears a press before the scripts do, and says whether something came of it. Then they don't hear it. */
   constructor(private readonly controls: Controls, private readonly isLoading: () => boolean, private readonly first: (action: string) => boolean) {}
 
+  /** Whether only menus are between the player and the keys, so that nothing is going on that has to end first. */
+  get isCalm(): boolean { return !this.isLoading() && this.holders.every(({ name }) => name === "menu"); }
+
   get owner(): Owner { return this.isLoading() ? "loading" : (this.holders.at(-1)?.name ?? "player"); }
 
   /** Takes the keys. A story that begins during a conversation waits below it, because the conversation has to end first. Gives a function that gives them back. */

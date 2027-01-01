@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NodeFile, ProjectFile } from "./files";
 import { Bar, Button, Text } from "./interface";
+import { framesIn } from "./needs";
 import { Node } from "./nodes";
 import { Play } from "./play";
 import { readRecording } from "./recording";
@@ -89,6 +90,8 @@ describe("text and bars", () => {
     expect(play.look().sees.map(({ node, shows }) => [node, shows])).toEqual([["name", '"Bear"'], ["health", "12 of 20"]]);
     const [name, health] = play.world.interface.map(({ node }) => node) as [Text, Bar];
     expect(name.pieces).toEqual([{ kind: "words", x: 0, y: 0, text: "Bear", size: 20, color: "#ffffff", align: "left", width: 90, font: "Mine" }]);
+    name.down = true;
+    expect(name.pieces).toMatchObject([{ down: true }]);
     expect(health.pieces[1]).toMatchObject({ x: -16, width: 48 });
   });
 
@@ -123,5 +126,46 @@ describe("text and bars", () => {
       [{ kind: "Bar", most: 0 }, "needs a most above 0"], [{ kind: "Bar", color: "red" }, 'like "#ff8080"'], [{ kind: "Bar", text: "a" }, '"text" is not something it has'],
     ] as const) await expect(open([file as NodeFile]), problem).rejects.toThrow(problem);
     expect(new Node((await open([])).world.root, "x").kind).toBe("Node");
+  });
+});
+
+describe("a frame", () => {
+  const frame = { image: "window", edge: 20 };
+  const pieces = async (file: NodeFile) => (await open([file])).world.root.children[0] as Button;
+
+  it("is there in place of the color, and another one while the button is chosen or off", async () => {
+    const one = await pieces(button("go", { width: 100, height: 40, frame, chosenFrame: { image: "bright" }, offFrame: { image: "window", color: "#808080" } }));
+    const shown = () => one.pieces.map((piece) => (piece.kind === "frame" ? [piece.image, piece.edge, piece.color] : piece.kind));
+    expect(one.pieces[0]).toEqual({ kind: "frame", x: 0, y: 0, width: 100, height: 40, ...frame });
+    expect(shown()).toEqual([["window", 20, undefined], "words"]);
+    one.chosen = true;
+    expect(shown()).toEqual([["bright", 0, undefined], "words"]);
+    one.enabled = false;
+    expect(shown()).toEqual([["window", 0, "#808080"], "words"]);
+  });
+
+  it("still shows which button is chosen when there is no picture for that", async () => {
+    const one = await pieces(button("go", { frame }));
+    one.chosen = true;
+    expect(one.pieces.map(({ kind }) => kind)).toEqual(["frame", "box", "words"]);
+  });
+
+  it("is checked, and found for loading also in the settings of a script", async () => {
+    await expect(open([{ kind: "Box", frame: { edge: 3 } }])).rejects.toThrow("frame, image");
+    await expect(open([{ kind: "Box", frame: { image: "a", edge: -1 } }])).rejects.toThrow("whole number from 0");
+    await expect(open([{ kind: "Box", frame: { image: "a", color: "red" } }])).rejects.toThrow("color of a frame");
+    expect([...framesIn({ a: { children: [{ kind: "Box", frame }, { scripts: { Menu: { look: [{ chosenFrame: { image: "bright" } }] } } }] } })]).toEqual(["window", "bright"]);
+  });
+});
+
+describe("the words on a button", () => {
+  it("can be at a side, with a line around the letters", async () => {
+    const one = (await open([button("go", { width: 100, align: "left", padding: 10, outline: 2 })])).world.root.children[0] as Button;
+    expect(one.pieces.at(-1)).toMatchObject({ x: -40, align: "left", outline: { width: 2, color: "#000000" } });
+  });
+
+  it("are those of its children for a program, when it has none", async () => {
+    const play = await open([button("go", { text: "", children: [{ kind: "Text", text: "Slot 1" }, { kind: "Text", text: "a\nhouse" }, { kind: "Text", text: "no", visible: false }] })]);
+    expect((play.world.root.children[0] as Button).label).toBe("Slot 1 a house");
   });
 });
