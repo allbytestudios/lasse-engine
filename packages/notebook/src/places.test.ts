@@ -30,7 +30,7 @@ it("the checker names links that lead nowhere", async () => {
   const head = "---\njnote: 1\nid: a\ntitle: A\n---\n\n## One {#one}\n\n";
   const files: Record<string, string> = { "fight.ts": source, "b.jnote": head.replace("#one", "#two") };
   const check = async (text: string) => {
-    const { mistakes, unchecked } = await checkNotebook(`${head}${text}\n`, nodeRunner(), { file: (path) => files[path] });
+    const { mistakes, unchecked } = await checkNotebook(`${head}${text}\n`, nodeRunner(), { files: { find: (name) => (name in files ? name : undefined), open: (path) => files[path], paths: () => Object.keys(files) } });
     return [mistakes, unchecked].map((all) => all.map(({ line, message }) => `${line} ${message}`));
   };
   expect(await check("[a](#one) [b](fight.ts) [c](fight.ts#Battle.attack) [d](fight.ts#attack) [e](b.jnote#two) [f](https://a.b/c)")).toEqual([[], []]);

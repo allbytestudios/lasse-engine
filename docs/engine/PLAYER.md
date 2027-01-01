@@ -42,12 +42,12 @@ The camera in the fewest scenes inside each other moves the picture, so a room's
 ## 6. Showing it on a page
 
 ```ts
-const files = new Files({ paths, load: (path) => …, store: await browserKeep("files/my-project") });
+const files = await Files.start({ paths, load: (path) => …, store: await browserKeep("files/my-project") });
 const bench = new Bench(files);
-mountWorkspace(parent, { project, load: ({ path }) => files.open(path), kinds: [notebooks({ store, bench }), ...code(bench), scenes(bench)] });
+mountWorkspace(parent, { project, files, load: ({ path }) => files.open(path), kinds: [notebooks({ store, bench }), ...code(bench), scenes(bench)] });
 ```
 
-`Files` has every file as it is now, so the tabs, the runs and the tests in notebooks use the same text. Only what someone changed is kept. `Player` is the place for one running scene, for pages that need no tabs.
+`Files` has every file as it is now, so the tabs, the runs and the tests in notebooks use the same text. Only what someone changed is kept. With `files`, people can also make, rename, move and delete files (`WORKSPACE.md`, section 3). `Player` is the place for one running scene, for pages that need no tabs.
 
 The page's content security policy has to allow `blob:` and `'wasm-unsafe-eval'` for scripts. The frame has no access to the page, its cookies or its login.
 

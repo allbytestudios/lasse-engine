@@ -179,7 +179,7 @@ describe("a test for a file of the project", () => {
 
   it("needs no program above it, and has its own solution", () => {
     const notebook = read(source);
-    expect(fileTestsOf(notebook)).toMatchObject([{ file: "rules/score.ts", title: { name: "a" }, optional: false, solutions: [{ code: "let a = 1;" }] }]);
+    expect(fileTestsOf(notebook)).toMatchObject([{ tested: { file: "rules/score.ts" }, title: { name: "a" }, optional: false, solutions: [{ code: "let a = 1;" }] }]);
     expect(programsOf(notebook)).toEqual([]);
     expect(notebook.parts.at(-1)).toMatchObject({ title: "`Map<string, number>`" });
     expect(writeNotebook(notebook)).toBe(source);
@@ -187,7 +187,7 @@ describe("a test for a file of the project", () => {
 
   it("can't reach outside the project", () => {
     for (const file of ["../game.ts", "/game.ts", "a/../../game.ts", "https://a.b/c.ts", "game.js"]) {
-      expect(mistakes(`## A {#a}\n\`\`\`test ${file}\nit is 1\n  expect a is 1\n\`\`\`\n`)).toEqual(["7: After `test` comes a file of the project, such as `test game.ts` or `test rules/score.ts`."]);
+      expect(mistakes(`## A {#a}\n\`\`\`test ${file}\nit is 1\n  expect a is 1\n\`\`\`\n`)).toEqual(["7: After `test` comes a file of the project, such as `test rules/score.ts`, or what the test finds in the project, such as `test find addTax, addShipping`."]);
     }
   });
 });

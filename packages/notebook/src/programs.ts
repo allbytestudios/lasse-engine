@@ -1,5 +1,6 @@
 // Which programs a notebook has, what each of them sees, and which tests belong to them or to a file of the project.
 import type { Notebook, Program, Test, Title } from "./file";
+import type { Tested } from "./project";
 
 interface UnderTitle {
   /** The nearest title above it. */
@@ -9,7 +10,7 @@ interface UnderTitle {
 }
 
 export interface FileTest extends UnderTitle {
-  file: string;
+  tested: Tested;
   test: Test;
   solutions: Program[];
 }
@@ -46,11 +47,11 @@ function placesOf({ about, parts }: Notebook): { programs: ProgramPlace[]; files
     for (const item of part.kind === "fold" ? part.parts : [part]) {
       const under = { ...(title && { title }), optional: optionalFrom < Infinity };
       if (item.kind === "test") {
-        if (item.file === undefined) {
+        if (!item.tested) {
           now?.tests.push(item);
           tested = now;
         } else {
-          const place: FileTest = { file: item.file, test: item, ...under, solutions: [] };
+          const place: FileTest = { tested: item.tested, test: item, ...under, solutions: [] };
           files.push(place);
           tested = place;
         }

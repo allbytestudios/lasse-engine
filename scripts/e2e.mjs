@@ -2465,6 +2465,146 @@ async function usesButtonsInAGame() {
   await page.close();
 }
 
+/** Making, renaming, moving and deleting files of a project, with everything that names them. */
+async function arrangesFiles() {
+  const { page, errors, shot } = await open({ wasm: true });
+  await page.goto(`${SITE}/#play`);
+  const list = page.getByRole("navigation", { name: "Files" }), row = (path) => list.locator(`li[data-path="${path}"] > .ws-row`), tab = (name) => page.getByRole("tab", { name, exact: true }), panel = (name) => page.getByRole("tabpanel", { name, exact: true });
+  const textOf = (path) => page.evaluate((path) => window.play.files.open(path), path), news = page.locator(".ws-news"), tree = () => page.evaluate(() => [...window.play.files.paths].sort());
+  const menu = async (path, entry) => {
+    await row(path).click({ button: "right" });
+    await page.getByRole("menuitem", { name: entry, exact: true }).click();
+  };
+  const name = async (label, value) => {
+    const input = list.getByRole("textbox", { name: label });
+    await input.fill(value);
+    await input.press("Enter");
+  };
+  await tab("field.scene").waitFor();
+  const first = await tree();
+
+  // The scene is hit once. It goes on while its file moves, and so does its code, which still can be undone.
+  await panel("rules.ts").getByRole("button", { name: "Run", exact: true }).click();
+  const field = panel("field.scene"), picture = field.frameLocator("iframe").locator("canvas");
+  await field.getByText("field · build 1").waitFor();
+  const box = await settled(picture);
+  const tap = () => picture.click({ position: { x: (440 / 640) * box.width, y: box.height / 2 } });
+  await tap();
+  await field.getByText("The bear has 15 health left.").waitFor();
+
+  // A name that isn't possible says why, and Escape forgets it.
+  await row("rules.ts").focus();
+  await page.keyboard.press("F2");
+  const naming = list.getByRole("textbox", { name: "New name for rules.ts" });
+  assert.equal(await naming.evaluate((node) => node.value.slice(node.selectionStart, node.selectionEnd)), "rules");
+  await naming.fill("fight.ts");
+  await naming.press("Enter");
+  await list.getByRole("alert").getByText("There is already a file called fight.ts here.").waitFor();
+  await shot("files-naming");
+  await naming.press("Escape");
+  assert.equal(await row("rules.ts").evaluate((node) => node === document.activeElement), true);
+
+  // Renamed, and into a folder that is new.
+  await page.keyboard.press("F2");
+  await name("New name for rules.ts", "battle/math.ts");
+  await tab("math.ts").waitFor();
+  await news.getByText("fight.ts and duel.ts name it, and were changed too.").waitFor();
+  await shot("files-moved");
+  assert.match(await textOf("fight.ts"), /from "\.\/battle\/math"/);
+  assert.equal(await row("battle/math.ts").isVisible(), true);
+  await tap();
+  await field.getByText("The bear has 10 health left.").waitFor();
+  await field.getByText(/have changed since this run/).waitFor();
+  const code = panel("math.ts").locator(".cm-content");
+  await code.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("// mine");
+  assert.match(await textOf("battle/math.ts"), /mine$/);
+  await panel("math.ts").getByRole("button", { name: "Run", exact: true }).click();
+  await field.getByText("field · build 2").waitFor();
+
+  // A scene is dragged into a folder, and the one that uses it still runs.
+  await menu("animals/", "Rename");
+  await name("New name for animals", "creatures");
+  await row("creatures/").click();
+  await row("creatures/bear.scene").waitFor();
+  await row("creatures/bear.scene").dragTo(row("battle/"));
+  await row("battle/bear.scene").waitFor();
+  assert.match(await textOf("field.scene"), /"scene": "battle\/bear"/);
+  await field.getByRole("button", { name: "Run", exact: true }).click();
+  await field.getByText("field · build 3").waitFor();
+  assert.equal(await row("creatures/").isVisible(), true, "an empty folder stays");
+
+  // The notebook keeps its own names for the files, for scenes, tests and links.
+  await row("notes.jnote").click();
+  const notes = panel("notes.jnote"), cell = (n) => notes.locator(".nb-cell").nth(n);
+  await cell(2).getByRole("button", { name: "Check" }).click();
+  await cell(2).getByText("It does everything it should:").waitFor();
+  await cell(0).getByRole("button", { name: "Run", exact: true }).click();
+  await cell(0).getByText(/battle\/bear · build/).waitFor();
+  await menu("notes.jnote", "Move to…");
+  await page.getByRole("menuitem", { name: "creatures" }).click();
+  await row("creatures/notes.jnote").waitFor();
+  await cell(2).getByRole("button", { name: "Check" }).click();
+  await cell(2).getByText("It does everything it should:").waitFor();
+  await notes.getByRole("link", { name: "rules.ts" }).or(notes.getByRole("button", { name: "rules.ts" })).first().click();
+  await panel("math.ts").locator(".cm-content").waitFor();
+
+  // New ones: a file, and a folder with a scene in it.
+  await list.getByRole("button", { name: "New file" }).click();
+  await name("Name of the new file", "extra");
+  await list.getByRole("alert").getByText(/needs one of these endings/).waitFor();
+  await name("Name of the new file", "extra.ts");
+  await panel("extra.ts").locator(".cm-content.cm-focused, .cm-focused .cm-content").first().waitFor();
+  await page.keyboard.type("export const more = 1;");
+  await list.getByRole("button", { name: "New folder" }).click();
+  await name("Name of the new folder", "rooms");
+  await menu("rooms/", "New file");
+  await name("Name of the new file", "cave.scene");
+  await panel("cave.scene").getByRole("button", { name: "Run", exact: true }).click();
+  await panel("cave.scene").getByText(/rooms\/cave · build/).waitFor();
+  await shot("files-new");
+
+  // All of it is there at the next visit, and the tabs too.
+  const now = await tree(), tabs = await page.getByRole("tab").allTextContents();
+  await page.reload();
+  await tab("cave.scene").waitFor();
+  assert.deepEqual([await tree(), await page.getByRole("tab").allTextContents()], [now, tabs]);
+  assert.equal(await textOf("extra.ts"), "export const more = 1;");
+
+  // Deleting says who uses it.
+  const question = page.locator("wa-dialog");
+  await row("battle/").waitFor();
+  if (!(await row("battle/bear.scene").isVisible())) await row("battle/").click();
+  await row("battle/bear.scene").focus();
+  await page.keyboard.press("Delete");
+  await page.waitForFunction(() => /still used in field\.scene, line \d+/.test(document.querySelector("wa-dialog")?.textContent ?? ""));
+  await page.waitForTimeout(400);
+  await shot("files-delete");
+  await question.getByRole("button", { name: "Delete" }).click();
+  await row("battle/bear.scene").waitFor({ state: "detached" });
+  await menu("extra.ts", "Delete");
+  await question.getByRole("button", { name: "Delete" }).click();
+  await tab("extra.ts").waitFor({ state: "detached" });
+
+  // And back to the start.
+  await list.getByRole("button", { name: "Start the project again" }).click();
+  await page.waitForFunction(() => /rooms\/cave\.scene is deleted, because you made it\. animals\/bear\.scene comes back\./.test(document.querySelector("wa-dialog")?.textContent ?? ""));
+  await question.getByRole("button", { name: "Start again" }).click();
+  await tab("rules.ts").waitFor();
+  assert.deepEqual(await tree(), first);
+  assert.match(await textOf("fight.ts"), /from "\.\/rules"/);
+
+  // On a phone, the same menu is behind a button that is always there.
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.getByRole("button", { name: "Show or hide the files" }).or(page.locator(".ws-top > .ws-icon")).first().click();
+  await list.locator('li[data-path="duel.ts"] > .ws-row-more').click({ force: true });
+  await page.getByRole("menuitem", { name: "Delete" }).waitFor();
+  await shot("files-phone");
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 /** The frame around a project: files, tabs, breadcrumbs, links, coming back, a narrow screen, and the keyboard alone. */
 async function opensAProject() {
   const { page, errors, shot } = await open();
@@ -2715,7 +2855,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame]
+  const parts = [arrangesFiles, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   // A few at a time, to go easy on memory.

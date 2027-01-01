@@ -1,6 +1,6 @@
 # One frame for a project
 
-State on 2026-12-31: built and tested, in `packages/workspace`: files, tabs, breadcrumbs, up to three splits with their own tabs, and notebooks, code and running scenes as kinds of tabs (`PLAYER.md` has the last two). The examples are `#project` and `#play` in the playground. **The form of a project is a draft** until everyone who uses it agrees.
+State on 2027-01-02: built and tested, in `packages/workspace`: files, tabs, breadcrumbs, up to three splits with their own tabs, and notebooks, code and running scenes as kinds of tabs (`PLAYER.md` has the last two). The examples are `#project` and `#play` in the playground. **The form of a project is a draft** until everyone who uses it agrees.
 
 A game is a project, and so is a book of lessons. The frame shows any project, and knows only folders and files. What is in a project decides what can be seen, so someone with only notebooks never sees tools for making games.
 
@@ -77,13 +77,38 @@ Under 700 pixels wide, one thing is shown at a time: the files lie behind a butt
 
 With the keyboard: arrows, Home and End go from tab to tab, Delete closes one, Escape closes the files on a narrow screen. Ctrl+S does nothing, because everything is saved by itself.
 
-`node scripts/check-notebooks.mjs --project project.json` checks all notebooks of a project, and that their ids and titles are the same in the list. It also runs their tests for the project's files. With `--finished folder`, which only needs the files that are different in the end, each of these tests must fail with the files that the project starts with, and pass with the finished ones.
+`node scripts/check-notebooks.mjs --project project.json` checks all notebooks of a project, and that their ids and titles are the same in the list. It also runs their tests for the project's files. With `--finished folder`, which only needs the files that are different or new in the end, and an empty file for each one that should be gone, each of these tests must fail with the files that the project starts with, and pass with the finished ones.
 
-## 3. A new kind of tab
+## 3. Files that move
+
+With `files` (`PLAYER.md`), and `"names": "files"`, people can arrange the project in the list. Right-click, Shift+F10 or the button on a row opens the menu; F2 renames and Delete deletes. A file or a folder can also be dragged into a folder. A `/` in a name makes folders: `battle/rules.ts`. All of it is kept in the browser like changed code, and "Start the project again" undoes it.
+
+**Whatever names a file is changed with it:**
+
+| | |
+|---|---|
+| Imports | In every file, also `import type` and `export … from`. They keep their form, with or without `.ts` |
+| Scenes | `scene` and `room` in scene files and `game.json`, its `start`, and `world.go("…")` and `world.add("…")` in code. Names count from the folder of the game |
+| Names of nodes | A node that had its name from its scene gets it written down, so `find("bear")` still works |
+| Notebooks | **They aren't changed.** The project remembers where each file went, so tests, links and `scene("…")` still find it. Tests and links mean the file that was there at first, before one that is there now. A program means the one that is there now |
+| Everything else | Another text that is the same as the name of a scene may mean something else. It stays, and a message says where to look: the file, the line and the text |
+
+- **Tabs stay with their files,** with their place, their undo and what runs in them. A scene that runs goes on with its old build until the next Run.
+- **Start again** on one file brings back its first version, with the names as they are now, so its imports still work.
+- Names have letters from a to z, digits, `-`, `_` and an ending that something can open. Two names that only differ in capital letters are the same file on many computers, so that isn't allowed.
+- A folder that has become empty stays until someone deletes it.
+- Deleting asks first, and says which files still use it.
+- If the project itself gets a new file where someone has made one, theirs gets another name, and nothing is lost.
+
+`names.ts` in `packages/player` finds and repairs the names, and needs no page. A kind of tab can have `moved`, to stay open when its file moves, and `fresh`, for what a new file begins with.
+
+Not yet: undoing a single move or deletion, moving several files at once, pictures and sounds as files, and hints about the structure.
+
+## 4. A new kind of tab
 
 A `Kind` has a name, the ending of its files, an icon, and `open(place, source, context)`. That is all the frame knows about it, so a new kind doesn't change the frame. `notebooks.ts` is the example.
 
-## 4. Next steps
+## 5. Next steps
 
 1. Folding headings, and collapsing all of them, in notebooks.
 2. Editing scenes and pictures by eye: the editor in `packages/editor` has a frame and a project file of its own today. This is the largest part.

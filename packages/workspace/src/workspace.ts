@@ -1,8 +1,10 @@
+import type { Files } from "@lasse-engine/player";
 import { element, icon } from "@lasse-engine/studio/src/parts";
 import { type IconNode, ArrowUpRight, ChevronRight, CircleCheck, Ellipsis, Folder, PanelLeft, X } from "lucide";
+import { createArranger, type MenuEntry } from "./arrange";
 import { kindOf, type Done, type FileView, type Kind } from "./kinds";
 import { allTabs, beside, closed, fitted, foldersOf, layoutOf, MOST_SPLITS, moved, opened, remembered, resized, splitWith, type Layout, type Target } from "./layout";
-import { byRealNames, placesIn, resolve, type Place, type Project, type ProjectEntry, type ProjectFile, type ProjectFolder } from "./project";
+import { arrangedAs, byRealNames, placesIn, resolve, type Place, type Project, type ProjectEntry, type ProjectFile, type ProjectFolder } from "./project";
 import "./workspace.css";
 
 /** What is in front now. */
@@ -16,6 +18,8 @@ export interface WorkspaceOptions {
   project: Project;
   /** Gives the text of a file. It is asked when a file is shown for the first time, so a large project isn't loaded as a whole. */
   load(file: ProjectFile): Promise<string>;
+  /** The files of the project, when they can move. In a project that shows real names, people can then make, rename, move and delete them in the list. */
+  files?: Files;
   /** The sorts of files that can be opened. */
   kinds: readonly Kind[];
   /** The id of the file to show first. The tabs of the last visit stay behind it. */
@@ -49,12 +53,17 @@ export interface Workspace {
 interface Tab {
   box: HTMLElement;
   button: HTMLButtonElement;
+  cross: HTMLButtonElement;
   panel: HTMLElement;
   /** Someone closed it. What is still loading for it isn't shown any more. */
   gone: boolean;
   /** Whether loading has begun. */
   begun: boolean;
   view?: FileView;
+  /** What `view` was opened as. */
+  kind?: Kind;
+  /** It gets the keyboard as soon as it is open. */
+  eager?: boolean;
   /** A place that was asked for while it was loading. */
   at?: string | undefined;
   scroll: number;
@@ -64,15 +73,18 @@ let count = 0;
 
 /** Shows a project inside `parent`, which needs a height. */
 export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): Workspace {
-  const { kinds, home } = options, project = options.project.names === "files" ? byRealNames(options.project) : options.project;
-  // The page around it gets the files as they are in its own list.
-  const given = new Map(placesIn(options.project).map(({ file }) => [file.id, file]));
+  const { kinds, home, files } = options;
+  /** The project as it is now, and its files by id and by path. */
+  function readNow() {
+    const now = files ? arrangedAs(options.project, files.all) : options.project, project = now.names === "files" ? byRealNames(now, files?.folders) : now;
+    const places = new Map(placesIn(project).map((place) => [place.file.id, place])), there = [...places.values()].filter(({ file }) => file.path !== undefined);
+    for (const { file } of there) if (!kindOf(file, kinds)) throw new Error(`nothing here can open ${file.path}`);
+    if (there.length === 0) throw new Error(`the project ${JSON.stringify(project.title)} has no files to open`);
+    // The page around it gets the files as they are in its own list.
+    return { project, places, there, given: new Map(placesIn(now).map(({ file }) => [file.id, file])), byPath: new Map(there.map(({ file }) => [file.path!, file.id])) };
+  }
+  let { project, places, there, given, byPath } = readNow();
   const onShow = options.onShow && (({ file, ...more }: Shown) => options.onShow!({ file: given.get(file.id)!, ...more }));
-  const places = new Map(placesIn(project).map((place) => [place.file.id, place]));
-  const there = [...places.values()].filter(({ file }) => file.path !== undefined);
-  for (const { file } of there) if (!kindOf(file, kinds)) throw new Error(`nothing here can open ${file.path}`);
-  if (there.length === 0) throw new Error(`the project ${JSON.stringify(project.title)} has no files to open`);
-  const byPath = new Map(there.map(({ file }) => [file.path!, file.id]));
   const unique = `ws-${++count}`, key = options.remember === undefined ? undefined : keyOf(options.remember);
   let made = 0;
   const tabs = new Map<string, Tab>(), done = new Map(Object.entries(options.progress ?? {}));
@@ -110,7 +122,11 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
 
   function listOf(entries: ProjectEntry[]): HTMLElement {
     const items = element("ul");
-    for (const entry of entries) items.append(element("li", "", ...("files" in entry ? folderRow(entry) : [fileRow(entry)])));
+    for (const entry of entries) {
+      const parts = "files" in entry ? folderRow(entry) : [fileRow(entry)], item = element("li", "", ...parts), path = "files" in entry ? entry.id : entry.path;
+      if (path !== undefined) arranger?.equip(item, parts[0]!, path);
+      items.append(item);
+    }
     return items;
   }
   function folderRow(folder: ProjectFolder): HTMLElement[] {
@@ -169,23 +185,20 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
   });
 
   let silence: ReturnType<typeof setTimeout> | undefined;
-  function say(message: string): void {
+  function say(message: string, long = false): void {
     clearTimeout(silence);
     news.textContent = message;
-    silence = setTimeout(() => (news.textContent = ""), 6000);
+    silence = setTimeout(() => (news.textContent = ""), long ? 20_000 : 6000);
   }
 
   // --- Tabs
 
   function createTab(id: string): Tab {
     const { file } = places.get(id)!;
-    // Two files with the same name are told apart by their folders.
-    const twin = project.names === "files" && there.some((one) => one.file !== file && one.file.title === file.title);
-    const button = element("button", "ws-tab-name", ...nameOf(file), ...(twin ? [" ", element("span", "ws-note", file.path!.slice(0, -file.title.length).replace(/\/$/, "") || "/")] : [])), cross = element("button", "ws-icon", icon(X, `Close ${file.title}`));
+    const button = element("button", "ws-tab-name"), cross = element("button", "ws-icon");
     button.type = cross.type = "button";
     button.id = `${unique}-tab-${++made}`;
     button.setAttribute("role", "tab");
-    button.title = file.path!;
     button.addEventListener("click", () => {
       show(id);
       tabs.get(id)?.view?.focus?.();
@@ -210,7 +223,7 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
     box.draggable = true;
     box.addEventListener("dragstart", (event) => {
       dragged = id;
-      event.dataTransfer!.setData("text/plain", file.title);
+      event.dataTransfer!.setData("text/plain", places.get(id)!.file.title);
       event.dataTransfer!.effectAllowed = "move";
       // A moment later, or the browser ends the drag because the page changed under it. Scenes would swallow it otherwise.
       setTimeout(() => node.toggleAttribute("data-dragging", dragged !== undefined));
@@ -232,22 +245,34 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
       layout = { ...layout, active: at };
       showPlace(places.get(id)!);
       keep();
-      onShow?.({ file });
+      onShow?.({ file: places.get(id)!.file });
     };
     panel.addEventListener("pointerdown", use);
     panel.addEventListener("focusin", use);
     panels.append(panel);
-    return { box, button, panel, gone: false, begun: false, scroll: 0 };
+    const tab: Tab = { box, button, cross, panel, gone: false, begun: false, scroll: 0 };
+    nameTab(tab, file);
+    return tab;
+  }
+
+  function nameTab({ button, cross }: Tab, file: ProjectFile): void {
+    // Two files with the same name are told apart by their folders.
+    const twin = project.names === "files" && there.some((one) => one.file !== file && one.file.title === file.title);
+    button.replaceChildren(...nameOf(file), ...(twin ? [" ", element("span", "ws-note", file.path!.slice(0, -file.title.length).replace(/\/$/, "") || "/")] : []));
+    button.title = file.path!;
+    cross.replaceChildren(icon(X, `Close ${file.title}`));
   }
 
   async function fill(id: string, tab: Tab): Promise<void> {
-    const { file } = places.get(id)!, from = file.path!;
+    const { file } = places.get(id)!;
     tab.begun = true;
     const wait = element("p", "ws-wait", "Opening…");
     wait.setAttribute("role", "status");
     tab.panel.replaceChildren(wait);
     const idOf = (path: string) => {
-      const to = path === "" ? from : path.startsWith("/") ? path.slice(1) : resolve(from, path);
+      const from = places.get(id)!.file.path!, whole = path.startsWith("/");
+      if (files && path !== "") return byPath.get((whole ? files.find(path.slice(1)) : files.find(path, from, { first: true })) ?? "");
+      const to = path === "" ? from : whole ? path.slice(1) : resolve(from, path);
       return to === undefined ? undefined : byPath.get(to);
     };
     try {
@@ -255,7 +280,7 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
       if (tab.gone) return;
       const inside = element("div"), { at } = tab;
       tab.panel.append(inside);
-      const view = await kindOf(file, kinds)!.open(inside, source, {
+      const kind = (tab.kind = kindOf(file, kinds)!), view = await kind.open(inside, source, {
         file, at,
         hasFile: (path) => idOf(path) !== undefined,
         openFile: (path, name) => {
@@ -281,7 +306,12 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
       wait.remove();
       if (tab.gone) return view.destroy();
       tab.view = view;
+      // It was moved while it was opening.
+      const now = places.get(id)!.file;
+      if (now.path !== file.path) view.moved?.(now);
       if (tab.at !== undefined && tab.at !== at) view.goTo?.(tab.at);
+      if (tab.eager) view.focus?.();
+      tab.eager = false;
     } catch (error) {
       if (tab.gone) return;
       const again = element("button", "ws-again", "Try again");
@@ -290,7 +320,7 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
       const message = element("p", "", "This file couldn't be opened.");
       message.setAttribute("role", "alert");
       tab.panel.replaceChildren(element("div", "ws-wait", message, again));
-      console.warn(`${from} couldn't be opened`, error);
+      console.warn(`${file.path} couldn't be opened`, error);
     }
   }
 
@@ -299,17 +329,23 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
     if (!tab || allTabs(layout).length === 1) return; // one file always stays open
     const before = inFront();
     layout = closed(layout, id);
-    tab.gone = true;
-    tab.view?.destroy();
-    tab.box.remove();
-    tab.panel.remove();
-    tabs.delete(id);
+    discard(id);
     showTabs();
     keep();
     const now = inFront();
     if (now === before) return;
     showPlace(places.get(now)!);
     onShow?.({ file: places.get(now)!.file });
+  }
+
+  /** Ends what is in a tab that isn't in the layout any more. */
+  function discard(id: string): void {
+    const tab = tabs.get(id)!;
+    tab.gone = true;
+    tab.view?.destroy();
+    tab.box.remove();
+    tab.panel.remove();
+    tabs.delete(id);
   }
 
   /** The layout as there is room for it now. */
@@ -443,15 +479,20 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
   let closeMenu = () => {};
   /** The same without a mouse. */
   function openMenu(id: string, by: HTMLElement): void {
-    closeMenu();
     const { splits } = seen(), at = splitWith(seen(), id), alone = splits[at]!.tabs.length === 1, more = splits.length < room() && !alone;
-    const side = (label: string, near: number, fresh: number): [string, (() => void) | undefined] =>
+    const side = (label: string, near: number, fresh: number): MenuEntry =>
       [label, splits[near] ? () => move(id, { split: near }) : more ? () => move(id, { at: fresh }) : undefined];
-    const entries: [string, (() => void) | undefined][] = [
+    const entries: MenuEntry[] = [
       side("Move left", at - 1, at), side("Move right", at + 1, at + 1),
       ["New split", more ? () => move(id, { at: at + 1 }) : undefined],
       ["Close", allTabs(layout).length > 1 ? () => close(id) : undefined],
     ];
+    popMenu(places.get(id)!.file.title, entries, by, () => tabs.get(tabs.has(id) ? id : inFront())!.button.focus());
+  }
+
+  /** A menu below something that was clicked. `after` comes after a choice. */
+  function popMenu(title: string, entries: readonly MenuEntry[], by: HTMLElement, after = () => {}): void {
+    closeMenu();
     const menu = element("div", "ws-menu", ...entries.map(([label, act]) => {
       const entry = element("button", "", label);
       entry.type = "button";
@@ -460,12 +501,12 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
       entry.addEventListener("click", () => {
         closeMenu();
         act!();
-        tabs.get(tabs.has(id) ? id : inFront())!.button.focus();
+        after();
       });
       return entry;
     }));
     menu.setAttribute("role", "menu");
-    menu.setAttribute("aria-label", places.get(id)!.file.title);
+    menu.setAttribute("aria-label", title);
     const around = node.getBoundingClientRect(), { left, bottom } = by.getBoundingClientRect();
     const outside = (event: Event) => { if (!menu.contains(event.target as Node)) closeMenu(); };
     menu.addEventListener("keydown", (event) => {
@@ -488,7 +529,7 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
     };
     addEventListener("pointerdown", outside, true);
     node.append(menu);
-    menu.style.top = `${bottom - around.top}px`;
+    menu.style.top = `${Math.max(4, Math.min(bottom - around.top, node.clientHeight - menu.offsetHeight - 4))}px`;
     menu.style.left = `${Math.max(4, Math.min(left - around.left, node.clientWidth - menu.offsetWidth - 4))}px`;
     menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
   }
@@ -535,7 +576,7 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
   }
 
   /** Where the file in front is: in the breadcrumbs and in the list. */
-  function showPlace({ file, folders: inside }: Place): void {
+  function showPlace({ file, folders: inside }: Place, unfold = true): void {
     const steps: (Node | string)[] = [];
     if (home) {
       const out = element("button", "ws-link", home.label);
@@ -552,6 +593,7 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
       if (id === file.id) row.setAttribute("aria-current", "page");
       else row.removeAttribute("aria-current");
     }
+    if (!unfold) return;
     for (const folder of inside) folders.get(folder)!(true);
     rows.get(file.id)!.row.scrollIntoView({ block: "nearest" });
   }
@@ -561,7 +603,70 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
     showDone(id);
   }
 
-  list.append(element("h2", "", project.title), listOf(project.files));
+  /** The list, and what it needs to change. Only a project with real names can be arranged, because others show their own titles. */
+  const arranger = files && project.names === "files" ? createArranger({
+    files, kinds, node, list, say, menu: (title, entries, by) => popMenu(title, entries, by),
+    open(path) {
+      showFiles(false, true);
+      const id = byPath.get(path)!;
+      show(id);
+      // It opens a moment later, and then gets the keyboard.
+      const tab = tabs.get(id)!;
+      tab.eager = true;
+    },
+    focus: (path) => (list.querySelector<HTMLElement>(`li[data-path="${CSS.escape(path)}"] > .ws-row`) ?? list.querySelector<HTMLElement>(".ws-row"))?.focus(),
+    unfold(folder) {
+      for (const [one, open] of folders) if (one.id !== undefined && folder.startsWith(one.id)) open(true);
+      keep();
+    },
+  }) : undefined;
+  const tree = element("div", "ws-tree");
+  function drawList(): void {
+    const { scrollTop } = list;
+    rows.clear();
+    folders.clear();
+    const fresh = listOf(project.files);
+    list.querySelector(":scope > ul")?.replaceWith(fresh);
+    if (!fresh.isConnected) tree.replaceWith(fresh);
+    for (const id of rows.keys()) showDone(id);
+    list.scrollTop = scrollTop;
+  }
+
+  /** Files have moved, or are new, or gone. Each tab stays with its file. */
+  const off = files?.on("arranged", () => {
+    const before = inFront();
+    ({ project, places, there, given, byPath } = readNow());
+    drawList();
+    for (const [id, tab] of [...tabs]) {
+      const file = places.get(id)?.file;
+      if (file) {
+        nameTab(tab, file);
+        if (!tab.view) continue;
+        if (tab.view.moved && tab.kind === kindOf(file, kinds)) tab.view.moved(file);
+        else {
+          tab.view.destroy();
+          delete tab.view;
+          tab.begun = false;
+        }
+        continue;
+      }
+      // Something always stays open.
+      if (allTabs(layout).length === 1) layout = opened(layout, there.find((one) => one.file.id !== id)!.file.id);
+      layout = closed(layout, id);
+      discard(id);
+    }
+    // Some were remembered, and were never shown.
+    for (const id of allTabs(layout)) if (!places.has(id)) layout = closed(layout, id);
+    if (layout.splits.length === 0) layout = opened(layout, there[0]!.file.id);
+    showTabs();
+    keep();
+    const now = places.get(inFront())!;
+    showPlace(now, false);
+    if (inFront() !== before) onShow?.({ file: now.file });
+  });
+
+  list.append(element("div", "ws-list-top", element("h2", "", project.title), ...(arranger?.buttons ?? [])), tree);
+  drawList();
   for (const { label, hint, icon: sign, onClick } of options.actions ?? []) {
     const row = element("button", "ws-row ws-action", icon(sign), element("span", "ws-name", label));
     row.type = "button";
@@ -569,7 +674,6 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
     row.addEventListener("click", () => onClick(node));
     list.append(row);
   }
-  for (const id of rows.keys()) showDone(id);
   parent.append(node);
   showFiles(!narrow());
   let wasNarrow = narrow(), hadRoom = room();
@@ -594,6 +698,7 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
     node, show, setProgress,
     get tabs() { return allTabs(layout); },
     destroy() {
+      off?.();
       closeMenu();
       watch.disconnect();
       clearTimeout(silence);

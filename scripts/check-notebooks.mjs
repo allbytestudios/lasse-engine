@@ -4,10 +4,11 @@
 // With `--project project.json` it checks all notebooks of a project, and that their ids and titles are the ones in its list.
 // It also runs their tests for the project's files. With `--finished folder`, which has the files that a learner changes as they are
 // in the end, these tests must pass with them, and must not pass with the files that the project starts with.
+// New files can be in that folder too. One that should be gone in the end is there without any text.
 // It runs the programs in them, so only use it for files that you trust.
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
@@ -25,14 +26,14 @@ if (files.length === 0 && !projectFile) {
   process.exit(2);
 }
 const { outputFiles } = await build({
-  stdin: { contents: 'export { checkNotebook, withoutBooks, withoutWords, wordsFrom } from "./packages/notebook/src/index"; export { nodeRunner } from "./packages/notebook/src/node"; export { placesIn, readProject, seenFrom } from "./packages/workspace/src/project";', resolveDir: process.cwd() },
+  stdin: { contents: 'export { checkNotebook, withoutBooks, withoutWords, wordsFrom } from "./packages/notebook/src/index"; export { nodeRunner } from "./packages/notebook/src/node"; export { placesIn, readProject, resolve } from "./packages/workspace/src/project";', resolveDir: process.cwd() },
   bundle: true, platform: "node", format: "esm", target: "node22", write: false, logLevel: "error",
   banner: { js: 'import { createRequire } from "node:module"; import { fileURLToPath as __path } from "node:url"; const require = createRequire(import.meta.url), __filename = __path(import.meta.url), __dirname = __path(new URL(".", import.meta.url));' },
 });
 const folder = await mkdtemp(join(tmpdir(), "notebooks-"));
 try {
   await writeFile(join(folder, "check.mjs"), outputFiles[0].text);
-  const { checkNotebook, nodeRunner, placesIn, readProject, seenFrom, withoutBooks, withoutWords, wordsFrom } = await import(pathToFileURL(join(folder, "check.mjs")).href);
+  const { checkNotebook, nodeRunner, placesIn, readProject, resolve, withoutBooks, withoutWords, wordsFrom } = await import(pathToFileURL(join(folder, "check.mjs")).href);
   const runner = nodeRunner();
   const words = wordsFile && wordsFrom(JSON.parse(await readFile(wordsFile, "utf8")));
   const books = booksFile && JSON.parse(await readFile(booksFile, "utf8"));
@@ -48,19 +49,24 @@ try {
       if (!files.includes(path)) files.push(path);
     }
   }
+  /** The files of the list that are really there, and those in the finished folder, which can have new ones. */
+  const there = [], changed = [];
+  for (const path of paths) await access(join(dirname(projectFile), path)).then(() => there.push(path), () => {});
+  if (finishedFolder) for (const one of await readdir(finishedFolder, { recursive: true, withFileTypes: true })) if (one.isFile()) changed.push(join(one.parentPath, one.name).slice(join(finishedFolder, sep).length).replaceAll(sep, "/"));
   for (const file of files) {
     const from = listed.get(file)?.path;
-    const openIn = (root) => async (path) => {
-      const there = seenFrom(from, path, paths);
-      if (there === undefined) return undefined;
-      try {
-        return (await readFile(join(root, there), "utf8")).replaceAll("\r\n", "\n");
-      } catch (error) {
-        if (error.code === "ENOENT") return undefined;
-        throw error;
-      }
+    /** The project's files for this notebook. Those in the later folders take the place of the ones before. */
+    const filesIn = (...roots) => {
+      const all = new Map(roots.flatMap(([root, paths]) => paths.map((path) => [path, join(root, path)])));
+      return {
+        // Seen from the notebook, or else from the project.
+        find: (path) => [resolve(from, path), path].find((one) => one !== undefined && all.has(one)),
+        open: async (path) => (all.has(path) ? (await readFile(all.get(path), "utf8")).replaceAll("\r\n", "\n") : undefined),
+        paths: () => [...all.keys()],
+      };
     };
-    const around = from === undefined ? {} : { file: openIn(dirname(projectFile)), ...(finishedFolder && { finished: openIn(finishedFolder) }) };
+    const start = [projectFile && dirname(projectFile), there];
+    const around = from === undefined ? {} : { files: filesIn(start), ...(finishedFolder && { finished: filesIn(start, [finishedFolder, changed]) }) };
     const { notebook, mistakes, unchecked } = await checkNotebook(await readFile(file, "utf8"), runner, around);
     if (words && notebook) for (const { line, word } of withoutWords(notebook, words)) mistakes.push({ line, message: `There is no explanation for \`${word}\`.` });
     if (books && notebook) mistakes.push(...withoutBooks(notebook, books));

@@ -2,6 +2,7 @@
 import { neededPrograms } from "@lasse-engine/studio/src/tools";
 import type { Notebook, Program } from "./file";
 import { fileTestsOf, programsOf } from "./programs";
+import type { Tested } from "./project";
 import type { Case } from "./test-cell";
 
 /** What is kept of a notebook. A project can store it wherever it likes. */
@@ -40,8 +41,8 @@ export interface Item {
   cases: Case[];
   /** Whether its test counts for the progress. */
   counts: boolean;
-  /** The project's file that is tested. */
-  file?: string;
+  /** What its test is for in the project. */
+  tested?: Tested;
   /** Its first line, for finding it in the notebook. */
   line: number;
 }
@@ -133,8 +134,8 @@ function itemsOf(notebook: Notebook): Item[] {
   };
   const byProgram = new Map<Program, Item>();
   const items: Item[] = [];
-  const tests = fileTestsOf(notebook).map(({ file, test, title, optional }): Item =>
-    ({ key: keyOf(title?.name ?? hash(test.source)), above: [], cases: test.cases, counts: !optional, file, line: test.line }));
+  const tests = fileTestsOf(notebook).map(({ tested, test, title, optional }): Item =>
+    ({ key: keyOf(title?.name ?? hash(test.source)), above: [], cases: test.cases, counts: !optional, tested, line: test.line }));
   for (const { program, title, optional, above, tests } of programsOf(notebook)) {
     const tested = tests.length > 0;
     const item: Item = {

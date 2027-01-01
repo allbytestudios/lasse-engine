@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { nodeRunner } from "./node";
-import { checkNotebook, readTest, runTest } from "./index";
+import { checkNotebook, readNotebook, readTest, runFileTest, runTest, writeNotebook, type TestFiles } from "./index";
 
 const runner = nodeRunner({ limit: 700 });
 const casesOf = (body: string) => readTest(body, 1, (line, message) => expect.fail(`${line}: ${message}`));
+/** A project with these files, all where the notebook thinks they are. */
+const filesOf = (texts: Record<string, string>): TestFiles => ({ find: (name) => (Object.hasOwn(texts, name) ? name : undefined), open: (path) => texts[path], paths: () => Object.keys(texts) });
 /** Tests one of these files. */
 const test = (files: Record<string, string>, path: string, body: string, options = {}) => runTest(runner, files[path]!, casesOf(body), { file: { path, open: (one) => files[one] }, ...options });
 
@@ -95,9 +97,46 @@ describe("a call that has to fail", () => {
   });
 });
 
+describe("a test that finds things in the project", () => {
+  const files = {
+    "battle/rules.ts": 'import { least } from "./least";\nexport function damageOf(strength: number, armor: number): number {\n  return Math.max(least, strength - armor);\n}\nfunction inside() {}',
+    "battle/least.ts": "export const least = 1;", "people.ts": "class Person { name = \"Owl\"; }\nconst first = new Person();\nexport { Person, first as owl };", "index.ts": 'export { damageOf } from "./battle/rules";\nexport * from "./people";', "a.scene": "{}",
+  };
+  const find = (names: string, body: string, texts: Record<string, string> = files, options = {}) => runFileTest(runner, { finds: names.split(", ") }, casesOf(body), filesOf(texts), options);
+
+  it("uses them wherever they are", async () => {
+    expect(await find("damageOf, Person, owl", "all\n  expect damageOf(7, 2) === 5\n  expect damageOf(1, 2) === 1\n  expect new Person().name === owl.name\n  calls Math.max", files, { types: true })).toMatchObject({ passed: true, cases: [{ name: "all" }] });
+    expect((await find("damageOf", "one\n  expect damageOf(7, 2) === 6"))!.cases[0]!.detail).toBe("This isn't true: `damageOf(7, 2) === 6`.");
+  });
+
+  it("says what is missing, hidden, or there twice", async () => {
+    const problem = async (names: string, more = {}) => (await find(names, "a\n  expect true", { ...files, ...more }))!.problem!.message;
+    expect(await problem("damageOf, healthAfter")).toBe("No file of the project has `healthAfter` yet.");
+    expect(await problem("inside")).toContain("`inside` is in battle/rules.ts, but other files can't use it yet.");
+    expect(await problem("damageOf", { "old.ts": "export const damageOf = 1;" })).toBe("`damageOf` is in more than one file: battle/rules.ts and old.ts. Keep only one of them.");
+  });
+
+  it("names the file of a mistake", async () => {
+    const wrong = { ...files, "battle/rules.ts": files["battle/rules.ts"].replace("strength - armor", 'strength - "2"') };
+    expect((await find("damageOf", "a\n  expect true", wrong, { types: true }))!.cases[0]!.detail).toMatch(/^There's one in battle\/rules\.ts, line 3: /);
+    const stops = { ...files, "battle/least.ts": "\nthrow new Error(\"no\");" };
+    expect((await find("damageOf", "a\n  expect true", stops))!.cases[0]!.detail).toBe("battle/least.ts, line 2: no");
+  });
+
+  it("is written in a notebook, and checked", async () => {
+    const notebook = (inside: string) => `---\njnote: 1\nid: a\ntitle: A\n---\n\n## One {#one}\n\n\`\`\`test find damageOf, owl\n${inside}\n\`\`\`\n`, good = notebook("works\n  expect damageOf(7, 2) === 5");
+    const { notebook: read, mistakes } = readNotebook(good);
+    expect([mistakes, writeNotebook(read!)]).toEqual([[], good]);
+    expect(readNotebook(notebook("a\n  given owl = 1\n  expect true")).mistakes.map(({ line, message }) => `${line} ${message}`)).toEqual(["11 A test that finds things in the project can't use `given`."]);
+    const start = filesOf({ "all.ts": "export const damageOf = (a: number, b: number) => a - b;\nexport const owl = 1;" });
+    const checked = await checkNotebook(good, runner, { files: start, finished: filesOf(files) });
+    expect([checked.mistakes, checked.unchecked.map(({ message }) => message)]).toEqual([[], [expect.stringContaining("already passes this test")]]);
+  });
+});
+
 it("says when only a type error keeps the first files from passing", async () => {
   const notebook = '---\njnote: 1\nid: a\ntitle: A\ntypes: yes\n---\n\n## One {#one}\n\n```test a.ts\none\n  expect one === 1\n```\n';
-  const { mistakes, unchecked } = await checkNotebook(notebook, runner, { file: () => 'export const one: string = 1;', finished: () => "export const one = 1;" });
+  const { mistakes, unchecked } = await checkNotebook(notebook, runner, { files: filesOf({ "a.ts": "export const one: string = 1;" }), finished: filesOf({ "a.ts": "export const one = 1;" }) });
   expect([mistakes, unchecked.map(({ message }) => message)]).toEqual([[], [expect.stringContaining("Only a type error keeps `a.ts`")]]);
 });
 
@@ -109,11 +148,11 @@ it("checks a notebook's tests against the project, at its start and when it is f
     const { mistakes, unchecked } = await checkNotebook(notebook, runner, options);
     return [mistakes, unchecked].map((all) => all.map(({ line, message }) => `${line} ${message}`));
   };
-  const file = (path: string) => start[path], finished = (path: string) => done[path];
-  expect(await check({ file, finished })).toEqual([[], []]);
+  const files = filesOf(start), finished = filesOf({ ...start, ...done });
+  expect(await check({ files, finished })).toEqual([[], []]);
   expect(await check()).toEqual([[], [expect.stringContaining("This test is for `rules.ts`")]]);
-  expect(await check({ file })).toEqual([[], [expect.stringContaining("doesn't pass this test yet")]]);
-  expect(await check({ file, finished: file })).toEqual([[expect.stringContaining("The finished `rules.ts` doesn't pass")], []]);
-  expect(await check({ file: (path: string) => done[path] ?? start[path], finished })).toEqual([[expect.stringContaining("already passes")], []]);
-  expect(await check({ file: () => undefined })).toEqual([[expect.stringContaining("no such file")], []]);
+  expect(await check({ files })).toEqual([[], [expect.stringContaining("doesn't pass this test yet")]]);
+  expect(await check({ files, finished: files })).toEqual([[expect.stringContaining("The finished `rules.ts` doesn't pass")], []]);
+  expect(await check({ files: finished, finished })).toEqual([[expect.stringContaining("already passes")], []]);
+  expect(await check({ files: filesOf({}) })).toEqual([[expect.stringContaining("no such file")], []]);
 });

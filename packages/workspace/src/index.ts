@@ -4,5 +4,5 @@ export { Bench } from "./bench";
 export { code, startAgain } from "./code";
 export { notebooks } from "./notebooks";
 export { scenes } from "./scenes";
-export { placesIn, ProjectError, readProject, resolve, type Place, type Project, type ProjectEntry, type ProjectFile, type ProjectFolder } from "./project";
+export { arrangedAs, placesIn, ProjectError, readProject, resolve, type Place, type Project, type ProjectEntry, type ProjectFile, type ProjectFolder } from "./project";
 export { forgetWorkspace, mountWorkspace, type Shown, type Workspace, type WorkspaceOptions } from "./workspace";

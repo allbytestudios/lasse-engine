@@ -7,6 +7,7 @@ export * from "./page";
 export * from "./markdown";
 export * from "./places";
 export * from "./programs";
+export * from "./project";
 export * from "./run";
 export { type Control, type OpenScene, type SceneCall, type SceneView, type Setting } from "./scenes";
 export type { Problem, ProgramResult, Value } from "./script";

@@ -47,6 +47,8 @@ export interface CodeBox {
   readonly node: HTMLElement;
   /** The code as it is now. Setting it can be undone with Ctrl+Z. */
   code: string;
+  /** What it is called for screen readers. */
+  label: string;
   /** Underlines a line, such as the one a program stopped at. The next edit removes it. */
   showProblem(problem?: { line?: number; message: string }): void;
   /** Underlines type errors, next to what is underlined already. The next edit removes them. */
@@ -74,7 +76,8 @@ const TYPE_ERROR = "jq-type-error";
  * where the code can't be read, and explanations of every word and sign (right-click, F1 or the buttons).
  */
 export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): CodeBox {
-  const { label, readOnly = false, words, read = (code: string) => compile(code) } = options;
+  let { label } = options;
+  const { readOnly = false, words, read = (code: string) => compile(code) } = options;
   const above = () => options.above?.() ?? [];
   const explain = (code: string, at: number) => words?.at(code, at, above().map((box) => box.code));
   const popup = createPopup(() => view.focus());
@@ -152,7 +155,7 @@ export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): Code
         javascript({ typescript: true }),
         oneDark,
         EditorView.lineWrapping,
-        EditorView.contentAttributes.of({ "aria-label": label }),
+        EditorView.contentAttributes.of(() => ({ "aria-label": label })),
         EditorView.domEventHandlers({
           contextmenu(event) {
             const { main } = view.state.selection;
@@ -238,6 +241,11 @@ export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): Code
     },
     set code(text: string) {
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+    },
+    get label() { return label; },
+    set label(text: string) {
+      label = text;
+      view.dispatch({});
     },
     showProblem,
     showTypes,

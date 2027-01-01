@@ -12,7 +12,7 @@ import type { WorkspaceOptions } from "./workspace";
 export type Words = Pick<CodeBoxOptions, "words">;
 
 /** The text of a file, with its mistakes underlined. Every change goes to the project's files at once. */
-export function mountText(place: HTMLElement, path: string, bench: Bench, options: Words & { onRun(): void }): FileView & { focus(): void } {
+export function mountText(place: HTMLElement, path: string, bench: Bench, options: Words & { onRun(): void }): FileView & { focus(): void; moved(file: { path?: string }): void } {
   const { files } = bench, source = files.textOf(path);
   const box = mountCodeBox(place, {
     ...options, code: source, label: `Code: ${path}`, bare: true,
@@ -31,6 +31,10 @@ export function mountText(place: HTMLElement, path: string, bench: Bench, option
   ];
   return {
     focus: () => box.focus(),
+    moved(file) {
+      path = file.path!;
+      box.label = `Code: ${path}`;
+    },
     goTo(at) {
       const { line } = placeIn(box.code, at), lines = box.code.split("\n");
       if (line === undefined) return false;
@@ -46,7 +50,8 @@ export function mountText(place: HTMLElement, path: string, bench: Bench, option
 }
 
 function codeTab(place: HTMLElement, bench: Bench, words: Words, { file, at, openBeside }: FileContext): FileView {
-  const { files } = bench, path = file.path!;
+  const { files } = bench;
+  let path = file.path!;
   const run = () => void bench.sceneFor(path).then((scene) => {
     openBeside(`/${scene}`);
     bench.ask(scene);
@@ -66,6 +71,11 @@ function codeTab(place: HTMLElement, bench: Bench, words: Words, { file, at, ope
   if (at !== undefined) text.goTo!(at);
   return {
     ...text,
+    moved(file) {
+      path = file.path!;
+      text.moved(file);
+      show();
+    },
     destroy() {
       for (const stop of off) stop();
       text.destroy();
@@ -77,14 +87,20 @@ function codeTab(place: HTMLElement, bench: Bench, words: Words, { file, at, ope
 export const startAgain = (bench: Bench): NonNullable<WorkspaceOptions["actions"]>[number] => ({
   label: "Start the project again", hint: "Bring back all files as they were at first", icon: Undo2,
   async onClick(node) {
-    const { files } = bench, changed = await files.allChanged(), place = element("div", "wa-dark");
+    const { files } = bench, { changed, moved, made, deleted, folders } = await files.differences(), place = element("div", "wa-dark");
     node.append(place);
-    const answer = changed.length === 0 ? await choose(place, "Start the project again", "No file is different from how it was at first.", []) : await choose(place, "Start the project again?", `This brings back the first version of ${changed.join(", ")}. Your changes to ${changed.length === 1 ? "it" : "them"} are lost.`, [{ value: "yes", label: "Start again", variant: "danger" }]);
+    const news = [
+      changed.length === 0 ? "" : `This brings back the first version of ${changed.join(", ")}. Your changes to ${changed.length === 1 ? "it" : "them"} are lost.`,
+      made.length === 0 ? "" : `${made.join(", ")} ${made.length === 1 ? "is" : "are"} deleted, because you made ${made.length === 1 ? "it" : "them"}.`,
+      deleted.length === 0 ? "" : `${deleted.join(", ")} ${deleted.length === 1 ? "comes" : "come"} back.`,
+      moved.length === 0 ? "" : `${moved.join(", ")} ${moved.length === 1 ? "goes" : "go"} back to ${moved.length === 1 ? "its first place" : "their first places"}.`,
+    ].filter(Boolean).join(" ");
+    const answer = news === "" && folders.length === 0 ? await choose(place, "Start the project again", "Nothing is different from how it was at first.", []) : await choose(place, "Start the project again?", news || "This removes the empty folders.", [{ value: "yes", label: "Start again", variant: "danger" }]);
     place.remove();
-    if (answer === "yes") for (const path of changed) files.reset(path);
+    if (answer === "yes") await files.startAgain();
   },
 });
 
 export const code = (bench: Bench, words: Words = {}): Kind[] => ([["code", ".ts", FileCode], ["data", ".json", Braces]] as const).map(([name, ending, icon]) => ({
-  name, ending, icon, open: async (place, _, context) => codeTab(place, bench, words, context),
+  name, ending, icon, ...(name === "data" && { fresh: () => "{\n}\n" }), open: async (place, _, context) => codeTab(place, bench, words, context),
 }));

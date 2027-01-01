@@ -1,4 +1,8 @@
 // What a project looks like: a title and a list of its files. Needs no page.
+import type { FileHere } from "@lasse-engine/player";
+import { lastOf, resolve } from "@lasse-engine/player/src/paths";
+
+export { resolve };
 
 export interface ProjectFile {
   /** Tabs, links and progress are kept under it, so it never changes, whatever happens to the title or the path. */
@@ -104,8 +108,8 @@ export function readProject(data: unknown): Project {
   return project;
 }
 
-/** The same files under their real names and in their real folders: folders first, and then by name. What has no path comes last, with its title. */
-export function byRealNames(project: Project): Project {
+/** The same files under their real names and in their real folders: folders first, and then by name. What has no path comes last, with its title. `empty` are folders that may have nothing in them. */
+export function byRealNames(project: Project, empty: readonly string[] = []): Project {
   const top: ProjectEntry[] = [], folders = new Map<string, ProjectEntry[]>([["", top]]);
   const folderAt = (path: string): ProjectEntry[] => {
     const known = folders.get(path);
@@ -122,10 +126,24 @@ export function byRealNames(project: Project): Project {
     const cut = file.path.lastIndexOf("/");
     folderAt(file.path.slice(0, Math.max(0, cut))).push({ ...file, title: file.path.slice(cut + 1) });
   }
+  for (const folder of empty) folderAt(folder.slice(0, -1));
   const isFolder = (entry: ProjectEntry) => Number("files" in entry);
   for (const files of folders.values()) files.sort((a, b) => isFolder(b) - isFolder(a) || a.title.localeCompare(b.title, "en", { numeric: true }));
   top.push(...all.filter(({ path }) => path === undefined));
   return { ...project, files: top };
+}
+
+/** The project with its files where they are now: moved, made and deleted. `files` is `Files.all`. */
+export function arrangedAs(project: Project, files: readonly FileHere[]): Project {
+  const now = new Map(files.map(({ key, path }) => [key, path]));
+  const walk = (entries: ProjectEntry[]): ProjectEntry[] => entries.flatMap((entry): ProjectEntry[] => {
+    if ("files" in entry) return [{ ...entry, files: walk(entry.files) }];
+    if (entry.path === undefined) return [entry];
+    const path = now.get(entry.path);
+    return path === undefined ? [] : [{ ...entry, path }];
+  });
+  const made = files.filter(({ key }) => key.startsWith("//")).map(({ key, path }) => ({ id: key, title: lastOf(path), path }));
+  return { ...project, files: [...walk(project.files), ...made] };
 }
 
 /** All files, in order. */
@@ -134,21 +152,6 @@ export function placesIn({ files }: Pick<Project, "files">): Place[] {
     entries.flatMap((entry) => ("files" in entry ? walk(entry.files, [...folders, entry]) : [{ file: entry, folders }]));
   return walk(files, []);
 }
-
-/** Where a link in the file `from` leads, such as "../maps.jnote" in "loops/while.jnote". Undefined when that is outside the project. */
-export function resolve(from: string, link: string): string | undefined {
-  if (link === "" || /^[a-z]+:|^\/|\\/i.test(link)) return undefined;
-  const parts = from.split("/").slice(0, -1);
-  for (const part of link.split("/")) {
-    if (part === "..") {
-      if (parts.pop() === undefined) return undefined;
-    } else if (part !== "." && part !== "") parts.push(part);
-  }
-  return parts.join("/");
-}
-
-/** The file that a notebook or a scene means with a path: seen from its own place, or else from the project. */
-export const seenFrom = (from: string, path: string, paths: readonly string[]): string | undefined => [resolve(from, path), path].find((one) => one !== undefined && paths.includes(one));
 
 function extra({ data }: Values, where: string): void {
   if (data !== undefined && !isObject(data)) throw new ProjectError(`${where}, data`, "expected { }");

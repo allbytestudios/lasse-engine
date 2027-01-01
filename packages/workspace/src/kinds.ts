@@ -21,6 +21,8 @@ export interface FileContext {
 export interface FileView {
   /** Shows a place in the file. Gives false when there is none with that name. */
   goTo?(at: string): boolean;
+  /** The file has another name or place now. Without this, it is opened again, which ends what runs in it. */
+  moved?(file: ProjectFile): void;
   /** Someone clicked its tab, so it gets the keyboard. */
   focus?(): void;
   destroy(): void;
@@ -33,6 +35,8 @@ export interface Kind {
   /** The files that it opens without being asked, such as ".jnote". */
   ending: string;
   icon: IconNode;
+  /** What a new file begins with. `name` is its name without the ending. Default nothing. */
+  fresh?(name: string): string;
   /** Shows the text of a file inside `place`. */
   open(place: HTMLElement, source: string, context: FileContext): Promise<FileView>;
 }

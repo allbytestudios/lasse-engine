@@ -48,7 +48,7 @@ export async function runProgram(runner: Runner, source: string, { above = [], s
 }
 
 /** Runs a program for every case, and says which ones pass. With `types`, it also may not have type errors. */
-export async function runTest(runner: Runner, source: string, cases: Case[], { above = [], signal, types = false, file, bits = true }: RunOptions & { types?: boolean; /** It is a file of a project, so it may export things and import others. */ file?: FilesAround } = {}): Promise<TestResult> {
+export async function runTest(runner: Runner, source: string, cases: Case[], { above = [], signal, types = false, file, bits = true, calls = callsIn(source) }: RunOptions & { types?: boolean; /** What the tested code calls. Default is what is in `source`. */ calls?: ReadonlySet<string>; /** It is a file of a project, so it may export things and import others. */ file?: FilesAround } = {}): Promise<TestResult> {
   const linked = file && await linkedFiles(source, file, { bits });
   if (linked && "error" in linked) return { passed: false, cases: [], problem: linked.error };
   const plain = toScript(source, above, { linked, bits });
@@ -60,7 +60,6 @@ export async function runTest(runner: Runner, source: string, cases: Case[], { a
 
   const ran = cases.filter(needsRun);
   const results = await runAll(runner, source, above, ran.map((one) => ({ ...changesOf(one), linked, bits })), signal);
-  const calls = callsIn(source);
   const outcomes = cases.map((one) => judge(one, ran.includes(one) ? results[ran.indexOf(one)] : undefined, lines, calls));
   const [first] = report?.problems ?? [];
   if (first) outcomes.unshift({ name: NO_TYPE_ERRORS, passed: false, given: [], expected: [], actual: [], detail: `There's one on line ${first.line}: ${first.message}` });

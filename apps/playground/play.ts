@@ -16,10 +16,10 @@ const texts: Record<string, string> = { "notes.jnote": notes, "rules.ts": rules,
 
 export async function mountPlay(page: HTMLElement): Promise<{ destroy(): void }> {
   const project = readProject(list), paths = placesIn(project).flatMap(({ file: { path } }) => path ?? []);
-  const files = new Files({ paths, load: async (path) => texts[path]!, store: await browserKeep<string>("files/play") }), bench = new Bench(files);
+  const files = await Files.start({ paths, load: async (path) => texts[path]!, store: await browserKeep<string>("files/play") }), bench = new Bench(files);
   page.replaceChildren();
   const workspace = mountWorkspace(page, {
-    project, remember: "play", load: ({ path }) => files.open(path!),
+    project, files, remember: "play", load: ({ path }) => files.open(path!),
     kinds: [notebooks({ store: await browserStore("play"), bench }), ...code(bench), scenes(bench)],
     actions: [startAgain(bench)],
     home: { label: "Playground", onClick: () => (location.hash = "") },

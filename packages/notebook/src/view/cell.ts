@@ -3,6 +3,7 @@ import { button, element, icon } from "@lasse-engine/studio/src/parts";
 import { explainError, type TypeProblem } from "@lasse-engine/studio/src/tools";
 import { Circle, CircleCheck, CircleX, Play, RotateCcw, Square } from "lucide";
 import { read } from "../read";
+import { runFileTest, type TestFiles } from "../project";
 import { runProgram, runTest, type CaseResult, type Runner } from "../run";
 import type { Problem } from "../script";
 import type { Item, Session } from "../session";
@@ -20,7 +21,7 @@ interface CellOptions {
   topics: Pick<CodeBoxOptions, "hasLesson" | "onTopic" | "topicLabel">;
   types: boolean;
   bits: boolean;
-  file?(path: string): string | undefined | Promise<string | undefined>;
+  files?: TestFiles;
   scenes?: OpenScene;
   findTypes(code: string): Promise<TypeProblem[] | undefined>;
   above(): ProgramAbove[];
@@ -45,19 +46,19 @@ export interface Cell {
 
 export function createCell(parent: HTMLElement, item: Item, options: CellOptions): Cell {
   const { session, runner, words } = options;
-  const isFile = item.file !== undefined;
+  const { tested } = item, names = !tested ? [] : "file" in tested ? [tested.file] : tested.finds;
   const code = element("div", "nb-code"), output = element("div", "nb-output"), test = element("div", "nb-test"), shownScenes = element("div", "nb-scenes");
   output.setAttribute("role", "status");
   const old = element("p", "nb-old", "Something has changed since this ran. Run it again to see the new result.");
   old.hidden = true;
 
-  const runButton = button({ icon: Play, label: isFile ? "Check" : "Run", hint: isFile ? "Run the tests" : "Run (Ctrl+Enter), or run and go on (Shift+Enter)", variant: "brand", onClick: () => void run() });
+  const runButton = button({ icon: Play, label: tested ? "Check" : "Run", hint: tested ? "Run the tests" : "Run (Ctrl+Enter), or run and go on (Shift+Enter)", variant: "brand", onClick: () => void run() });
   const stopButton = button({ icon: Square, label: "Stop", onClick: stop });
   const resetButton = button({ icon: RotateCcw, label: "Reset", hint: "Put the first code back. Ctrl+Z in the code undoes that", onClick: reset });
   stopButton.hidden = true;
-  const tools = element("div", "nb-tools", runButton, stopButton, ...(isFile ? [element("span", "nb-file", "Tests ", element("code", "", item.file!))] : [resetButton]));
+  const tools = element("div", "nb-tools", runButton, stopButton, ...(tested ? [element("span", "nb-file", "Tests ", ...names.flatMap((name, i) => [i === 0 ? "" : ", ", element("code", "", name)]))] : [resetButton]));
   const node = element("section", "nb-cell", code, tools, old, output, shownScenes, test);
-  node.setAttribute("aria-label", isFile ? `Test for ${item.file}` : "Program");
+  node.setAttribute("aria-label", tested ? `Test for ${names.join(", ")}` : "Program");
   parent.append(node);
 
   const box = item.program && mountCodeBox(code, {
@@ -104,24 +105,27 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
   }
 
   async function runNow(signal: AbortSignal, play: boolean): Promise<void> {
-    const source = isFile ? await options.file?.(item.file!) : box!.code;
-    if (source === undefined) {
-      output.replaceChildren(element("p", "nb-problem", "This test is for ", element("code", "", item.file!), ", and that file isn't here yet."));
+    const source = tested ? "" : box!.code;
+    const above = session.aboveOf(item);
+    const [result, outcome] = await Promise.all([
+      tested ? undefined : runProgram(runner, source, { above, signal, bits: options.bits }),
+      tested ? options.files && runFileTest(runner, tested, item.cases, options.files, { signal, types: options.types, bits: options.bits })
+        : item.cases.length > 0 ? runTest(runner, source, item.cases, { above, signal, types: options.types, bits: options.bits }) : undefined,
+    ]);
+    if (gone) return;
+    if (tested && !outcome) {
+      output.replaceChildren(element("p", "nb-problem", "This test is for ", element("code", "", names.join(", ")), "file" in tested ? ", and that file isn't here yet." : ", and there are no files here."));
       return;
     }
-    const above = session.aboveOf(item);
-    const [result, tested] = await Promise.all([
-      isFile ? undefined : runProgram(runner, source, { above, signal, bits: options.bits }),
-      item.cases.length > 0 ? runTest(runner, source, item.cases, { above, signal, types: options.types, bits: options.bits, ...(isFile && { file: { path: item.file!, open: (path) => options.file?.(path) } }) }) : undefined,
-    ]);
+    const inFile = outcome?.problem?.path, problemText = tested && inFile !== undefined ? (await options.files!.open(inFile)) ?? "" : source;
     if (gone) return;
     const isOld = box !== undefined && box.code !== source; // it was edited while it ran
     old.hidden = !isOld;
     const calls = result?.scenes ?? [];
-    const problem = result?.error ?? tested?.problem ?? (calls.length > 0 && !scenes ? { message: "This program shows a scene, and this page can't do that.", ...(calls[0]!.line && { line: calls[0]!.line }) } : undefined);
+    const problem = result?.error ?? outcome?.problem ?? (calls.length > 0 && !scenes ? { message: "This program shows a scene, and this page can't do that.", ...(calls[0]!.line && { line: calls[0]!.line }) } : undefined);
     output.replaceChildren(
       ...(result && result.output.length > 0 ? [element("pre", "", result.output.join("\n"))] : []),
-      ...(problem ? [showProblem(problem, source)] : []),
+      ...(problem ? [showProblem(problem, problemText)] : []),
       ...(result && !problem && result.output.length === 0 && calls.length === 0 ? [element("p", "nb-quiet", "It ran, and didn't print anything.")] : []),
     );
     if (!isOld) box?.showProblem(problem?.line ? { line: problem.line, message: (explainError(problem.message, lineOf(source, problem.line)) ?? problem.message).replaceAll("`", "") } : undefined);
@@ -131,9 +135,9 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
       output.append(showProblem(mistake, ""));
       if (mistake.line) box!.showProblem({ line: mistake.line, message: mistake.message });
     });
-    if (!tested || signal.aborted) return;
-    showCases(tested.cases);
-    if (tested.passed && session.pass(item)) options.onPass();
+    if (!outcome || signal.aborted) return;
+    showCases(outcome.cases);
+    if (outcome.passed && session.pass(item)) options.onPass();
   }
 
   function stop(): void {
@@ -198,7 +202,7 @@ const lineOf = (source: string, line = 1) => source.split("\n")[line - 1] ?? "";
 
 /** An error in plain words, with JavaScript's own message, because that is what people meet everywhere else. */
 function showProblem({ message, line, path }: Problem, source: string): HTMLElement {
-  const plain = explainError(message, path === undefined ? lineOf(source, line) : "");
+  const plain = explainError(message, lineOf(source, line));
   return element("div", "nb-problem",
     element("p", "", ...(line ? [element("strong", "", path === undefined ? `Line ${line}: ` : `${path}, line ${line}: `)] : []), ...inline(plain ?? message)),
     ...(plain ? [element("p", "nb-quiet", "JavaScript says: ", element("code", "", message))] : []));

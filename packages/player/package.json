@@ -6,6 +6,7 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "dependencies": {
+    "@codemirror/lang-javascript": "^6.2.5",
     "@lasse-engine/core": "0.1.0",
     "@lasse-engine/studio": "0.1.0",
     "@lasse-engine/world": "0.1.0"

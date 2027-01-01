@@ -13,7 +13,16 @@ export class Bench extends Emitter<{
   private readonly last = new Map<string, string>();
   private readonly wanted = new Set<string>();
 
-  constructor(readonly files: Files) { super(); }
+  constructor(readonly files: Files) {
+    super();
+    files.on("arranged", (moves) => {
+      const scenes = [...this.last.values()].map((scene) => (moves.has(scene) ? moves.get(scene) : scene));
+      this.last.clear();
+      for (const scene of scenes) if (scene !== undefined && files.paths.includes(scene)) this.last.set(folderOf(scene, files.paths), scene);
+      // It may be about a file that is somewhere else now.
+      if (this.mistake) this.show(undefined);
+    });
+  }
 
   /** The path of the scene that Run starts from this file: the last one that was played, or else the one where the game starts. */
   async sceneFor(path: string): Promise<string> {

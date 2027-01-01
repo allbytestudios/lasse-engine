@@ -5,6 +5,7 @@ import { readNotebook, type Mistake, type Notebook } from "./file";
 import { linksOf } from "./later";
 import { placeIn } from "./places";
 import { fileTestsOf, programsOf } from "./programs";
+import { runFileTest, type TestFiles } from "./project";
 import { NO_TYPE_ERRORS, runTest, type Runner, type TestResult } from "./run";
 import { isExpression, makesOnly } from "./script";
 import type { Case } from "./test-cell";
@@ -16,17 +17,14 @@ export interface CheckedNotebook {
   unchecked: Mistake[];
 }
 
-/** Gives a file of the project by the path that a test has for it. */
-type Open = (path: string) => string | undefined | Promise<string | undefined>;
-
 export interface CheckOptions {
   /** The files as the project starts with them. Without it, tests for files aren't checked. */
-  file?: Open;
-  /** The files as they are when everything is done. What isn't there is the same as at the start. */
-  finished?: Open;
+  files?: TestFiles;
+  /** The files as they are when everything is done. */
+  finished?: TestFiles;
 }
 
-export async function checkNotebook(source: string, runner: Runner, { file: start, finished }: CheckOptions = {}): Promise<CheckedNotebook> {
+export async function checkNotebook(source: string, runner: Runner, { files: start, finished }: CheckOptions = {}): Promise<CheckedNotebook> {
   const { notebook, mistakes } = readNotebook(source);
   if (!notebook) return { mistakes, unchecked: [] };
   const wrong = (line: number, message: string) => void mistakes.push({ line, message });
@@ -53,16 +51,15 @@ export async function checkNotebook(source: string, runner: Runner, { file: star
     if (solutions.length === 0 && !first!.passed) wrong(program.line, `This program doesn't pass its test, and there is no solution that shows how it can. ${why(first!)}`);
   }));
   const unchecked: Mistake[] = [], { types, bits } = notebook.about;
-  if (mistakes.length === 0 || !start) await Promise.all(files.map(async ({ file, test }) => {
-    const tryWith = async (open: Open) => {
-      const text = await open(file);
-      return text === undefined ? undefined : runTest(runner, text, test.cases, { types, bits, file: { path: file, open } });
-    };
-    if (!start) return void unchecked.push({ line: test.line, message: `This test is for \`${file}\`, a file of the project.` });
-    const first = await tryWith(start), last = finished && await tryWith(async (path) => (await finished(path)) ?? start(path));
+  if (mistakes.length === 0 || !start) await Promise.all(files.map(async ({ tested, test }) => {
+    const finds = "finds" in tested, file = finds ? tested.finds.join(", ") : tested.file;
+    if (!start) return void unchecked.push({ line: test.line, message: `This test is for \`${file}\`, ${finds ? "somewhere in" : "a file of"} the project.` });
+    const tryWith = (all: TestFiles) => runFileTest(runner, tested, test.cases, all, { types, bits });
+    const first = await tryWith(start), last = finished && await tryWith(finished);
     if (!first) return wrong(test.line, `This test is for \`${file}\`, and the project has no such file.`);
     if (last && !last.passed) wrong(test.line, `The finished \`${file}\` doesn't pass this test. ${why(last)}`);
-    if (last && first.passed) wrong(test.line, `\`${file}\` already passes this test, before anyone has changed it.`);
+    // What is only moved to another file worked before, too.
+    if (last && first.passed) (finds ? unchecked : mistakes).push({ line: test.line, message: `\`${file}\` already passes this test, before anyone has changed it.` });
     if (last?.passed && first.cases.length > 1 && first.cases.every(({ name, passed }) => passed === (name !== NO_TYPE_ERRORS))) {
       unchecked.push({ line: test.line, message: `Only a type error keeps \`${file}\` from passing this test at the start, and not one of the test's own cases. ${why(first)}` });
     }
@@ -75,7 +72,7 @@ export async function checkNotebook(source: string, runner: Runner, { file: star
       continue;
     }
     if (!start) continue;
-    const text = await start(file), isNotebook = file.endsWith(".jnote");
+    const path = start.find(file), text = path === undefined ? undefined : await start.open(path), isNotebook = file.endsWith(".jnote");
     // A lesson that isn't written yet is shown as plain text, and not as a link.
     if (text === undefined) (isNotebook ? unchecked : mistakes).push({ line, message: `This link leads to \`${file}\`, and the project has no such file.` });
     else if (name !== undefined && isNotebook) {

@@ -93,7 +93,8 @@ Markdown with a few additions, so that people and AI can read, write and compare
 | A program | A block marked `ts` |
 | A closed program | A block marked `ts closed`, with only functions and types. Programs below it can use them, but the page shows just the comment above each function and its first line. It can't have a test. **It isn't secret:** the code is in the file, so whoever looks for it finds it |
 | A test | A block marked `test`. It belongs to the nearest program above it, under the same title, that isn't a solution |
-| A test for a file of the project | A block marked `test rules/score.ts`. It needs no program above it. The file can import other files of the project, and a mistake in one of those is shown with its name and line. Packages can't be imported, only their types |
+| A test for a file of the project | A block marked `test rules/score.ts`. It needs no program above it. The file can import other files of the project, and a mistake in one of those is shown with its name and line. Packages can't be imported. When someone has moved the file, the test still finds it |
+| A test for things in the project, wherever they are | A block marked `test find addTax, addShipping`. It looks through all files for the one that exports each name, and says so when there is none, when `export` is missing, or when two files have it. It can't use `given` or `swap` |
 | A link to a file of the project | `[rules.ts](rules.ts#damageOf)`. In a project it opens beside the notebook, at what has that name in the file, or at a line: `#12`. A method is `#Battle.attack`, or `#attack` when only one thing has that name. The checker names links that lead nowhere |
 | A fold | From `::: Title` to `:::`, with text and code inside |
 | Something for later | From `::: Topic {later 205}` to `:::`: a marked box that is always open, about something that a later book explains. Only text, no programs. `{later}` when the book isn't decided yet |

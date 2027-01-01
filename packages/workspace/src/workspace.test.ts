@@ -2,7 +2,7 @@ import { FileText } from "lucide";
 import { describe, expect, it } from "vitest";
 import { kindOf, type Kind } from "./kinds";
 import { beside, closed, fitted, foldersOf, layoutOf, moved, opened, remembered, resized, type Layout } from "./layout";
-import { byRealNames, placesIn, readProject, resolve, type ProjectEntry } from "./project";
+import { arrangedAs, byRealNames, placesIn, readProject, resolve, type ProjectEntry } from "./project";
 
 const file = (id: string, more = {}) => ({ id, title: id.toUpperCase(), path: `${id}.txt`, ...more });
 const project = (files: unknown[], more = {}) => ({ project: 1, title: "Mine", files, ...more });
@@ -39,6 +39,14 @@ describe("a project", () => {
     expect(resolve("loops/while.jnote", "../maps/one.jnote")).toBe("maps/one.jnote");
     expect(resolve("while.jnote", "./for.jnote")).toBe("for.jnote");
     for (const outside of ["../for.jnote", "https://example.com/", "/for.jnote", "javascript:alert(1)", ""]) expect(resolve("while.jnote", outside)).toBeUndefined();
+  });
+
+  it("shows its files where they are now", () => {
+    const mine = readProject(project([file("a"), file("b"), { id: "c", title: "Later" }], { names: "files" }));
+    const now = arrangedAs(mine, [{ key: "a.txt", path: "x/y.txt" }, { key: "//1", path: "x/new.txt" }]);
+    expect(placesIn(now).map(({ file: { id, path } }) => [id, path])).toEqual([["a", "x/y.txt"], ["c", undefined], ["//1", "x/new.txt"]]);
+    const names = (entries: readonly ProjectEntry[]): unknown[] => entries.map((entry) => ("files" in entry ? [entry.title, names(entry.files)] : entry.title));
+    expect(names(byRealNames(now, ["empty/", "x/", "x/inner/"]).files)).toEqual([["empty", []], ["x", [["inner", []], "new.txt", "y.txt"]], "Later"]);
   });
 
   it("finds the view for a file by its ending, or by what the project says", () => {

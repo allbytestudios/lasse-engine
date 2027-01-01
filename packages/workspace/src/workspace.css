@@ -23,7 +23,17 @@
 .ws-body { position: relative; flex: 1; display: flex; min-height: 0; }
 .ws-files { flex: none; width: 280px; overflow-y: auto; padding: 8px 6px 24px; border-right: 1px solid var(--ws-line); background: var(--ws-low); font-size: 14px; }
 .ws[data-files="closed"] .ws-files { display: none; }
-.ws-files h2 { margin: 4px 8px 8px; font-size: 15px; line-height: 1.3; }
+.ws-list-top { display: flex; align-items: center; margin: 4px 0 8px 8px; }
+.ws-files h2 { flex: 1; margin: 0; font-size: 15px; line-height: 1.3; }
+.ws-files li { position: relative; }
+.ws-files [data-path] > .ws-row { padding-right: 32px; }
+.ws-row-more { position: absolute; top: 2px; right: 2px; opacity: 0; }
+.ws-files li:hover > .ws-row-more, .ws-row:focus-visible + .ws-row-more, .ws-row-more:focus-visible { opacity: 1; }
+.ws-files[data-over], .ws-files [data-over] { background: color-mix(in srgb, var(--ws-mark) 14%, transparent); border-radius: 4px; }
+.ws-naming { width: 100%; margin: 1px 0; padding: 4px 7px; border: 1px solid #8ab8ff; border-radius: 4px; background: #1e222a; color: #ffffff; font: inherit; }
+.ws-naming[aria-invalid="true"] { border-color: #ffa198; outline-color: #ffa198; }
+.ws-naming-problem { margin: 2px 8px 6px; color: #ffa198; font-size: 13px; }
+.ws-naming-problem:empty { display: none; }
 .ws-files ul { margin: 0; padding: 0; list-style: none; }
 .ws-action { margin-top: 12px; color: #aab2c0; }
 .ws-files ul ul { margin-left: 14px; }
@@ -47,7 +57,7 @@
 .ws-more { flex: none; margin: 0 4px; }
 .ws[data-one] .ws-more { display: none; }
 .ws-tab[data-before] { box-shadow: inset 3px 0 0 var(--ws-mark); }
-.ws-menu { position: absolute; z-index: 10; display: grid; min-width: 150px; padding: 4px; border: 1px solid var(--ws-line); border-radius: 6px; background: var(--ws-raised); box-shadow: 0 6px 20px #0008; }
+.ws-menu { position: absolute; z-index: 10; display: grid; min-width: 150px; max-height: calc(100% - 8px); overflow-y: auto; padding: 4px; border: 1px solid var(--ws-line); border-radius: 6px; background: var(--ws-raised); box-shadow: 0 6px 20px #0008; }
 .ws-menu button { padding: 7px 12px; border: 0; border-radius: 4px; background: none; color: inherit; text-align: left; cursor: pointer; }
 .ws-menu button:hover:enabled { background: #3a4150; }
 .ws-menu button:disabled { color: #7c8392; cursor: default; }
@@ -73,6 +83,8 @@
   .ws:not([data-one]) .ws-chooser { display: block; }
   .ws-crumbs li:has(> :is(.ws-project, .ws-middle)) { display: none; }
 }
+/* Where there is no mouse to show it. */
+@media (hover: none) { .ws-row-more { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ws-row[aria-expanded] > svg:first-child { transition: none; } }
 
 /* Code and running scenes. */

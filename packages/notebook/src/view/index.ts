@@ -18,6 +18,7 @@ import { inline, showText, type OpenLink, type ShowLater } from "./markdown";
 import "./notebook.css";
 
 export { mountCodeBox, type CodeBox, type CodeBoxOptions } from "./code-box";
+import type { TestFiles } from "../project";
 export type { Books } from "../later";
 export { wordsFrom, type Explained, type Words, type WordTexts } from "../words";
 
@@ -30,8 +31,8 @@ export interface NotebookOptions {
   words?: Words;
   /** The titles of the books that `{later 205}` names, by their number. */
   books?: Books;
-  /** Gives the code of a file of the project, for tests that name one. Undefined when there is no such file. */
-  file?(path: string): string | undefined | Promise<string | undefined>;
+  /** The files of the project, for tests that are about them. */
+  files?: TestFiles;
   /** Shows the scenes that programs ask for with `scene(…)`. Without it, a program that does so gets a message. */
   scenes?: OpenScene;
   /** Once at the start, and whenever a test passes for the first time. */
@@ -144,7 +145,7 @@ export async function mountNotebook(parent: HTMLElement, source: string, options
       shown.push(mountCodeBox(box, { code: outlineOf(part.code).text, label: "Closed functions", readOnly: true, bare: true, ...topics, above: () => above.map(boxOf), ...(options.words && { words: options.words }) }));
       return;
     }
-    if (part.kind === "test" && part.file === undefined) {
+    if (part.kind === "test" && !part.tested) {
       if (now) testsOf.get(now)!.push(part.source); // shown with its program, wherever it stands below it
       return;
     }
@@ -153,7 +154,7 @@ export async function mountNotebook(parent: HTMLElement, source: string, options
     else now = item;
     const cell = createCell(place, item, {
       session, runner, topics, types: about.types, bits: about.bits,
-      ...(options.words && { words: options.words }), ...(options.file && { file: options.file }), ...(options.scenes && { scenes: options.scenes }),
+      ...(options.words && { words: options.words }), ...(options.files && { files: options.files }), ...(options.scenes && { scenes: options.scenes }),
       findTypes: async (code) => {
         if ("error" in read(code, { bits: about.bits })) return undefined;
         return (await findTypeErrors({ source: code, above: sceneTypes(code, neededPrograms(code, session.aboveOf(item))) })).problems;

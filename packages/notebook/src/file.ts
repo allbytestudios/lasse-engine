@@ -1,5 +1,6 @@
 // Reads and writes `.jnote` files: Markdown with a few additions (docs/engine/NOTEBOOK.md, section 5). Needs no page.
 import { bookIn, wrongSigns } from "./later";
+import type { Tested } from "./project";
 import { readTest, type Case } from "./test-cell";
 
 /** The version of the format that this code writes, and the newest one it can read. */
@@ -45,7 +46,7 @@ export interface Title extends Place {
 }
 export interface Text extends Place { kind: "text"; markdown: string }
 export interface Program extends Place { kind: "program"; code: string; solution: boolean; /** Others can use its functions, but nobody sees how they work. */ closed?: true }
-export interface Test extends Place { kind: "test"; source: string; cases: Case[]; /** The project's file that it tests, instead of the program above it. */ file?: string }
+export interface Test extends Place { kind: "test"; source: string; cases: Case[]; /** What it tests in the project, instead of the program above it. */ tested?: Tested }
 export interface Fold extends Place { kind: "fold"; title: string; /** It is always open, and about something that this later book explains. Empty when the book isn't decided yet. */ later?: string; parts: Inside[]; /** Empty lines before its end. */ endGap: number }
 export type Inside = Text | Program | Test;
 export type Part = Title | Inside | Fold;
@@ -65,6 +66,8 @@ const KEYS = ["jnote", "id", "title", "goal", "license", "types", "released", "b
 const FENCE = /^(`{3,})(.*)$/;
 /** A file in the project: never one outside of it. */
 const FILE = /^test ([\w-]+(?:\/[\w-]+)*\.ts)$/;
+/** Things that are somewhere in the project. */
+const FIND = /^test find ([A-Za-z_$][\w$]*(?:, *[A-Za-z_$][\w$]*)*)$/;
 
 export function readNotebook(source: string): Reading {
   const lines = source.replace(/^\uFEFF/, "").replaceAll("\r\n", "\n").split("\n");
@@ -100,8 +103,13 @@ export function readNotebook(source: string): Reading {
       i = close;
       if (name === "ts" || name === "ts solution" || name === "ts closed") add({ kind: "program", ...place, code: inside, solution: name === "ts solution", ...(name === "ts closed" && { closed: true }) });
       else if (name === "test") add({ kind: "test", ...place, source: inside, cases: readTest(inside, line + 1, wrong) });
-      else if (FILE.test(name)) add({ kind: "test", ...place, source: inside, cases: readTest(inside, line + 1, wrong), file: FILE.exec(name)![1]! });
-      else if (name.startsWith("test ")) wrong(line, "After `test` comes a file of the project, such as `test game.ts` or `test rules/score.ts`.");
+      else if (FILE.test(name)) add({ kind: "test", ...place, source: inside, cases: readTest(inside, line + 1, wrong), tested: { file: FILE.exec(name)![1]! } });
+      else if (FIND.test(name)) {
+        const cases = readTest(inside, line + 1, wrong), finds = [...new Set(FIND.exec(name)![1]!.split(/, */))];
+        for (const { kind, line } of cases.flatMap(({ steps }) => steps)) if (kind === "given" || kind === "swap") wrong(line, `A test that finds things in the project can't use \`${kind}\`.`);
+        add({ kind: "test", ...place, source: inside, cases, tested: { finds } });
+      }
+      else if (name.startsWith("test ")) wrong(line, "After `test` comes a file of the project, such as `test rules/score.ts`, or what the test finds in the project, such as `test find addTax, addShipping`.");
       else wrong(line, `Blocks are marked \`ts\`, \`ts closed\`, \`ts solution\` or \`test\`, and this one has ${name ? `\`${name}\`` : "nothing"}.`);
       continue;
     }
@@ -226,7 +234,7 @@ function checkOrder({ parts }: Notebook, wrong: (line: number, message: string) 
         if (!hasTest) wrong(item.line, "This solution has no test above it, under the same title.");
       }
       if (item.kind !== "test") continue;
-      if (!hasProgram && item.file === undefined) wrong(item.line, "This test has no program above it, under the same title. A closed one can't have a test.");
+      if (!hasProgram && !item.tested) wrong(item.line, "This test has no program above it, under the same title. A closed one can't have a test.");
       if (title?.name === undefined && optionalFrom === Infinity) wrong(item.line, "This test counts, so the title above it needs a name that never changes, such as `{#total}`.");
       hasTest = true;
     }
@@ -246,7 +254,7 @@ export function writeNotebook({ top, parts }: Pick<Notebook, "top" | "parts">): 
     if (part.kind === "title") lines.push(part.source);
     if (part.kind === "text") lines.push(part.markdown);
     if (part.kind === "program") lines.push(block(part.solution ? "ts solution" : part.closed ? "ts closed" : "ts", part.code));
-    if (part.kind === "test") lines.push(block(part.file === undefined ? "test" : `test ${part.file}`, part.source));
+    if (part.kind === "test") lines.push(block(part.tested ? `test ${"file" in part.tested ? part.tested.file : `find ${part.tested.finds.join(", ")}`}` : "test", part.source));
     if (part.kind !== "fold") return;
     lines.push(`::: ${part.title}${part.later === undefined ? "" : part.later === "" ? " {later}" : ` {later ${part.later}}`}`);
     part.parts.forEach(write);
