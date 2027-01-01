@@ -663,6 +663,19 @@ async function showsTests() {
   await press("See the tests");
   await row("the middle is cell 4").waitFor();
   await shot("tests-list");
+
+  // A result that comes in while the mouse button is down redraws the guide, and the click still counts.
+  await write("turn.ts", turn);
+  await tests.getByRole("button", { name: /^nextPlayer \d of \d pass/ }).waitFor();
+  await write("turn.ts", turn.replace('return player === "X"', 'while (true); return player === "X" '));
+  await pane("Guide");
+  await corner.getByText("Testing 2 functions…").waitFor();
+  const box = await guide.getByRole("button", { name: "See the tests" }).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await corner.getByText(/^Testing/).waitFor({ state: "detached" });
+  await page.mouse.up();
+  await row("the middle is cell 4").waitFor();
   await press("Show or hide files");
   await page.setViewportSize({ width: 390, height: 844 });
   await shot("tests-phone");

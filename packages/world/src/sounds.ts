@@ -28,11 +28,13 @@ export class Sounds extends Emitter<{ play: Heard; music: Music | undefined }> {
   constructor(private readonly world: World) {
     super();
     for (const [name, file] of Object.entries(object(world.project.sounds ?? {}, "sounds"))) {
-      const where = `sound ${name}`, { group = "effects", volume = 1, ...rest } = object(file, where);
+      const where = `sound ${name}`, { group = "effects", volume = 1, speed = 1, ...rest } = object(file, where);
       only(rest, ["file"], where);
       text(rest.file, `${where}, file`);
       named(Object.fromEntries(soundGroups.map((known) => [known, known])), text(group, `${where}, group`), "group", where);
       if (number(volume, `${where}, volume`) < 0) throw new Error(`${where}: its volume can't be below 0`);
+      if (number(speed, `${where}, speed`) <= 0) throw new Error(`${where}: its speed has to be above 0`);
+      if (group === "music" && speed !== 1) throw new Error(`${where}: music always has its own speed`);
     }
   }
 

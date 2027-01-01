@@ -1,7 +1,7 @@
 import { Circle, CircleCheck, CircleX, ListChecks, LoaderCircle } from "lucide";
 import { STATUS_TEXT } from "./guide/panel";
 import type { Progress, Status } from "./progress";
-import { element, icon } from "./ui";
+import { element, icon, onceReleased } from "./ui";
 
 const ICONS: Record<Status, typeof Circle> = {
   blank: Circle, checking: LoaderCircle, unfinished: Circle, failing: CircleX, passing: CircleCheck,
@@ -25,7 +25,7 @@ export function createChecklist(progress: Progress, onOpen: (id: string) => void
     }));
     list.querySelectorAll("button")[focused]?.focus();
   };
-  progress.onChange(render);
+  progress.onChange(onceReleased(list, render));
   render();
   return element("section", "jq-section", title, list);
 }

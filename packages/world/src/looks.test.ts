@@ -222,6 +222,8 @@ describe("sound", () => {
     await expect(open([{ kind: "Sound" }])).rejects.toThrow("a Sound needs a sound");
     await expect(open([{ kind: "Sound", sound: "gong" }], { sounds })).rejects.toThrow('there is no sound "gong"');
     await expect(open([], { sounds: { wind: { file: "wind", group: "loud" as never } } })).rejects.toThrow('there is no group "loud"');
+    await expect(open([], { sounds: { wind: { file: "wind", speed: 0 } } })).rejects.toThrow("sound wind: its speed has to be above 0");
+    await expect(open([], { sounds: { theme: { file: "theme", group: "music", speed: 2 } } })).rejects.toThrow("music always has its own speed");
   });
 });
 

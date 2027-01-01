@@ -126,10 +126,11 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
         drawn.render();
         box?.draw();
         audio.setPaused(loop.paused);
-        audio.setLoops(world.sound.around.map(({ by, sound, volume, side }) => ({ key: by, name: fileOf(sound), volume, side, group: groupOf(sound) })));
+        audio.setLoops(world.sound.around.map(({ by, sound, volume, side }) => ({ key: by, name: fileOf(sound), volume, side, group: groupOf(sound), speed: speedOf(sound) })));
       },
     });
     const fileOf = (sound: string) => world.sound.file(sound).file, groupOf = (sound: string) => world.sound.file(sound).group ?? "effects";
+    const speedOf = (sound: string) => world.sound.file(sound).speed ?? 1;
     const playMusic = () => {
       const { music, leaving: fade } = world.sound;
       if (music) audio.playMusic(fileOf(music.sound), music.volume, { fade: music.fade, group: groupOf(music.sound) });
@@ -137,7 +138,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
     };
     playMusic();
     world.sound.on("music", playMusic);
-    world.sound.on("play", ({ sound, volume, side }) => audio.play(fileOf(sound), volume, { side, group: groupOf(sound) }));
+    world.sound.on("play", ({ sound, volume, side }) => audio.play(fileOf(sound), volume, { side, group: groupOf(sound), speed: speedOf(sound) }));
     // Browsers only allow sound once someone has done something.
     const unlock = () => audio.unlock();
     const hidden = () => { if (!loop.background) audio.setPaused(document.hidden || loop.paused); };

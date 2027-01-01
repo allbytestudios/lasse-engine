@@ -35,6 +35,8 @@ export interface SoundFile {
   group?: "music" | "effects" | "surroundings";
   /** 1 is as loud as it was recorded. */
   volume?: number;
+  /** 2 is twice as fast and an octave higher, 0.5 half as fast and an octave lower. Default 1. Music always has its own speed. */
+  speed?: number;
 }
 
 export type Values = Record<string, unknown>;

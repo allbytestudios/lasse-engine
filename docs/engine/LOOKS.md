@@ -37,7 +37,7 @@ What is drawn over what comes from the order in the file, and inside a `sorted` 
 
 ## 5. Sound
 
-A project names its sounds: `"sounds": { "wind": { "file": "wind", "group": "surroundings", "volume": 0.5 } }`. `showGame` gets the files themselves in `sounds`, like the pictures.
+A project names its sounds: `"sounds": { "wind": { "file": "wind", "group": "surroundings", "volume": 0.5 } }`. `showGame` gets the files themselves in `sounds`, like the pictures. With `"speed": 2` a sound is twice as fast and an octave higher.
 
 - `{ "kind": "Sound", "sound": "wind" }` goes on while the room is there. With `reach` it is loudest where the node is, comes from that side, and can't be heard further away.
 - `"music": true` makes it the music of the room. It fades over. The same music goes on in the next room, and so it does in a room without music.

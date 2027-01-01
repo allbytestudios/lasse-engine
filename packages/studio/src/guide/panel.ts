@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Code, ListChecks, Table } from "lucide";
 import { describe } from "../debug/recorder";
 import { imports, parts, type FunctionInfo } from "../outline";
 import type { Progress, Status } from "../progress";
-import { button, element } from "../ui";
+import { button, element, onceReleased } from "../ui";
 import { drawFlow, drawMap } from "./diagrams";
 import { richText } from "./text";
 
@@ -290,11 +290,11 @@ export function createGuide(options: GuideOptions) {
     node.querySelectorAll<HTMLDetailsElement>(".jq-hint").forEach((hint, i) => (hint.open = openHints[i] ?? false));
   }
 
-  progress.onChange(() => {
+  progress.onChange(onceReleased(node, () => {
     const { scrollTop } = node;
     render();
     node.scrollTop = scrollTop;
-  });
+  }));
   render();
 
   return { node, open };

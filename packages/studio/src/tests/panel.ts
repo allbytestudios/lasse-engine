@@ -7,7 +7,7 @@ import { STATUS_TEXT, type Page } from "../guide/panel";
 import { richText } from "../guide/text";
 import { parts, type FunctionInfo } from "../outline";
 import type { Progress } from "../progress";
-import { element, icon } from "../ui";
+import { element, icon, onceReleased } from "../ui";
 import { testCode } from "./code";
 
 interface TestsOptions {
@@ -154,7 +154,7 @@ export function createTests({ guide, functions, progress, onGuide }: TestsOption
     if (focused) node.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
   }
 
-  progress.onChange(render);
+  progress.onChange(onceReleased(node, render));
   render();
   return { node, open };
 }

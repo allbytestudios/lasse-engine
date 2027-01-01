@@ -8,6 +8,8 @@ export interface SoundOptions {
   side?: number;
   /** Which of the volumes in `setVolume` counts for it. Default "effects", and "music" for music. */
   group?: string;
+  /** 2 is twice as fast and an octave higher. Default 1. */
+  speed?: number;
 }
 
 /** A sound that goes on and on. `key` says which one it is from one call to the next. */
@@ -174,6 +176,7 @@ export class AudioPlayer {
     if (!this.context) return undefined; // destroyed while decoding
     const source = this.context.createBufferSource();
     source.buffer = buffer;
+    source.playbackRate.value = options.speed ?? 1;
     return { ...this.connect(source, volume, options), source, stop: () => source.stop() };
   }
 

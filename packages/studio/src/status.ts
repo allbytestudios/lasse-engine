@@ -2,7 +2,7 @@ import { CircleCheck, CircleX, LoaderCircle } from "lucide";
 import type { CheckerStatus } from "./checks/checker";
 import type { Place } from "./console";
 import type { Progress } from "./progress";
-import { element, icon } from "./ui";
+import { element, icon, onceReleased } from "./ui";
 
 /** The corner that tells whether the studio is still looking at the code. */
 export function createStatus(progress: Progress, onGoTo: (place: Place) => void, onTests: () => void) {
@@ -40,13 +40,14 @@ export function createStatus(progress: Progress, onGoTo: (place: Place) => void,
     node.toggleAttribute("data-busy", waiting || testing > 0);
   }
 
-  progress.onChange(render);
+  const redraw = onceReleased(node, render);
+  progress.onChange(redraw);
   render();
   return {
     node,
     show(next: CheckerStatus) {
       status = next;
-      render();
+      redraw();
     },
   };
 }

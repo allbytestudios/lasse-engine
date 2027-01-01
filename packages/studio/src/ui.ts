@@ -18,6 +18,35 @@ export function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/**
+ * For news that redraws what is in `node`. While someone holds a button or a finger down in it, that waits: a click only counts when what was pressed is still there.
+ */
+export function onceReleased(node: HTMLElement, draw: () => void): () => void {
+  let held = false, late = false, timer: ReturnType<typeof setTimeout> | undefined;
+  node.addEventListener("pointerdown", ({ button }) => {
+    if (button !== 0) return;
+    clearTimeout(timer);
+    held = true;
+    const end = () => {
+      removeEventListener("pointerup", end, true);
+      removeEventListener("pointercancel", end, true);
+      clearTimeout(timer);
+      // The click comes a moment after the release.
+      timer = setTimeout(() => {
+        held = false;
+        if (late) draw();
+        late = false;
+      }, 50);
+    };
+    addEventListener("pointerup", end, true);
+    addEventListener("pointercancel", end, true);
+  }, true);
+  return () => {
+    if (held) late = true;
+    else draw();
+  };
+}
+
 export function icon(node: IconNode, label?: string): SVGElement {
   const svg = createElement(node, { width: 16, height: 16 });
   if (label) {
