@@ -46,6 +46,8 @@ export interface Layer {
   /** Draws `count` pictures from back to front. Each is nine numbers: sheet, cell, x, y, the scale each way (below 0 for a mirrored one), how far it is turned in degrees, how much can be seen (0 to 1), and a color to multiply with. */
   /** A row with the sheet -1 isn't a picture: its cell is a number that `piecesOf` knows. As long as that gives the same list, nothing is made again. */
   draw(rows: Float64Array, count: number, piecesOf?: (cell: number) => readonly Piece[]): void;
+  /** Whether it looks different since this was asked last. Drawing the same again costs as much as drawing something new. */
+  changed(): boolean;
   /** Gives a sheet its picture, or takes it away. The memory is free once no sheet uses the picture. */
   setPicture(sheet: number, picture: HTMLCanvasElement | undefined): void;
   /** How large one cell of a sheet is in its own size, and its point that is put at a place. Only known while it has its picture. */
@@ -77,14 +79,25 @@ export interface Renderer {
   destroy(): void;
 }
 
+let without: boolean | undefined;
+/** Whether the processor does the work of a graphics card on this computer. Browsers say so by its name. */
+function drawsWithoutCard(): boolean {
+  if (without !== undefined) return without;
+  const context = document.createElement("canvas").getContext("webgl"), names = context?.getExtension("WEBGL_debug_renderer_info");
+  without = names ? /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(context!.getParameter(names.UNMASKED_RENDERER_WEBGL))) : false;
+  context?.getExtension("WEBGL_lose_context")?.loseContext();
+  return without;
+}
+
 export async function createRenderer(options: RendererOptions): Promise<Renderer> {
-  const app = new Application();
+  const app = new Application(), slow = drawsWithoutCard();
   await app.init({
     width: options.width,
     height: options.height,
     background: options.background,
-    antialias: true,
-    resolution: Math.max(2, window.devicePixelRatio),
+    // Without a graphics card the processor works out each point, and four times as many would leave no time for the game.
+    antialias: !slow,
+    resolution: slow ? 1 : Math.max(2, window.devicePixelRatio),
     preference: "webgl",
     autoStart: false,
     sharedTicker: false,
@@ -166,8 +179,19 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
       const drawnPieces = new Map<string, Pieces>();
       // Sprites are used again for whatever is drawn next, so none are made while a game is running.
       const sprites: Sprite[] = [];
+      let before = new Float64Array(), different = true, seen = "";
       return {
+        changed() {
+          const now = different;
+          different = false;
+          return now;
+        },
         draw(rows, count, piecesOf) {
+          const size = count * 9;
+          if (before.length !== size) different = true;
+          for (let i = 0; i < size && !different; i++) different = before[i] !== rows[i];
+          // A copy, because the same list is filled again for the next picture.
+          if (different) before = rows.slice(0, size);
           while (sprites.length < count) sprites.push(world.addChild(new Sprite({ zIndex: sprites.length })));
           const used = new Map<number, number>(), now = new Set<Pieces>();
           for (const [i, sprite] of sprites.entries()) {
@@ -179,7 +203,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
               let made = drawnPieces.get(key);
               if (!made) drawnPieces.set(key, (made = new Pieces(world)));
               now.add(made);
-              made.show(piecesOf?.(cell) ?? [], i, app.renderer.resolution * rows[at + 5]! * zoomed);
+              if (made.show(piecesOf?.(cell) ?? [], i, app.renderer.resolution * rows[at + 5]! * zoomed)) different = true;
               made.node.position.set(rows[at + 2]!, rows[at + 3]!);
               made.node.scale.set(rows[at + 5]!);
               made.node.angle = rows[at + 6]!;
@@ -204,6 +228,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
         setPicture(sheet, picture) {
           const before = looks[sheet];
           if (before?.picture === picture) return;
+          different = true;
           looks[sheet] = cellsOf({ ...sheets[sheet]!, picture });
           if (!before) return;
           for (const sprite of sprites) if (before.cells.includes(sprite.texture)) sprite.texture = Texture.EMPTY;
@@ -221,6 +246,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
         },
         lookAt(x, y, zoom) {
           zoomed = zoom;
+          if (seen !== (seen = `${x} ${y} ${zoom}`)) different = true;
           world.scale.set(zoom);
           world.position.set(options.width / 2 - x * zoom, options.height / 2 - y * zoom);
         },
@@ -257,13 +283,17 @@ class Pieces {
     this.node.addChild(this.boxes);
   }
 
-  /** `detail` is how many pixels of the screen one unit has, so that letters are sharp at any size. */
-  show(pieces: readonly Piece[], row: number, detail: number): void {
+  /** `detail` is how many pixels of the screen one unit has, so that letters are sharp at any size. Says whether anything is different now. */
+  show(pieces: readonly Piece[], row: number, detail: number): boolean {
     if (this.node.zIndex !== row) this.node.zIndex = row;
     // Not for every small step of a zoom, because each makes the letters again.
     const sharp = Math.min(8, Math.max(1, Math.ceil(detail)));
-    for (const one of this.words) if (one.resolution !== sharp) one.resolution = sharp;
-    if (pieces === this.shown) return;
+    let changed = false;
+    for (const one of this.words) if (one.resolution !== sharp) {
+      one.resolution = sharp;
+      changed = true;
+    }
+    if (pieces === this.shown) return changed;
     this.shown = pieces;
     this.boxes.clear();
     let count = 0;
@@ -284,6 +314,7 @@ class Pieces {
       one.position.set(x, y);
     }
     for (const one of this.words.splice(count)) one.destroy();
+    return true;
   }
 }
 

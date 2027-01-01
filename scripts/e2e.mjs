@@ -22,6 +22,17 @@ const PORT = Number(process.env.E2E_PORT ?? 4173), SITE = `http://localhost:${PO
 const server = await preview({ root: "apps/playground", preview: { port: PORT, strictPort: true } });
 const browser = await chromium.launch({ channel: "msedge", args: process.env.E2E_SOFTWARE ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : [] });
 
+/** What draws the pictures. Without this line, nobody notices that a computer has a graphics card and the browser doesn't use it. */
+async function namesTheCard() {
+  const page = await browser.newPage();
+  const name = await page.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2"), more = gl?.getExtension("WEBGL_debug_renderer_info");
+    return gl ? String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : "nothing: there is no WebGL";
+  });
+  await page.close();
+  console.log(`${/swiftshader|llvmpipe|basic render/i.test(name) ? "drawn WITHOUT a graphics card, by" : "drawn by"} ${name}`);
+}
+
 /** Where something is, once it has stayed there for a moment. On a slow computer, the page may still be settling. */
 async function settled(locator) {
   let last;
@@ -219,7 +230,7 @@ async function opensFiles() {
   await write("display.ts", (await source("functions/display.ts")).replace('"Draw!"', '"Nobody wins!"'));
   await press("Games");
   await page.getByRole("heading", { name: "Tic-tac-toe" }).waitFor();
-  assert.equal(await page.locator("iframe[title=Game]").count(), 0);
+  await page.locator("iframe[title=Game]").waitFor({ state: "detached" });
   await page.waitForTimeout(300);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/games.png` });
   await press("Open");
@@ -1955,6 +1966,25 @@ async function walksInARoom() {
   assert.ok(right.x > start.x + 20 && right.y === start.y, "walks right");
   assert.deepEqual([right.facing, right.moving], ["right", true]);
   assert.equal((await walker()).moving, false, "stops when the key is let go");
+  // While nothing changes, nothing is drawn. Without a graphics card, drawing takes most of the computer's time.
+  const draws = (still) => page.evaluate(async (still) => {
+    const { prototype } = WebGL2RenderingContext, before = prototype.drawElements, { loop, world } = window.room;
+    let count = 0;
+    prototype.drawElements = function (...given) { count++; return before.apply(this, given); };
+    loop.pause();
+    for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame);
+    count = 0;
+    for (let i = 0; i < 10; i++) {
+      if (!still) world.player.x += i % 2 ? 1 : -1;
+      if (!still) loop.stepOnce();
+      await new Promise(requestAnimationFrame);
+    }
+    prototype.drawElements = before;
+    loop.resume();
+    return count;
+  }, still);
+  assert.equal(await draws(true), 0, "a picture that stays the same isn't drawn again");
+  assert.ok((await draws(false)) > 0, "a change is drawn");
   const box = await page.locator("canvas").boundingBox();
   assert.deepEqual([box.width, box.height], [800, 600]);
   await shot("room");
@@ -2086,6 +2116,11 @@ async function changesAGame() {
     await page.keyboard.insertText(text);
   };
   const active = () => scene.locator(".player").evaluate((node) => node.hasAttribute("data-active"));
+  /** The scene tells the page by a message that it lost the keys, and on a slow computer that takes a moment. */
+  const quiet = async (what = "the scene let the keys go") => {
+    for (let i = 0; i < 60 && (await active()); i++) await page.waitForTimeout(50);
+    assert.equal(await active(), false, what);
+  };
   /** Taps the bear, which is at 120, 0 from the middle of 640 by 400. */
   const tap = async () => {
     const box = await settled(picture);
@@ -2106,7 +2141,7 @@ async function changesAGame() {
   // Nothing changes while someone types, but the scene says that it is older than the code.
   const size = await settled(picture);
   await write("rules.ts", rules("return strength * 2;"));
-  assert.equal(await active(), false, "the code has the keys");
+  await quiet("the code has the keys");
   await scene.getByText("rules.ts has changed since this run").waitFor();
   assert.deepEqual(await settled(picture), size, "the scene stays where it is");
   await tap();
@@ -2124,7 +2159,7 @@ async function changesAGame() {
   // Escape gives the keys back to where they were.
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => document.activeElement.classList.contains("cm-content"));
-  assert.equal(await active(), false);
+  await quiet();
 
   // Code that can't be read: the scene before it goes on, and both sides name the line.
   await write("rules.ts", rules("return strength - ;"));
@@ -2175,7 +2210,7 @@ async function changesAGame() {
   const box = await settled(bear.frameLocator("iframe").locator("canvas"));
   await bear.frameLocator("iframe").locator("canvas").click({ position: { x: box.width / 2, y: box.height / 2 } });
   await bear.getByRole("log").getByText("The bear has 15 health left.").waitFor();
-  assert.equal(await active(), false, "only one scene has the keys");
+  await quiet("only one scene has the keys");
   // Its file can be changed here.
   await bear.getByRole("button", { name: "File" }).click();
   await write("bear.scene", '{ "children": [], "scripts": { "Enemi": {} } }');
@@ -2350,6 +2385,8 @@ async function triesScenesInANotebook() {
 
   await page.setViewportSize({ width: 375, height: 700 });
   assert.equal(await notes.evaluate((node) => node.scrollWidth <= node.clientWidth), true, "nothing scrolls sideways");
+  // The page needs a moment to arrange itself anew.
+  for (let i = 0; i < 20 && !(await fits()); i++) await page.waitForTimeout(50);
   assert.equal(await fits(), true, "controls fit on a phone");
   await shot("notebook-scene-narrow");
   assert.deepEqual(errors, []);
@@ -2980,6 +3017,7 @@ try {
   const parts = [playsByProgram, looksAtNodes, arrangesFiles, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
+  await namesTheCard();
   // A few at a time, to go easy on memory.
   const next = async () => {
     for (let part = parts.shift(); part; part = parts.shift()) {

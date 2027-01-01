@@ -23,6 +23,8 @@ export interface GameView {
   readonly loaded: boolean;
   /** For tools: how large one cell of a sheet is, once its picture is there. */
   readonly cellOf: CellOf;
+  /** What is on the screen now, as the address of a PNG. */
+  picture(): string;
   destroy(): void;
 }
 
@@ -116,7 +118,8 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       letGo();
     });
     const drawn = renderer, shade = renderer.cover(screen.background), curtain = renderer.cover(screen.background);
-    let broken = false;
+    let broken = false, dark = "";
+    canvas.addEventListener("webglcontextrestored", () => (dark = ""));
     /** After a mistake nothing goes on, because the rest of that step is missing. */
     const guarded = <In extends unknown[]>(run: (...given: In) => void) => onError === undefined ? run : (...given: In) => {
       if (broken) return;
@@ -153,7 +156,10 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
         shade.color = world.stage.screen.color;
         shade.alpha = world.stage.screen.alpha;
         curtain.alpha = world.fade;
-        drawn.render();
+        // Most pictures of a game that waits for the player are the same as the one before.
+        const over = `${shade.color} ${shade.alpha} ${curtain.alpha}`, changed = layer.changed();
+        if (changed || over !== dark) drawn.render();
+        dark = over;
         box?.draw();
         buttons?.draw();
         audio.setPaused(loop.paused);
@@ -186,6 +192,12 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
     loop.start();
     return {
       world, loop, audio, hands, canvas,
+      picture: () => {
+        // Only right after drawing is there something to read.
+        dark = "";
+        loop.advance(0);
+        return canvas.toDataURL("image/png");
+      },
       get loaded() { return loaded; },
       cellOf: (sheet) => layer.cellOf(world.sheets.indexOf(sheet)),
       destroy() {

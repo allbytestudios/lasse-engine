@@ -17,11 +17,7 @@ export function connectGame(view: GameView, { relay = "http://127.0.0.1:8170", b
     build,
     clock: { get paused() { return loop.paused; }, get speed() { return loop.speed; }, set speed(speed) { loop.speed = speed; }, pause: () => loop.pause(), resume: () => loop.resume() },
     save: () => world.save(),
-    picture: () => {
-      // Only right after drawing is there something to read.
-      loop.advance(0);
-      return view.canvas.toDataURL("image/png");
-    },
+    picture: () => view.picture(),
   };
   const send = (path: string, data: object) => fetch(`${relay}/game/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }).catch(() => {});
   const calls = new EventSource(`${relay}/game/calls`);
