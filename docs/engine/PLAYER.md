@@ -42,7 +42,7 @@ The camera in the fewest scenes inside each other moves the picture, so a room's
 ## 6. Showing it on a page
 
 ```ts
-const files = await Files.start({ paths, load: (path) => …, store: await browserKeep("files/my-project") });
+const files = await Files.start({ paths, given: givenIn(project), load: (path) => …, store: await browserKeep("files/my-project") });
 const bench = new Bench(files);
 mountWorkspace(parent, { project, files, load: ({ path }) => files.open(path), kinds: [notebooks({ store, bench }), ...code(bench), scenes(bench)] });
 ```

@@ -45,6 +45,11 @@
 .ws-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ws-number, .ws-note, .ws-done { color: var(--ws-quiet); }
 .ws-note, .ws-done { flex: none; font-size: 13px; }
+/* Ready-made files are quieter, so the others stand out. */
+.ws-row[data-given] > .ws-name, .ws-tab[data-given] .ws-tab-name { color: #aab2c0; }
+.ws-lock-sign { flex: none; align-self: center; color: var(--ws-quiet); line-height: 0; }
+.ws-tab-name > .ws-lock-sign { margin-left: 6px; }
+.ws-lock-sign svg { width: 14px; height: 14px; }
 .ws-all { color: var(--ws-right); }
 .ws-missing { color: var(--ws-quiet); padding-left: 31px; }
 
@@ -91,6 +96,10 @@
 .ws-column { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .ws-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--ws-line); }
 .ws-bar p { margin: 0 4px; }
+.ws-lock { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ws-given { display: flex; align-items: center; gap: 6px; color: #aab2c0; }
+.ws-given svg { width: 16px; height: 16px; }
+.ws-given[data-loud] { color: var(--ws-mark); }
 /* Both share one line that is always there, so the scene keeps its size when the news comes. */
 .ws-news-line { flex: 1 1 100%; display: flex; gap: 8px; min-width: 0; height: 1.45em; overflow: hidden; white-space: nowrap; }
 .ws-bar .ws-about { flex: none; color: var(--ws-quiet); }

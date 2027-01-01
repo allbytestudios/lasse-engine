@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { kindOf, type Kind } from "./kinds";
 import { beside, closed, fitted, foldersOf, layoutOf, moved, opened, remembered, resized, type Layout } from "./layout";
 import { branchesOf } from "./nodes";
-import { arrangedAs, byRealNames, placesIn, readProject, resolve, type ProjectEntry } from "./project";
+import { arrangedAs, byRealNames, givenIn, placesIn, readProject, resolve, type ProjectEntry } from "./project";
 
 const file = (id: string, more = {}) => ({ id, title: id.toUpperCase(), path: `${id}.txt`, ...more });
 const project = (files: unknown[], more = {}) => ({ project: 1, title: "Mine", files, ...more });
@@ -31,6 +31,12 @@ describe("a project", () => {
     expect(wrong(project([file("a", { titel: "x" })]))).toThrow('files, A: "titel" is not something it has');
     expect(wrong(project([{ id: "a" }]))).toThrow("files, 1, title: expected a text");
     expect(wrong(project([file("a"), { id: "b", title: "B" }], { open: ["b"] }))).toThrow('open: there is no file with the id "b"');
+  });
+
+  it("says which files are ready-made, where the nearest mark counts", () => {
+    const read = (files: unknown[]) => givenIn(readProject(project(files)));
+    expect(read([file("a"), file("b", { given: true }), { title: "F", given: true, files: [file("c"), file("d", { given: false }), { title: "G", files: [file("e")] }, { id: "f", title: "Later" }] }])).toEqual(["b.txt", "c.txt", "e.txt"]);
+    expect(() => read([file("a", { given: "yes" })])).toThrow('files, A, given: expected true or false, not "yes"');
   });
 
   it("keeps what the page around it wants to know, and what it opens itself", () => {

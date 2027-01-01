@@ -29,6 +29,7 @@ One list, `project.json`. `readProject` checks it, and every mistake says where 
 - `data` can be on a file, a folder and the project. The page keeps there what it wants to know itself, such as which file is the last one of a chapter. The frame never looks at it. Any other unknown name is a mistake, so that typing errors are noticed.
 - Folders can be in folders. With an `id`, which no file or other folder has, the frame remembers whether they are open. They are only for showing; `path` says where a file really is, and links between files use that.
 - **`"names": "files"`** shows the files as VS Code does: real names with their endings, in their real folders, folders first and then by name, in the list and on the tabs. `title` and `number` then only matter to the page around it, which gets them in `onShow`. Without it, the list shows the titles in the order of `files`, which is right for a book.
+- **`"given": true`** on a file or a folder says that it is ready-made (section 4). A folder counts for everything in it, and the nearest mark counts, so `"given": false` makes an exception.
 - `number` is only shown. The frame doesn't count.
 - The ending of the path decides which view opens a file. `kind` says it for a file where that isn't enough.
 - `open` is for someone who comes for the first time. A list for each split puts files next to each other: `[["lesson"], ["rules", "field"]]`.
@@ -104,11 +105,24 @@ With `files` (`PLAYER.md`), and `"names": "files"`, people can arrange the proje
 
 Not yet: undoing a single move or deletion, moving several files at once, pictures and sounds as files, and hints about the structure.
 
-## 4. A new kind of tab
+## 4. Ready-made files
+
+A project can come with files that aren't someone's task. They can be read, selected, copied and run, and the files that are someone's own stand out from them.
+
+- In the list and on the tabs they are quieter, with a small lock. A folder has the lock when everything in it is ready-made.
+- They can't be changed, renamed, moved or deleted by accident. Typing only says why nothing happens. When a file that they name moves, they are still repaired.
+- **Edit anyway**, above the text and in the file's menu, unlocks one file. It is remembered. **Start again** brings back the ready-made version and locks it.
+- Someone who changed a file before the project marked it keeps their version, unlocked.
+- New files can be made anywhere.
+- Mark code, data and scenes. A notebook is for writing in, and the mark only keeps it from being moved or deleted.
+
+The page passes the marks on: `Files.start({ paths, given: givenIn(project), … })`. Forgetting it is an error. The lock is against accidents, and isn't protection.
+
+## 5. A new kind of tab
 
 A `Kind` has a name, the ending of its files, an icon, and `open(place, source, context)`. That is all the frame knows about it, so a new kind doesn't change the frame. `notebooks.ts` is the example.
 
-## 5. Next steps
+## 6. Next steps
 
 1. Folding headings, and collapsing all of them, in notebooks.
 2. Editing scenes and pictures by eye: the editor in `packages/editor` has a frame and a project file of its own today. This is the largest part.

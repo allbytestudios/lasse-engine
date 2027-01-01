@@ -77,11 +77,12 @@ describe("files that move", () => {
 
 describe("the files of a project", () => {
   const original: Record<string, string> = { "rules.ts": "export const a = 1;", "fight.ts": 'import { a } from "./rules";', "animals/bear.scene": "{}", "field.scene": '{ "children": [{ "scene": "animals/bear" }] }', "lessons/one.jnote": "" };
-  const start = async (kept = new Map<string, string>(), texts = original) => {
-    const files = await Files.start({ paths: Object.keys(texts), load: async (path) => texts[path]!, store: { load: async (name) => kept.get(name), save: (name, text) => void (text === undefined ? kept.delete(name) : kept.set(name, text)) } });
+  const start = async (kept = new Map<string, string>(), texts = original, given: string[] = []) => {
+    const files = await Files.start({ paths: Object.keys(texts), given, load: async (path) => texts[path]!, store: { load: async (name) => kept.get(name), save: (name, text) => void (text === undefined ? kept.delete(name) : kept.set(name, text)) } });
     const heard: string[] = [];
     files.on("arranged", (moves) => heard.push(`arranged ${[...moves].map(([from, to]) => `${from}>${to}`).join()}`));
     files.on("change", (path) => heard.push(`change ${path}`));
+    files.on("lock", (path) => heard.push(`lock ${path}`));
     return { files, kept, heard };
   };
 
@@ -118,6 +119,40 @@ describe("the files of a project", () => {
     expect([...kept.keys()]).toEqual(["//list"]);
     files.make("new.ts");
     expect(files.all.at(-1)!.key).toBe("//2");
+  });
+
+  it("can be ready-made, which locks them until someone unlocks them", async () => {
+    const given = ["fight.ts", "animals/bear.scene"], { files, kept, heard } = await start(undefined, original, given);
+    await files.open("fight.ts");
+    expect(() => files.write("fight.ts", "// mine")).toThrow("fight.ts is ready-made. Unlock it first.");
+    expect(() => files.remove("animals/")).toThrow("animals/ has ready-made files in it. Unlock them first.");
+    await expect(files.move("fight.ts", "other.ts")).rejects.toThrow("ready-made");
+    expect([files.isLocked("rules.ts"), files.isLocked("animals/"), files.isLocked("lessons/"), files.isGiven("rules.ts")]).toEqual([false, true, false, false]);
+
+    // What it names is still repaired, and that doesn't make it someone's own, also at the next visit.
+    await files.move("rules.ts", "math.ts");
+    expect(files.textOf("fight.ts")).toBe('import { a } from "./math";');
+    expect((await start(kept, original, given)).files.isLocked("fight.ts")).toBe(true);
+
+    files.unlock("fight.ts");
+    files.write("fight.ts", "// mine");
+    const again = (await start(kept, original, given)).files;
+    expect([again.isLocked("fight.ts"), again.isGiven("fight.ts"), await again.open("fight.ts")]).toEqual([false, true, "// mine"]);
+    heard.length = 0;
+    files.reset("fight.ts");
+    expect([files.textOf("fight.ts"), files.isLocked("fight.ts"), heard]).toEqual(['import { a } from "./math";', true, ["change fight.ts", "lock fight.ts"]]);
+    files.unlock("fight.ts");
+    await files.startAgain();
+    expect([files.isLocked("fight.ts"), heard.at(-1)]).toEqual([true, "lock fight.ts"]);
+  });
+
+  it("stay open for someone who changed them before they were ready-made", async () => {
+    const { files, kept } = await start();
+    await files.open("fight.ts");
+    files.write("fight.ts", "// mine");
+    const later = (await start(kept, original, ["fight.ts", "rules.ts"])).files;
+    expect([later.isLocked("fight.ts"), later.isLocked("rules.ts"), await later.open("fight.ts")]).toEqual([false, true, "// mine"]);
+    await expect(start(undefined, original, ["nowhere.ts"])).rejects.toThrow("nowhere.ts can't be ready-made");
   });
 
   it("are found by what a lesson calls them, wherever they are", async () => {

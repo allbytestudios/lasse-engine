@@ -1,7 +1,7 @@
 import { indentWithTab } from "@codemirror/commands";
 import { javascript } from "@codemirror/lang-javascript";
 import { forEachDiagnostic, setDiagnostics, type Diagnostic } from "@codemirror/lint";
-import { EditorState, Prec } from "@codemirror/state";
+import { Compartment, EditorState, Prec } from "@codemirror/state";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { EditorView, keymap } from "@codemirror/view";
 import { basicSetup } from "codemirror";
@@ -21,6 +21,8 @@ export interface CodeBoxOptions {
   label: string;
   /** Only for reading. "Explain this" works there too. */
   readOnly?: boolean;
+  /** Someone tried to change it while it is only for reading. */
+  onRefused?(): void;
   /** The programs above whose variables this one can use, in order. */
   above?(): ProgramAbove[];
   words?: Words;
@@ -49,6 +51,8 @@ export interface CodeBox {
   code: string;
   /** What it is called for screen readers. */
   label: string;
+  /** Only for reading, for now. */
+  readOnly: boolean;
   /** Underlines a line, such as the one a program stopped at. The next edit removes it. */
   showProblem(problem?: { line?: number; message: string }): void;
   /** Underlines type errors, next to what is underlined already. The next edit removes them. */
@@ -77,7 +81,8 @@ const TYPE_ERROR = "jq-type-error";
  */
 export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): CodeBox {
   let { label } = options;
-  const { readOnly = false, words, read = (code: string) => compile(code) } = options;
+  let { readOnly = false } = options;
+  const { words, read = (code: string) => compile(code) } = options;
   const above = () => options.above?.() ?? [];
   const explain = (code: string, at: number) => words?.at(code, at, above().map((box) => box.code));
   const popup = createPopup(() => view.focus());
@@ -116,6 +121,23 @@ export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): Code
     }, () => {});
   };
 
+  const writing = new Compartment();
+  const writable = () => readOnly
+    ? EditorState.readOnly.of(true)
+    : [
+        keymap.of([indentWithTab]),
+        EditorView.updateListener.of((update) => {
+          if (!update.docChanged) return;
+          clearTimeout(timer);
+          timer = setTimeout(check, PAUSE_MS);
+          options.onChange?.(update.state.doc.toString());
+        }),
+      ];
+  const refuse = () => {
+    if (readOnly) options.onRefused?.();
+    return false; // the editor itself changes nothing
+  };
+
   const view: EditorView = new EditorView({
     parent: holder,
     state: EditorState.create({
@@ -140,23 +162,14 @@ export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): Code
             return undefined;
           },
         }),
-        readOnly
-          ? EditorState.readOnly.of(true)
-          : [
-              keymap.of([indentWithTab]),
-              EditorView.updateListener.of((update) => {
-                if (!update.docChanged) return;
-                clearTimeout(timer);
-                timer = setTimeout(check, PAUSE_MS);
-                options.onChange?.(update.state.doc.toString());
-              }),
-            ],
+        writing.of(writable()),
         basicSetup,
         javascript({ typescript: true }),
         oneDark,
         EditorView.lineWrapping,
         EditorView.contentAttributes.of(() => ({ "aria-label": label })),
         EditorView.domEventHandlers({
+          beforeinput: refuse, paste: refuse, cut: refuse,
           contextmenu(event) {
             const { main } = view.state.selection;
             const near = view.posAtCoords({ x: event.clientX, y: event.clientY });
@@ -246,6 +259,13 @@ export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): Code
     set label(text: string) {
       label = text;
       view.dispatch({});
+    },
+    get readOnly() { return readOnly; },
+    set readOnly(now: boolean) {
+      if (now === readOnly) return;
+      readOnly = now;
+      clearTimeout(timer);
+      view.dispatch({ effects: writing.reconfigure(writable()) });
     },
     showProblem,
     showTypes,

@@ -17,6 +17,8 @@ export interface FilesOptions {
   load(path: string): Promise<string>;
   /** Without it, changes are gone when the page closes. */
   store?: ChangeStore;
+  /** The ones of `paths` that are ready-made. They are locked against changes by accident, until someone unlocks them. */
+  given?: readonly string[];
 }
 
 /** A file, wherever it is by now. */
@@ -51,6 +53,8 @@ interface Kept {
   was: Record<string, string>;
   /** The number of the next file that is made. It is never used twice. */
   next: number;
+  /** The ready-made files that someone unlocked, by their key. */
+  unlocked: string[];
 }
 const LIST = "//list";
 
@@ -62,14 +66,22 @@ export class Files extends Emitter<{
   change: string;
   /** Files are in another place, new, or gone. Comes before the changes in their texts. */
   arranged: Moves;
+  /** A ready-made file was locked or unlocked. */
+  lock: string;
 }> {
   private entries: Entry[] = [];
   private empty = new Set<string>();
   private was = new Map<string, string>();
   private next = 1;
+  private readonly given: ReadonlySet<string>;
+  private unlocked = new Set<string>();
   private readonly builds = new Map<string, Build>();
 
-  private constructor(private readonly options: FilesOptions) { super(); }
+  private constructor(private readonly options: FilesOptions) {
+    super();
+    this.given = new Set(options.given);
+    for (const path of this.given) if (!options.paths.includes(path)) throw new Error(`${path} can't be ready-made, because the project doesn't have it`);
+  }
 
   /** Opens the files of a project, where they were at the last visit. */
   static async start(options: FilesOptions): Promise<Files> {
@@ -95,6 +107,13 @@ export class Files extends Emitter<{
       await files.openAll();
       files.findFirsts();
     }
+    files.unlocked = new Set(kept.unlocked.filter((key) => files.given.has(key)));
+    // Someone changed it before the project said that it is ready-made. Their version stays theirs.
+    await Promise.all(files.entries.filter(({ key }) => files.isLockedKey(key)).map(async (entry) => {
+      if ((await options.store?.load(entry.key)) === undefined) return;
+      await files.load(entry);
+      if (entry.text !== entry.first) files.unlocked.add(entry.key);
+    }));
     return files;
   }
 
@@ -140,9 +159,10 @@ export class Files extends Emitter<{
     return text;
   }
 
-  /** Changes a file that is open. */
+  /** Changes a file that is open. A ready-made one has to be unlocked first. */
   write(path: string, text: string): void {
     if (this.textOf(path) === text) return;
+    this.checkLock(path);
     this.keepText(this.at(path)!, text);
     this.emit("change", path);
   }
@@ -158,10 +178,38 @@ export class Files extends Emitter<{
     return start !== undefined && text !== first;
   }
 
-  /** Goes back to the project's own version. What it names is still found where it is now. */
+  /** Goes back to the project's own version. What it names is still found where it is now. A ready-made file is locked again. */
   reset(path: string): void {
-    const { first } = this.at(path)!;
-    if (first !== undefined) this.write(path, first);
+    const { first, key } = this.at(path)!;
+    if (first === undefined) return;
+    if (!this.isLocked(path)) this.write(path, first);
+    if (this.unlocked.delete(key)) this.lockChanged(path);
+  }
+
+  // ---- Ready-made files ----
+
+  /** Whether the project says that this file is ready-made, locked or not. */
+  isGiven(path: string): boolean { return this.given.has(this.at(path)?.key ?? ""); }
+
+  /** Whether it can't be changed, renamed, moved or deleted now. A folder is locked when something in it is. */
+  isLocked(path: string): boolean {
+    return path.endsWith("/") ? this.entries.some((one) => one.path.startsWith(path) && this.isLockedKey(one.key)) : this.isLockedKey(this.at(path)?.key ?? "");
+  }
+  private isLockedKey(key: string): boolean { return this.given.has(key) && !this.unlocked.has(key); }
+
+  /** Lets someone change a ready-made file. `reset` locks it again. */
+  unlock(path: string): void {
+    if (path.endsWith("/") || !this.isLocked(path)) return;
+    this.unlocked.add(this.at(path)!.key);
+    this.lockChanged(path);
+  }
+
+  private lockChanged(path: string): void {
+    this.keepList();
+    this.emit("lock", path);
+  }
+  private checkLock(path: string): void {
+    if (this.isLocked(path)) throw new Error(`${path} ${path.endsWith("/") ? "has ready-made files in it" : "is ready-made"}. Unlock ${path.endsWith("/") ? "them" : "it"} first.`);
   }
 
   // ---- Finding files ----
@@ -228,6 +276,7 @@ export class Files extends Emitter<{
 
   /** Renames or moves a file, or a folder with everything in it. Whatever names them is changed too. Gives the files that were changed, and the places that may still have an old name. */
   async move(from: string, to: string): Promise<{ changed: string[]; doubts: Doubt[] }> {
+    this.checkLock(from);
     await this.openAll();
     const moves = new Map(this.entries.filter(({ path }) => path === from || (from.endsWith("/") && path.startsWith(from))).map(({ path }) => [path, to + path.slice(from.length)]));
     if (from.endsWith("/") !== to.endsWith("/") || (moves.size === 0 && !this.folders.includes(from))) throw new Error(`There is no ${from} that could move.`);
@@ -255,6 +304,7 @@ export class Files extends Emitter<{
 
   /** Deletes a file, or a folder with everything in it. */
   remove(path: string): void {
+    this.checkLock(path);
     const gone = this.entries.filter((one) => one.path === path || (path.endsWith("/") && one.path.startsWith(path)));
     if (gone.length === this.entries.length) throw new Error("A project needs at least one file.");
     this.entries = this.entries.filter((one) => !gone.includes(one));
@@ -291,19 +341,26 @@ export class Files extends Emitter<{
     }
     this.empty.clear();
     this.was.clear();
+    const lockedAgain = before.filter(({ key }) => this.unlocked.has(key));
+    this.unlocked.clear();
     this.arranged(moves);
     for (const path of changed) this.emit("change", path);
+    for (const { path } of lockedAgain) this.emit("lock", path);
   }
 
   private arranged(moves: Moves): void {
     this.tidyFolders();
+    this.keepList();
+    this.emit("arranged", moves);
+  }
+
+  private keepList(): void {
     const own = this.options.paths.map((path) => [path, this.entries.find(({ start }) => start === path)?.path ?? null] as const);
     const kept: Kept = {
       moved: Object.fromEntries(own.filter(([path, now]) => path !== now)), made: Object.fromEntries(this.entries.filter(({ start }) => start === undefined).map(({ key, path }) => [key, path])),
-      folders: [...this.empty], was: Object.fromEntries(this.was), next: this.next,
+      folders: [...this.empty], was: Object.fromEntries(this.was), next: this.next, unlocked: [...this.unlocked],
     };
     void this.options.store?.save(LIST, JSON.stringify(kept));
-    this.emit("arranged", moves);
   }
 
   /** A folder with something in it needs no one to remember it. */
@@ -351,12 +408,12 @@ function readKept(text: string | undefined): Kept {
   try {
     data = JSON.parse(text ?? "{}");
   } catch { /* Nothing can be read. */ }
-  const { moved, made, folders, was, next } = isObject(data) ? data : {};
+  const { moved, made, folders, was, next, unlocked } = isObject(data) ? data : {};
   const pick = <T>(value: unknown, fits: (one: unknown) => one is T) => Object.fromEntries(Object.entries(isObject(value) ? value : {}).filter((one): one is [string, T] => fits(one[1])));
   const isText = (one: unknown): one is string => typeof one === "string" && one !== "";
   return {
     moved: pick(moved, (one): one is string | null => one === null || isText(one)), made: pick(made, isText), was: pick(was, isText),
     folders: Array.isArray(folders) ? folders.filter((one): one is string => isText(one) && one.endsWith("/")) : [],
-    next: Number.isSafeInteger(next) ? (next as number) : 1,
+    next: Number.isSafeInteger(next) ? (next as number) : 1, unlocked: Array.isArray(unlocked) ? unlocked.filter(isText) : [],
   };
 }

@@ -1,10 +1,10 @@
 import type { Files } from "@lasse-engine/player";
 import { element, icon } from "@lasse-engine/studio/src/parts";
-import { type IconNode, ArrowUpRight, ChevronRight, CircleCheck, Ellipsis, Folder, PanelLeft, X } from "lucide";
+import { type IconNode, ArrowUpRight, ChevronRight, CircleCheck, Ellipsis, Folder, LockKeyhole, LockOpen, PanelLeft, X } from "lucide";
 import { createArranger, type MenuEntry } from "./arrange";
 import { kindOf, type Done, type FileView, type Kind } from "./kinds";
 import { allTabs, beside, closed, fitted, foldersOf, layoutOf, MOST_SPLITS, moved, opened, remembered, resized, splitWith, type Layout, type Target } from "./layout";
-import { arrangedAs, byRealNames, placesIn, resolve, type Place, type Project, type ProjectEntry, type ProjectFile, type ProjectFolder } from "./project";
+import { arrangedAs, byRealNames, givenIn, placesIn, resolve, type Place, type Project, type ProjectEntry, type ProjectFile, type ProjectFolder } from "./project";
 import "./workspace.css";
 
 /** What is in front now. */
@@ -73,7 +73,8 @@ let count = 0;
 
 /** Shows a project inside `parent`, which needs a height. */
 export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): Workspace {
-  const { kinds, home, files } = options;
+  const { kinds, home, files } = options, readyMade = new Set(givenIn(options.project));
+  if (files) for (const { key, path } of files.all) if (readyMade.has(key) && !files.isGiven(path)) throw new Error("the project has ready-made files, so Files.start needs `given: givenIn(project)`");
   /** The project as it is now, and its files by id and by path. */
   function readNow() {
     const now = files ? arrangedAs(options.project, files.all) : options.project, project = now.names === "files" ? byRealNames(now, files?.folders) : now;
@@ -120,6 +121,20 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
   const rows = new Map<string, { row: HTMLElement; sign: HTMLElement }>(), folders = new Map<ProjectFolder, (open: boolean) => void>();
   const nameOf = ({ number, title }: ProjectEntry) => [...(number === undefined ? [] : [element("span", "ws-number", number), " "]), title];
 
+  /** Whether a file is ready-made, and if it is locked. A folder is as the files in it, if all are the same. */
+  function lockOf(entry: ProjectEntry): "locked" | "unlocked" | undefined {
+    if ("files" in entry) {
+      const all = new Set(placesIn(entry).map(({ file }) => lockOf(file)));
+      return all.size === 1 && all.has("locked") ? "locked" : undefined;
+    }
+    if (entry.path === undefined || !(files ? files.isGiven(entry.path) : readyMade.has(entry.path))) return undefined;
+    return files && !files.isLocked(entry.path) ? "unlocked" : "locked";
+  }
+  const lockSign = (entry: ProjectEntry, silent = false) => {
+    const lock = lockOf(entry);
+    return lock === undefined ? [] : [element("span", "ws-lock-sign", icon(lock === "locked" ? LockKeyhole : LockOpen, silent ? undefined : lock === "locked" ? "Ready-made" : "Ready-made, unlocked"))];
+  };
+
   function listOf(entries: ProjectEntry[]): HTMLElement {
     const items = element("ul");
     for (const entry of entries) {
@@ -130,8 +145,9 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
     return items;
   }
   function folderRow(folder: ProjectFolder): HTMLElement[] {
-    const row = element("button", "ws-row", icon(ChevronRight), icon(Folder), element("span", "ws-name", ...nameOf(folder))), inside = listOf(folder.files);
+    const row = element("button", "ws-row", icon(ChevronRight), icon(Folder), element("span", "ws-name", ...nameOf(folder)), ...lockSign(folder)), inside = listOf(folder.files);
     row.type = "button";
+    row.toggleAttribute("data-given", lockOf(folder) === "locked");
     const open = (is: boolean) => {
       row.setAttribute("aria-expanded", String(is));
       inside.hidden = !is;
@@ -149,8 +165,9 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
     const sign = element("span", "ws-done"), kind = kindOf(file, kinds);
     const { onLink } = options, leaves = file.link !== undefined && onLink !== undefined;
     if (file.path === undefined && !leaves) return element("p", "ws-row ws-missing", element("span", "ws-name", ...nameOf(file)), element("span", "ws-note", file.note ?? "Not there yet"));
-    const row = element("button", "ws-row", icon(leaves ? ArrowUpRight : kind!.icon), element("span", "ws-name", ...nameOf(file)), ...(file.note === undefined ? [] : [element("span", "ws-note", file.note)]), sign);
+    const row = element("button", "ws-row", icon(leaves ? ArrowUpRight : kind!.icon), element("span", "ws-name", ...nameOf(file)), ...(file.note === undefined ? [] : [element("span", "ws-note", file.note)]), ...lockSign(file), sign);
     row.type = "button";
+    row.toggleAttribute("data-given", lockOf(file) === "locked");
     row.addEventListener("click", () => {
       if (leaves) return onLink(given.get(file.id)!);
       showFiles(false, true);
@@ -255,11 +272,12 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
     return tab;
   }
 
-  function nameTab({ button, cross }: Tab, file: ProjectFile): void {
+  function nameTab({ box, button, cross }: Tab, file: ProjectFile): void {
+    box.toggleAttribute("data-given", lockOf(file) === "locked");
     // Two files with the same name are told apart by their folders.
     const twin = project.names === "files" && there.some((one) => one.file !== file && one.file.title === file.title);
-    button.replaceChildren(...nameOf(file), ...(twin ? [" ", element("span", "ws-note", file.path!.slice(0, -file.title.length).replace(/\/$/, "") || "/")] : []));
-    button.title = file.path!;
+    button.replaceChildren(...nameOf(file), ...(twin ? [" ", element("span", "ws-note", file.path!.slice(0, -file.title.length).replace(/\/$/, "") || "/")] : []), ...lockSign(file, true));
+    button.title = `${file.path!}${lockOf(file) === undefined ? "" : " (ready-made)"}`;
     cross.replaceChildren(icon(X, `Close ${file.title}`));
   }
 
@@ -633,7 +651,8 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
   }
 
   /** Files have moved, or are new, or gone. Each tab stays with its file. */
-  const off = files?.on("arranged", () => {
+  const offs = files ? [files.on("arranged", readAgain), files.on("lock", readAgain)] : [];
+  function readAgain(): void {
     const before = inFront();
     ({ project, places, there, given, byPath } = readNow());
     drawList();
@@ -663,7 +682,7 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
     const now = places.get(inFront())!;
     showPlace(now, false);
     if (inFront() !== before) onShow?.({ file: now.file });
-  });
+  }
 
   list.append(element("div", "ws-list-top", element("h2", "", project.title), ...(arranger?.buttons ?? [])), tree);
   drawList();
@@ -698,7 +717,7 @@ export function mountWorkspace(parent: HTMLElement, options: WorkspaceOptions): 
     node, show, setProgress,
     get tabs() { return allTabs(layout); },
     destroy() {
-      off?.();
+      for (const off of offs) off();
       closeMenu();
       watch.disconnect();
       clearTimeout(silence);

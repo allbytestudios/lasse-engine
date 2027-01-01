@@ -18,6 +18,8 @@ export interface ProjectFile {
   note?: string;
   /** Which view opens it. Without it, the ending of the path decides. */
   kind?: string;
+  /** It is ready-made: there to read and to use, and locked against changes by accident. */
+  given?: boolean;
   /** Whatever the page around it wants to know about the file. The frame keeps it and never looks at it. */
   data?: Readonly<Record<string, unknown>>;
 }
@@ -28,6 +30,8 @@ export interface ProjectFolder {
   title: string;
   data?: Readonly<Record<string, unknown>>;
   number?: string;
+  /** All files in it are ready-made. */
+  given?: boolean;
   /** In the order in which they are shown. */
   files: ProjectEntry[];
 }
@@ -79,13 +83,14 @@ export function readProject(data: unknown): Project {
       const title = text(entry.title, `${where}, ${i + 1}, title`), here = `${where}, ${title}`;
       if (entry.number !== undefined) text(entry.number, `${here}, number`);
       extra(entry, here);
+      if (entry.given !== undefined && typeof entry.given !== "boolean") throw new ProjectError(`${here}, given`, `expected true or false, not ${JSON.stringify(entry.given)}`);
       if ("files" in entry) {
-        only(entry, ["id", "title", "number", "files", "data"], here);
+        only(entry, ["id", "title", "number", "files", "given", "data"], here);
         if (entry.id !== undefined) once(ids, text(entry.id, `${here}, id`), `${here}, id`);
         readAll(entry.files, here);
         continue;
       }
-      only(entry, ["id", "title", "path", "link", "number", "note", "kind", "data"], here);
+      only(entry, ["id", "title", "path", "link", "number", "note", "kind", "given", "data"], here);
       once(ids, text(entry.id, `${here}, id`), `${here}, id`);
       for (const name of ["note", "kind", "link"]) if (entry[name] !== undefined) text(entry[name], `${here}, ${name}`);
       if (entry.path === undefined) continue;
@@ -151,6 +156,14 @@ export function placesIn({ files }: Pick<Project, "files">): Place[] {
   const walk = (entries: ProjectEntry[], folders: ProjectFolder[]): Place[] =>
     entries.flatMap((entry) => ("files" in entry ? walk(entry.files, [...folders, entry]) : [{ file: entry, folders }]));
   return walk(files, []);
+}
+
+/** The paths of the files that are ready-made, for `Files.start`: marked themselves, or in a folder that is. The nearest mark counts. */
+export function givenIn(project: Pick<Project, "files">): string[] {
+  return placesIn(project).flatMap(({ file, folders }) => {
+    const mark = [file, ...[...folders].reverse()].find(({ given }) => given !== undefined);
+    return file.path !== undefined && mark?.given ? [file.path] : [];
+  });
 }
 
 function extra({ data }: Values, where: string): void {

@@ -4,7 +4,7 @@ import { endings, sceneName, type Settings } from "@lasse-engine/player";
 import { button, element } from "@lasse-engine/studio/src/parts";
 import { Clapperboard, Play } from "lucide";
 import type { Bench } from "./bench";
-import { mountText, type Words } from "./code";
+import { createLock, mountText, type Words } from "./code";
 import type { FileContext, FileView, Kind } from "./kinds";
 import { createStage } from "./stage";
 
@@ -15,7 +15,6 @@ function sceneTab(place: HTMLElement, bench: Bench, words: Words, { file, openFi
     if (to === `/${path}`) showText(true);
     openFile(to, at);
   } });
-  textPlace.hidden = true;
 
   async function run(): Promise<void> {
     bench.take(path);
@@ -28,16 +27,19 @@ function sceneTab(place: HTMLElement, bench: Bench, words: Words, { file, openFi
   const start = button({ icon: Play, label: "Run", hint: "Run from the start (Ctrl+Enter)", variant: "brand", onClick: () => void run() });
   const sides = button({ icon: Clapperboard, label: "File", hint: "Show the scene's file, or the scene", onClick: () => showText(textPlace.hidden === true) });
   let text: ReturnType<typeof mountText> | undefined;
+  /** Only next to the file, because it isn't about the scene that runs. */
+  const lock = createLock(bench, () => path), lockPlace = element("div", "ws-lock", ...lock.nodes);
   function showText(shown: boolean): void {
-    if (shown) text ??= mountText(textPlace, path, bench, { ...words, onRun: () => void run() });
-    textPlace.hidden = !shown;
+    if (shown) text ??= mountText(textPlace, path, bench, { ...words, onRun: () => void run(), onRefused: lock.refused });
+    textPlace.hidden = lockPlace.hidden = !shown;
     stage.view.hidden = shown;
     sides.setAttribute("aria-pressed", String(shown));
     sides.appearance = shown ? "accent" : "filled";
   }
 
+  textPlace.hidden = lockPlace.hidden = true;
   place.className = "ws-column wa-dark";
-  place.append(element("div", "ws-bar", start, ...stage.buttons, sides, stage.news), stage.wrong, stage.view, textPlace, stage.output);
+  place.append(element("div", "ws-bar", start, ...stage.buttons, sides, lockPlace, stage.news), stage.wrong, stage.view, textPlace, stage.output);
   // It goes on behind another tab, unless there are too many.
   const watch = new IntersectionObserver((seen) => stage.player.see(seen.at(-1)!.isIntersecting));
   watch.observe(place);
@@ -49,6 +51,7 @@ function sceneTab(place: HTMLElement, bench: Bench, words: Words, { file, openFi
     moved(file) {
       path = file.path!;
       text?.moved(file);
+      lock.update();
     },
     goTo(at) {
       showText(true);
@@ -56,6 +59,7 @@ function sceneTab(place: HTMLElement, bench: Bench, words: Words, { file, openFi
     },
     destroy() {
       off();
+      lock.destroy();
       watch.disconnect();
       text?.destroy();
       stage.destroy();

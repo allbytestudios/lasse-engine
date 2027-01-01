@@ -35,6 +35,12 @@ export function createArranger({ files, kinds, node, list, menu, say, open, focu
     if (isFile && lastOf(path) !== "" && !endings.some((ending) => path.endsWith(ending))) return `The name needs one of these endings: ${endings.join(", ")}.`;
     return problem;
   };
+  /** Says why a ready-made file stays where it is. Gives whether it does. */
+  const stays = (path: string) => {
+    const locked = files.isLocked(path);
+    if (locked) say(path.endsWith("/") ? `${lastOf(path)} has ready-made files in it, so it stays where it is.` : `${lastOf(path)} is ready-made, so it stays where it is. Edit anyway, in its menu, unlocks it.`);
+    return locked;
+  };
   const failed = (error: unknown) => say(error instanceof Error ? error.message : String(error), true);
 
   // --- Names
@@ -107,6 +113,7 @@ export function createArranger({ files, kinds, node, list, menu, say, open, focu
   }
 
   function rename(path: string): void {
+    if (stays(path)) return;
     const row = rowOf(path), folder = around(path), end = path.endsWith("/") ? "/" : "";
     askName(row.parentElement!, row, `New name for ${lastOf(path)}`, lastOf(path), (name) => problemWith(`${folder}${name}${end}`, path), (name) => void move(path, `${folder}${name}${end}`));
   }
@@ -144,6 +151,7 @@ export function createArranger({ files, kinds, node, list, menu, say, open, focu
   // --- Deleting
 
   async function remove(path: string): Promise<void> {
+    if (stays(path)) return;
     try {
       const isFolder = path.endsWith("/"), gone = files.all.filter((one) => one.path === path || (isFolder && one.path.startsWith(path)));
       if (gone.length === files.all.length) return say("A project needs at least one file.");
@@ -169,10 +177,11 @@ export function createArranger({ files, kinds, node, list, menu, say, open, focu
   // --- What the list shows for it
 
   function openMenu(path: string, by: HTMLElement): void {
-    const isFolder = path.endsWith("/");
+    const isFolder = path.endsWith("/"), free = (act: () => void) => (files.isLocked(path) ? undefined : act);
     menu(lastOf(path), [
       ...(isFolder ? [["New file", () => make(path, false)], ["New folder", () => make(path, true)]] satisfies MenuEntry[] : []),
-      ["Rename", () => rename(path)], ["Move to…", () => chooseFolder(path, by)], ["Delete", () => void remove(path)],
+      ...(!isFolder && files.isLocked(path) ? [["Edit anyway", () => { files.unlock(path); open(path); }]] satisfies MenuEntry[] : []),
+      ["Rename", free(() => rename(path))], ["Move to…", free(() => chooseFolder(path, by))], ["Delete", free(() => void remove(path))],
     ], by);
   }
 
@@ -230,7 +239,7 @@ export function createArranger({ files, kinds, node, list, menu, say, open, focu
         else return;
         event.preventDefault();
       });
-      row.draggable = true;
+      row.draggable = !files.isLocked(path);
       row.addEventListener("dragstart", (event) => {
         carried = path;
         event.dataTransfer!.setData("text/plain", lastOf(path));

@@ -2411,7 +2411,7 @@ async function triesScenesInANotebook() {
   const write = (path, text) => page.evaluate(([path, text]) => window.play.files.write(path, text), [path, text]);
   await page.evaluate(() => window.play.files.open("fight.ts"));
   // One of them is only there for its types, so it doesn't run.
-  const duel = await page.evaluate(() => window.play.files.open("duel.ts"));
+  const duel = await page.evaluate(() => (window.play.files.unlock("duel.ts"), window.play.files.open("duel.ts")));
   await write("duel.ts", 'export type Armor = number;\nthrow new Error("this must not run");\n');
   await write("rules.ts", 'import { least } from "./fight";\nimport type { Armor } from "./duel";\nexport function damageOf(strength: number, armor: Armor): number {\n  return Math.max(least, strength - armor);\n}\n');
   const fight = await page.evaluate(() => window.play.files.textOf("fight.ts"));
@@ -2628,7 +2628,7 @@ async function looksAtNodes() {
   await page.goto(`${SITE}/#play`);
   const files = page.getByRole("navigation", { name: "Files" }), file = (name) => files.getByRole("button", { name, exact: true });
   await page.getByRole("tab", { name: "rules.ts", exact: true }).waitFor();
-  await file("duel.scene").click();
+  await page.locator('li[data-path="duel.scene"] > .ws-row').click();
   const panel = page.getByRole("tabpanel", { name: "duel.scene", exact: true }), nodes = panel.getByRole("button", { name: "Nodes", exact: true }), run = panel.getByRole("button", { name: "Run", exact: true });
   const tree = panel.getByRole("tree"), item = (name) => tree.getByRole("treeitem", { name }), value = (name) => panel.getByRole("group", { name: /^Values of/ }).getByLabel(name, { exact: true });
   await run.click();
@@ -2842,6 +2842,71 @@ async function arrangesFiles() {
   await list.locator('li[data-path="duel.ts"] > .ws-row-more').click({ force: true });
   await page.getByRole("menuitem", { name: "Delete" }).waitFor();
   await shot("files-phone");
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+/** Files that come with a project: they can be read and run, and are only changed by someone who means it. */
+async function keepsReadyMade() {
+  const { page, errors, shot } = await open({ wasm: true });
+  await page.goto(`${SITE}/#play`);
+  const list = page.getByRole("navigation", { name: "Files" }), row = (path) => list.locator(`li[data-path="${path}"] > .ws-row`), panel = (name) => page.getByRole("tabpanel", { name, exact: true });
+  const textOf = (path) => page.evaluate((path) => window.play.files.open(path), path), locked = (path) => page.evaluate((path) => window.play.files.isLocked(path), path);
+  await row("duel.ts").getByRole("img", { name: "Ready-made", exact: true }).waitFor();
+  assert.equal(await row("rules.ts").getByRole("img").count(), 0);
+  await row("duel.ts").click();
+  const duel = panel("duel.ts"), code = duel.locator(".cm-content"), before = await textOf("duel.ts"), edit = duel.getByRole("button", { name: "Edit anyway" }), undo = duel.getByRole("button", { name: "Start again" });
+  await code.waitFor();
+  assert.deepEqual([await edit.isVisible(), await undo.isVisible()], [true, false]);
+
+  // Typing, deleting and pasting change nothing, and it says why.
+  await code.click();
+  await shot("given");
+  for (const key of ["x", "Enter", "Backspace", "Delete", "Control+x"]) await page.keyboard.press(key);
+  await page.keyboard.insertText("pasted");
+  await duel.getByRole("status").getByText("This file is ready-made. To change it, choose Edit anyway.").waitFor();
+  await shot("given-typed");
+  assert.equal(await textOf("duel.ts"), before);
+  assert.equal(await code.locator(".cm-line").first().textContent(), before.split("\n")[0]);
+
+  // It can't be renamed or deleted either, and the menu offers a way.
+  await row("duel.ts").focus();
+  await page.keyboard.press("Delete");
+  await page.locator(".ws-news").getByText("duel.ts is ready-made, so it stays where it is.").waitFor();
+  await row("duel.scene").click({ button: "right" });
+  assert.equal(await page.getByRole("menuitem", { name: "Delete" }).isDisabled(), true);
+  await shot("given-menu");
+  await page.keyboard.press("Escape");
+
+  // Edit anyway: now it is a file like the others, also at the next visit.
+  await edit.click();
+  await code.click();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.type("// mine ");
+  assert.equal(await textOf("duel.ts"), `// mine ${before}`);
+  await row("duel.ts").getByRole("img", { name: "Ready-made, unlocked" }).waitFor();
+  await shot("given-unlocked");
+  await page.reload();
+  await undo.waitFor();
+  assert.match(await code.textContent(), /^\/\/ mine /);
+
+  // Start again brings back the ready-made one, and locks it.
+  await undo.click();
+  await edit.waitFor();
+  assert.deepEqual([await textOf("duel.ts"), await locked("duel.ts")], [before, true]);
+  await code.click();
+  await page.keyboard.press("x");
+  assert.equal(await textOf("duel.ts"), before);
+
+  // A scene runs as always. Only its file is locked.
+  await row("duel.scene").click();
+  const scene = panel("duel.scene");
+  await scene.getByRole("button", { name: "Run", exact: true }).click();
+  await scene.getByText(/duel · build/).waitFor();
+  assert.equal(await scene.getByRole("button", { name: "Edit anyway" }).isVisible(), false);
+  await scene.getByRole("button", { name: "File", exact: true }).click();
+  await scene.getByRole("button", { name: "Edit anyway" }).waitFor();
+  await shot("given-scene");
   assert.deepEqual(errors, []);
   await page.close();
 }
@@ -3096,7 +3161,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [playsByProgram, looksAtNodes, arrangesFiles, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
+  const parts = [playsByProgram, looksAtNodes, arrangesFiles, keepsReadyMade, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

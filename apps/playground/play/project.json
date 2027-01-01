@@ -9,8 +9,8 @@
     { "id": "scripts", "title": "fight.ts", "path": "fight.ts" },
     { "id": "field", "title": "Field", "path": "field.scene" },
     { "id": "bear", "title": "Bear", "path": "animals/bear.scene" },
-    { "id": "duel", "title": "Duel", "path": "duel.scene" },
-    { "id": "duel-script", "title": "duel.ts", "path": "duel.ts" },
+    { "id": "duel", "title": "Duel", "path": "duel.scene", "given": true },
+    { "id": "duel-script", "title": "duel.ts", "path": "duel.ts", "given": true },
     { "id": "game", "title": "game.json", "path": "game.json" }
   ]
 }
