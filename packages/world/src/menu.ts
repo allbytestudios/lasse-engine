@@ -15,8 +15,10 @@ type Way = (typeof DIRECTIONS)[number];
 /**
  * A menu: the buttons in its node, one of which is chosen. The arrows move the choice, `use` presses it, `cancel` closes the menu, and taps work too. While it is open the
  * game under it stands still. A menu can open another one, and then only that one hears the keys.
+ *
+ * `key` tells of every key that the menu has no use for: an arrow without a way, `cancel` when it doesn't close the menu, and all others.
  */
-export class Menu extends Script<Node, { open: void; move: Button; choose: Button; refuse: Button; close: void }> {
+export class Menu extends Script<Node, { open: void; move: Button; choose: Button; refuse: Button; close: void; key: string }> {
   /** Whether it is open from the start. */
   opened = false;
   /** A key that opens it while the player walks, such as `cancel`. Empty is none. */
@@ -25,6 +27,8 @@ export class Menu extends Script<Node, { open: void; move: Button; choose: Butto
   columns = 1;
   /** Rows of different lengths: the names of the buttons in each, from top to bottom. The buttons stay where they are then. */
   lines: string[][] = [];
+  /** Where an arrow goes from a button, by their names, in place of the usual way: `[["sell", "right", "pay"], ["sell", "down", ""]]`. With an empty name it goes nowhere, and `key` tells of it. */
+  ways: [from: string, way: Way, to: string][] = [];
   /** Whether the arrows pass over buttons that are off. */
   skips = false;
   /** So many rows can be seen at once, and the rest comes when the choice gets there. With 0 all of them. Nodes called `before` and `after` show that there are more, and one called `pointer` goes to the lower right corner of the chosen button while this menu has the keys. */
@@ -36,6 +40,8 @@ export class Menu extends Script<Node, { open: void; move: Button; choose: Butto
   pauses = true;
   /** Whether `cancel` closes it. */
   closes = true;
+  /** Whether the buttons of the menu under it can be tapped. This one closes then. */
+  passes = false;
   /** What the buttons of `fill` look like, such as `{ "width": 220 }`. */
   look: NodeFile[] = [];
 
@@ -114,7 +120,9 @@ export class Menu extends Script<Node, { open: void; move: Button; choose: Butto
 
   /** Where an arrow goes from a button. Without a way there it is the same button. Rows and columns begin again at their other end. */
   next(from: Button, way: Way): Button {
-    const back = way === "up" || way === "left", sideways = way === "left" || way === "right", step = back ? -1 : 1, can = (button: Button) => !this.skips || button.enabled;
+    const back = way === "up" || way === "left", sideways = way === "left" || way === "right", step = back ? -1 : 1, can = (button: Button) => !this.skips || button.enabled, own = this.ways.find(([name, its]) => name === from.name && its === way)?.[2];
+    if (own === "") return from;
+    if (own !== undefined) return this.named(own);
     if (this.columns === 0 && this.lines.length === 0) {
       const { x, y } = from.worldPosition, far = (other: Button) => {
         const dx = other.worldPosition.x - x, dy = other.worldPosition.y - y, along = (sideways ? dx : dy) * step, aside = Math.abs(sideways ? dy : dx);
@@ -142,11 +150,13 @@ export class Menu extends Script<Node, { open: void; move: Button; choose: Butto
   private grid(): Button[][] {
     const { buttons, columns, lines } = this;
     if (lines.length === 0) return Array.from({ length: Math.ceil(buttons.length / columns) }, (_, row) => buttons.slice(row * columns, (row + 1) * columns));
-    return lines.map((names) => names.map((name) => {
-      const button = buttons.find((one) => one.name === name);
-      if (!button) throw new Error(`the menu "${this.node.name}" has no button "${name}". There is ${buttons.map((one) => `"${one.name}"`).join(", ")}`);
-      return button;
-    }));
+    return lines.map((names) => names.map((name) => this.named(name)));
+  }
+
+  private named(name: string): Button {
+    const { buttons } = this, button = buttons.find((one) => one.name === name);
+    if (!button) throw new Error(`the menu "${this.node.name}" has no button "${name}". There is ${buttons.map((one) => `"${one.name}"`).join(", ")}`);
+    return button;
   }
 
   /** For the world: a button of it was pressed, with the keys or a tap. */
@@ -185,9 +195,14 @@ export class Menu extends Script<Node, { open: void; move: Button; choose: Butto
     if (key === "cancel" && this.closes) this.close();
     else if (key === "use" && chosen) this.pressed(chosen);
     else if ((DIRECTIONS as readonly string[]).includes(key)) this.move(key as Way);
+    else this.emit("key", key);
   }
 
-  private move(way: Way): void { if (this.chosen) this.choose(this.next(this.chosen, way)); }
+  private move(way: Way): void {
+    const { chosen } = this, to = chosen && this.next(chosen, way);
+    if (!to || to === chosen) this.emit("key", way);
+    else this.choose(to);
+  }
 
   /** Puts the buttons in their places, and shows which one is chosen. */
   private arrange(): void {

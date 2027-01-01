@@ -105,4 +105,29 @@ describe("a menu", () => {
     play.wait(0.1);
     expect([pointer().visible, node.children.filter(({ name }) => name === "pointer").length]).toEqual([true, 1]);
   });
+
+  it("has ways of its own, tells of keys it has no use for, and lets taps through to the menu under it", async () => {
+    const play = await open([{ name: "shop", scripts: { Menu: { opened: true, closes: false, lines: [["Buy", "Sell"], ["Pay"]], ways: [["Buy", "down", ""], ["Sell", "right", "Pay"], ["Pay", "left", ""]] } }, children: [
+      { kind: "Button", name: "Buy", text: "Buy", x: 0, y: -100 }, { kind: "Button", name: "Sell", text: "Sell", x: 200, y: -100 }, { kind: "Button", name: "Pay", text: "Pay", x: 300, y: 100 },
+      { name: "list", scripts: { Menu: { passes: true } }, children: buttons("Tea", "Salt") },
+    ] }]), shop = play.world.root.find("shop").script(Menu), list = play.world.root.find("shop/list").script(Menu), heard: string[] = [];
+    shop.on("key", (key) => heard.push(key));
+    shop.on("choose", ({ name }) => heard.push(name));
+    list.on("key", (key) => heard.push(`list ${key}`));
+    play.press("down"); play.press("cancel");
+    expect([heard, shop.chosen!.name, shop.isOpen]).toEqual([["down", "cancel"], "Buy", true]);
+    play.press("right"); play.press("right");
+    expect(shop.chosen!.name).toBe("Pay");
+    play.press("left");
+    list.open();
+    play.press("right");
+    expect(heard.splice(0)).toEqual(["down", "cancel", "left", "list right"]);
+    play.tapOn("Salt");
+    expect([list.chosen!.name, list.isOpen, heard.length]).toEqual(["Salt", true, 0]);
+    play.tapOn("Sell");
+    expect([list.isOpen, shop.chosen!.name, heard]).toEqual([false, "Sell", ["Sell"]]);
+    list.passes = false;
+    list.open();
+    expect(() => play.tapOn("Pay")).toThrow('the menu "list" is open');
+  });
 });

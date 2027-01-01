@@ -55,6 +55,9 @@ A line can have more than its text: `children: [{ kind: "Sprite", sheet: "herb",
 - **The game under it stands still:** scripts, timers, animations and time. Only what is in an open menu goes on. With `"pauses": false` the game goes on.
 - The arrows move, also while they are held. `use` presses, `cancel` (Escape, X, Backspace) goes back, and taps work too.
 - **A menu can open another one.** Only the top one hears keys and taps. When one closes, those that were opened from it close too.
+- **`ways` says where an arrow goes**, in place of the usual way: `"ways": [["sell", "right", "pay"], ["sell", "down", ""]]`. With an empty name it goes nowhere.
+- **`key` tells of every key that the menu has no use for:** an arrow without a way, `cancel` with `"closes": false`, and all others. So a game can go from a row of buttons into a list beside it, or do a second thing with a line.
+- With `"passes": true`, the buttons of the menu under it can be tapped too. This one closes first.
 - It can't open while the room changes, or during a conversation or a story. A conversation can begin in a menu, which waits for it.
 - The game can be saved while only menus are open.
 - A node called `pointer` goes to the lower right corner of the chosen button. Put a hand or an arrow in it.

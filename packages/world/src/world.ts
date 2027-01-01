@@ -357,7 +357,11 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
       if (["loading", "talk", "story"].includes(this.keysOf)) return;
       const button = this.buttonAt(at), { menu } = this;
       if (menu) {
-        if (button && this.hears(button)) menu.pressed(button);
+        const its = button && this.hears(button) ? this.menuOf(button) : undefined;
+        if (!its) continue;
+        // It is in a menu under this one, which makes room for it.
+        for (let top = this.menu; top && top !== its; top = this.menu) top.close();
+        if (its.active) its.pressed(button!);
       } else if (!button) this.taps.emit("tap", this.fromScreen(at));
       else if (button.enabled) button.emit("tap", undefined);
     }
@@ -365,10 +369,20 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
 
   /** The menu that has the keys now. */
   get menu(): Menu | undefined { return this.menus.filter(({ menu }) => menu.active).at(-1)?.menu; }
-  /** Whether a tap on a button would be for it now: not during a conversation, and under a menu only for the buttons of that menu. */
+  /** Whether a tap on a button would be for it now: not during a conversation, and under a menu only for the buttons of that menu, and of those under it that it `passes` taps to. */
   hears(button: Button): boolean {
     if (["loading", "talk", "story"].includes(this.keysOf)) return false;
-    return this.menu ? button.parent === this.menu.node : true;
+    return this.menu ? this.menuOf(button) !== undefined : true;
+  }
+  /** The open menu that a button is in, if taps get there. */
+  private menuOf(button: Button): Menu | undefined {
+    const { menu } = this;
+    for (let i = this.menus.findIndex((one) => one.menu === menu); i >= 0; i--) {
+      const one = this.menus[i]!.menu;
+      if (button.parent === one.node) return one;
+      if (!one.passes) return undefined;
+    }
+    return undefined;
   }
   /** For a menu that opens. Gives a function for when it closes. */
   openMenu(menu: Menu, pauses: boolean): () => void {
