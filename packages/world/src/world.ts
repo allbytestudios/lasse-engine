@@ -626,6 +626,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     if (node instanceof AnimatedSprite) this.cued.delete(node);
     if (node instanceof Camera) this.cameras.delete(node);
     if (node instanceof Grid) this.grids.delete(node);
+    for (const grid of this.grids) grid.lost(node);
     this.states.forget(node);
     if (!(node instanceof Character || node instanceof Area)) return;
     for (const area of this.nodes.values()) if (area instanceof Area) this.left(area, node);

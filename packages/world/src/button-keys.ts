@@ -59,7 +59,7 @@ export class ButtonKeys {
       const { node, ...place }: Omit<Placed, "node"> & { node: AnyNode } = placed;
       if (node instanceof Button && world.hears(node)) return [{ key: String(node.id), label: node.text || pathOf(node), on: node.enabled, width: node.width, height: node.height, ...place }];
       if (!(node instanceof Grid)) return [];
-      return node.choices.flatMap((square) => (world.spotOn(node, square) ? [{ key: `${node.id} ${square.join()}`, label: nameOf(node, square), on: true, width: node.side, height: node.side, ...place, ...outOf(place, node.placeOf(square)) }] : []));
+      return node.choices.flatMap((square) => (world.spotOn(node, square) ? [{ key: `${node.id} ${square.join()}`, label: nameOf(node, square), on: true, width: node.cell[0], height: node.cell[1], ...place, ...outOf(place, node.placeOf(square)) }] : []));
     });
   }
 

@@ -1,12 +1,36 @@
 // A board of squares, and two small drawings that go with it and with other things: an arrow and a dial. What may move where, and whose turn it is, belongs to the game.
 import type { Point } from "@lasse-engine/core";
 import { Kind } from "@lasse-engine/wasm";
+import { between, placesFrom, squaresIn, wayTo, type Ground, type Pose, type Size, type Spot, type Square, type StepsFrom } from "./board-ways";
 import { Drawn, type Piece } from "./interface";
 import type { AnyNode } from "./nodes";
-import type { TweenOptions } from "./tweens";
+import type { Wait } from "./stories";
+import type { Curve, TweenOptions } from "./tweens";
 
-/** Column and row, counted from 0 at the upper left. */
-export type Square = readonly [column: number, row: number];
+export type { Pose, Size, Spot, Square, Step, StepsFrom } from "./board-ways";
+
+/** What a square is like. Each kind has a sign of its own in `squares`, and "." is an empty one. */
+export interface SquareKind {
+  name?: string;
+  /** Nobody can go there. */
+  blocks?: boolean;
+  /** Nobody can see past it. */
+  hides?: boolean;
+  /** What a step onto it costs. Default 1. */
+  cost?: number;
+  /** The color of such a square. */
+  fill?: string;
+}
+export interface WayOptions {
+  /** Instead of what the kinds say. `usual` is that: 1, the cost of its kind, or Infinity where nobody can go. */
+  cost?: (square: Square, usual: number) => number;
+  /** Who isn't in the way: true for a thing to stand on, and "pass" for one to walk through but not to stay with. Without it, everything that is on the board is in the way. */
+  through?: (thing: AnyNode) => boolean | "pass";
+  /** Which steps it can take from a place, for something that turns, jumps, or walks in other ways than up, down, left and right. The squares have to be free, which the board looks after. */
+  steps?: StepsFrom;
+  /** Which way it looks now, if `steps` asks for that. */
+  facing?: string;
+}
 
 /** What the squares of a mark look like. */
 export interface MarkLook {
@@ -23,10 +47,22 @@ export interface MarkLook {
   /** The name of an image, in the middle of each square. */
   picture?: string;
 }
+export interface BoardWalkOptions {
+  /** How long a step takes. Default 0.2. */
+  seconds?: number;
+  /** Default `even`, so that the steps go over into each other. */
+  curve?: Curve;
+  /** Ahead of each step. It stands still until what this gives is over, such as someone's answer to it. With `false` it goes no further. */
+  before?(from: Spot, to: Spot): Wait | false | void;
+  /** On each square that it comes to, the last one too, in the same way. */
+  after?(at: Spot): Wait | false | void;
+  /** Calls when it is over, and says whether it got to the end. Not when it is cancelled. */
+  then?(arrived: boolean): void;
+}
 interface Mark { squares: Square[]; look: MarkLook }
 
 /** From one line inside a square to the next one, and how wide a line is. */
-const EDGE = 3, LINE = 2;
+const EDGE = 3, LINE = 2, CLEAR = "#00000000";
 const same = (a: Square | undefined, b: Square | undefined) => a?.[0] === b?.[0] && a?.[1] === b?.[1];
 const copy = ([column, row]: Square): Square => [column, row];
 const ARROWS: Record<string, Square> = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
@@ -40,8 +76,15 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
   private wide = 8;
   private high = 8;
   private unit = 48;
+  /** How wide and high the drawing of a square is, on a board of diamonds. */
+  private diamond: Size | undefined;
+  /** The signs of all squares, for a board that isn't simply full. */
+  private ground: string[][] | undefined;
+  private sorts: Readonly<Record<string, SquareKind>> = {};
   private paints = { line: "#ffffff40", back: "#1c2436" };
-  private readonly stand = new Map<AnyNode, Square>();
+  private readonly stand = new Map<AnyNode, { square: Square; size: Size }>();
+  /** Ends the walks that are going on, as not arrived. */
+  private readonly walks = new Map<AnyNode, () => void>();
   private readonly marked = new Map<string, Mark>();
   private can: Square[] = [];
   private cursor: Square | undefined;
@@ -49,12 +92,73 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
   private deaf: (() => void) | undefined;
 
   get columns(): number { return this.wide; }
-  set columns(value) { this.wide = this.count(value, "columns"); this.fit(); }
+  set columns(value) { this.wide = this.count(value, "columns"); this.ground = undefined; this.fit(); }
   get rows(): number { return this.high; }
-  set rows(value) { this.high = this.count(value, "rows"); this.fit(); }
-  /** How wide and high a square is. */
-  get side(): number { return this.unit; }
-  set side(value) { this.unit = this.size(value, "side"); this.fit(); }
+  set rows(value) { this.high = this.count(value, "rows"); this.ground = undefined; this.fit(); }
+  /** How wide and high a square is. On a board of diamonds it is how wide one is drawn. */
+  get side(): number { return this.cell[0]; }
+  set side(value) {
+    this.unit = this.size(value, "side");
+    if (this.diamond) this.diamond = [value, value / 2];
+    this.fit();
+  }
+  /** `diamond` draws the board as if seen from a corner: columns go down to the right, and rows down to the left. The rules are the same. */
+  get form(): "square" | "diamond" { return this.diamond ? "diamond" : "square"; }
+  set form(value) {
+    if (value !== "square" && value !== "diamond") throw new Error(`the form of "${this.name}" can be "square" or "diamond", not "${String(value)}"`);
+    if (value !== this.form) this.diamond = value === "diamond" ? [this.unit, this.unit / 2] : undefined;
+    this.fit();
+  }
+  /** How wide and high a square is drawn. */
+  get cell(): Size { return this.diamond ?? [this.unit, this.unit]; }
+  set cell([width, height]) {
+    this.size(width, "width of a cell");
+    this.size(height, "height of a cell");
+    if (this.diamond) this.diamond = [width, height];
+    else if (width === height) this.unit = width;
+    else throw new Error(`the squares of "${this.name}" are as wide as they are high. Only with the form "diamond" can they differ`);
+    this.fit();
+  }
+
+  /** The kinds of squares, by their signs. */
+  get kinds(): Readonly<Record<string, SquareKind>> { return this.sorts; }
+  set kinds(value) {
+    for (const [sign, { cost = 1, fill }] of Object.entries(value)) {
+      if ([...sign].length !== 1 || sign === " ") throw new Error(`a kind of square has one sign, and not "${sign}"`);
+      if (!(cost >= 0)) throw new Error(`a square "${sign}" can't cost ${cost}`);
+      if (fill !== undefined) this.paint(fill, `fill of the squares "${sign}"`);
+    }
+    for (const sign of new Set(this.ground?.flat())) if (sign !== " " && sign !== "." && !value[sign]) throw new Error(`"${this.name}" has squares "${sign}", so it needs that kind`);
+    this.sorts = this.changed({ ...value });
+  }
+  /** The board as text, one line for each row: "." is an empty square, a space is none, and the other signs are in `kinds`. */
+  get squares(): string[] { return this.ground?.map((row) => row.join("")) ?? Array.from({ length: this.high }, () => ".".repeat(this.wide)); }
+  set squares(rows) {
+    const ground = rows.map((row) => [...row]), wide = this.count(Math.max(0, ...ground.map((row) => row.length)), "columns"), high = this.count(rows.length, "rows");
+    for (const row of ground) {
+      for (const sign of row) this.known(sign);
+      while (row.length < wide) row.push(" ");
+    }
+    Object.assign(this, { wide, high, ground });
+    this.fit();
+  }
+  /** What kind of square it is. An empty one has nothing in it. */
+  kindAt(square: Square): SquareKind & { sign: string } {
+    const [column, row] = this.check(square), sign = this.ground?.[row]![column] ?? ".";
+    return { ...this.sorts[sign], sign };
+  }
+  /** Makes it a square of another kind, such as a wall that appears. What stands there stays. */
+  setKind(square: Square, sign: string): void {
+    const [column, row] = this.check(square);
+    if (sign === " ") throw new Error("a square can't be taken away like this. Use `squares`");
+    this.known(sign);
+    this.ground ??= this.squares.map((line) => [...line]);
+    this.ground[row]![column] = sign;
+    this.changed(undefined);
+  }
+  private known(sign: string): void {
+    if (sign !== " " && sign !== "." && !this.sorts[sign]) throw new Error(`"${this.name}" has no kind of square "${sign}". There is ${[".", ...Object.keys(this.sorts)].map((one) => `"${one}"`).join(", ")}`);
+  }
   /** The color of the lines. */
   get color(): string { return this.paints.line; }
   set color(value) { this.paints.line = this.paint(value); }
@@ -65,48 +169,186 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
 
   /** Whether the board has this square. */
   has([column, row]: Square): boolean {
-    return Number.isInteger(column) && Number.isInteger(row) && column >= 0 && row >= 0 && column < this.wide && row < this.high;
+    return Number.isInteger(column) && Number.isInteger(row) && column >= 0 && row >= 0 && column < this.wide && row < this.high && this.ground?.[row]![column] !== " ";
   }
   /** The middle of a square, measured from the middle of the board, as the nodes on it are. */
   placeOf(square: Square): Point {
-    const [column, row] = this.check(square);
-    return { x: (column + 0.5 - this.wide / 2) * this.unit, y: (row + 0.5 - this.high / 2) * this.unit };
+    this.check(square);
+    return this.middleOf(square, [1, 1]);
+  }
+  private middleOf([column, row]: Square, [columns, rows]: Size): Point {
+    const right = column + (columns - this.wide) / 2, down = row + (rows - this.high) / 2, { unit, diamond } = this;
+    return diamond ? { x: ((right - down) * diamond[0]) / 2, y: ((right + down) * diamond[1]) / 2 } : { x: right * unit, y: down * unit };
   }
   /** The square at a place, measured from the middle of the board. Undefined beside the board. */
   squareAt({ x, y }: Point): Square | undefined {
-    const square: Square = [Math.floor(x / this.unit + this.wide / 2), Math.floor(y / this.unit + this.high / 2)];
+    const { unit, diamond } = this, [right, down] = diamond ? [y / diamond[1] + x / diamond[0], y / diamond[1] - x / diamond[0]] : [x / unit, y / unit];
+    const square: Square = [Math.floor(right + this.wide / 2), Math.floor(down + this.high / 2)];
     return this.has(square) ? square : undefined;
   }
 
   // ---- What is on them ----
 
-  /** Puts a node on a square at once. It becomes a child of the board if it isn't one. */
-  put(node: AnyNode, square: Square): void {
+  /** Puts a node on a square at once. It becomes a child of the board if it isn't one. With `size` it covers more squares, and this one is the upper left of them. It keeps its size until it gets another. */
+  put(node: AnyNode, square: Square, { size }: { size?: Size } = {}): void {
+    this.walks.get(node)?.();
     // It takes over from a move that is still going on, and is there already.
-    this.glide(node, square, { seconds: 0 })();
-    Object.assign(node, this.placeOf(square));
+    this.glide(node, square, { seconds: 0, ...(size && { size }) })();
+    Object.assign(node, this.middleOf(square, this.stand.get(node)!.size));
   }
 
   /** Lets a node glide to a square. It counts as being there from now on, so rules never have to wait for the picture. `then` calls when it has arrived. */
-  move(node: AnyNode, square: Square, options: TweenOptions & { seconds?: number } = {}): void { this.glide(node, square, options); }
+  move(node: AnyNode, square: Square, options: TweenOptions & { seconds?: number; size?: Size } = {}): void {
+    this.walks.get(node)?.();
+    this.glide(node, square, options);
+  }
 
-  private glide(node: AnyNode, square: Square, { seconds = 0.2, ...more }: TweenOptions & { seconds?: number }): () => void {
-    const place = this.placeOf(square);
+  /**
+   * Walks along a way that `way` gave, step by step. In `before` and `after` the game can let it wait, or end it. It also ends when it is moved or removed by something else.
+   * Gives a function that cancels it: then it stops on the square it is going to. In a story it is `yield (then) => board.walk(node, way, { then })`.
+   */
+  walk(node: AnyNode, way: readonly Spot[], { seconds = 0.2, curve = "even", before, after, then }: BoardWalkOptions = {}): () => void {
+    this.walks.get(node)?.();
+    let at: Spot = { ...this.standOf(node), cost: 0 }, over = false, cancel: (() => void) | undefined;
+    const end = (arrived: boolean | undefined) => {
+      if (over) return;
+      over = true;
+      cancel?.();
+      if (this.walks.get(node) === broken) this.walks.delete(node);
+      if (arrived !== undefined) then?.(arrived);
+    };
+    const broken = () => end(false);
+    this.walks.set(node, broken);
+    /** Goes on when the game has done what it wants to do here. */
+    const ask = (wanted: Wait | false | void, go: () => void) => {
+      if (over) return;
+      if (wanted === false) return end(false);
+      if (wanted === undefined) return go();
+      let inside = true;
+      const stop = this.world.stories.wait(wanted, () => {
+        cancel = undefined;
+        if (!over) go();
+        inside = false;
+      });
+      if (inside && !over) cancel = stop;
+    };
+    const step = (i: number) => {
+      const to = way[i];
+      if (!to) return end(true);
+      ask(before?.(at, to), () => {
+        this.glide(node, to.square, { seconds, curve, size: to.size, then: () => {
+          if (over) return;
+          at = to;
+          ask(after?.(to), () => step(i + 1));
+        } });
+      });
+    };
+    try {
+      step(0);
+    } catch (error) {
+      end(undefined);
+      throw error;
+    }
+    return () => end(undefined);
+  }
+  /** For the world: a node is gone. */
+  lost(node: AnyNode): void { this.walks.get(node)?.(); }
+
+  private glide(node: AnyNode, square: Square, { seconds = 0.2, size = this.stand.get(node)?.size ?? [1, 1], ...more }: TweenOptions & { seconds?: number; size?: Size }): () => void {
+    for (const one of size) if (!Number.isInteger(one) || one < 1) throw new Error(`"${node.name}" can't cover ${size.join(" by ")} squares`);
+    for (const one of squaresIn(square, size)) this.check(one);
+    const place = this.middleOf(square, size);
     if (node.parent !== this) {
       const { worldPosition } = node;
       this.add(node);
       node.worldPosition = worldPosition;
     }
-    this.stand.set(node, copy(square));
+    this.stand.set(node, { square: copy(square), size: copy(size) });
     return this.world.tweens.add(node, node, place, seconds, more);
   }
 
-  /** The square that a node was put on or moves to. */
-  squareOf(node: AnyNode): Square | undefined { return node.parent === this ? this.stand.get(node) : undefined; }
+  /** The square that a node was put on or moves to. Of a large one it is the upper left. */
+  squareOf(node: AnyNode): Square | undefined { return node.parent === this ? this.stand.get(node)?.square : undefined; }
+  /** Every square that a node covers. */
+  squaresOf(node: AnyNode): Square[] {
+    const at = node.parent === this ? this.stand.get(node) : undefined;
+    return at ? squaresIn(at.square, at.size) : [];
+  }
   /** Everything that is on a square. */
-  nodesOn(square: Square): AnyNode[] { return this.things.filter((one) => same(one.square, square)).map(({ node }) => node); }
-  /** Every node that is on a square. */
-  get things(): { node: AnyNode; square: Square }[] { return this.children.flatMap((node) => { const square = this.stand.get(node); return square ? [{ node, square }] : []; }); }
+  nodesOn(square: Square): AnyNode[] { return this.things.filter(({ node }) => this.squaresOf(node).some((one) => same(one, square))).map(({ node }) => node); }
+  /** Every node that is on a square. `size` is only there when it covers more than one. */
+  get things(): { node: AnyNode; square: Square; size?: Size }[] {
+    return this.children.flatMap((node) => {
+      const at = this.stand.get(node);
+      return at ? [{ node, square: at.square, ...(at.size[0] * at.size[1] > 1 && { size: at.size }) }] : [];
+    });
+  }
+
+  // ---- Ways, distances and sight. They only answer, and change nothing ----
+
+  /** Everywhere that a node can get to for at most so much, cheapest first. Each place has its cost, and the size that the node has there. */
+  reach(node: AnyNode, most: number, { steps, facing, ...options }: WayOptions = {}): Spot[] { return placesFrom(this.walkable(node, options), { ...this.standOf(node), ...(facing !== undefined && { facing }) }, most, steps); }
+  /** The cheapest way to a square, or to one of the places that `reach` gives, step by step, without the one where it is. Undefined when there is none. */
+  way(node: AnyNode, to: Square | (Partial<Pose> & { square: Square }), { steps, facing, ...options }: WayOptions = {}): Spot[] | undefined {
+    const goal = "square" in to ? to : { square: to };
+    this.check(goal.square);
+    return wayTo(this.walkable(node, options), { ...this.standOf(node), ...(facing !== undefined && { facing }) }, goal, steps);
+  }
+  /** How many steps are between two things or squares, as if nothing was in the way. Of large ones it is from the nearest squares. With `firstDiagonalFree` all eight squares around one are at distance 1. */
+  distance(a: AnyNode | Square, b: AnyNode | Square, { firstDiagonalFree = false } = {}): number {
+    const from = this.covered(a), to = this.covered(b);
+    return Math.min(...from.flatMap(([x, y]) => to.map(([column, row]) => {
+      const across = Math.abs(column - x), down = Math.abs(row - y);
+      return across + down - (firstDiagonalFree && across > 0 && down > 0 ? 1 : 0);
+    })));
+  }
+  /** Whether a straight line from one to the other is free. Only squares between them that hide can be in the way, and squares that the board doesn't have aren't. It is the same in both directions. */
+  sees(a: AnyNode | Square, b: AnyNode | Square): boolean {
+    const clear = (square: Square) => !this.has(square) || !this.kindAt(square).hides, to = this.covered(b);
+    return this.covered(a).some((from) => to.some((one) => between(from, one).every(clear)));
+  }
+  /** Each thing that is on one of these squares, with those that it covers. */
+  hits(squares: readonly Square[]): { node: AnyNode; squares: Square[] }[] {
+    const all = new Set(squares.map((square) => square.join()));
+    return this.things.flatMap(({ node }) => { const hit = this.squaresOf(node).filter((square) => all.has(square.join())); return hit.length > 0 ? [{ node, squares: hit }] : []; });
+  }
+  /** The squares of an area. Those that the board doesn't have are left out. */
+  plus([column, row]: Square, long = 1): Square[] {
+    return this.there([[column, row], ...Object.values(ARROWS).flatMap(([right, down]) => Array.from({ length: long }, (_, i): Square => [column + right * (i + 1), row + down * (i + 1)]))]);
+  }
+  /** From the square beside this one on, in a direction such as [1, 0]. */
+  line([column, row]: Square, [right, down]: Square, long: number): Square[] { return this.there(Array.from({ length: long }, (_, i): Square => [column + right * (i + 1), row + down * (i + 1)])); }
+  /** From its upper left square. */
+  block(square: Square, size: Size): Square[] { return this.there(squaresIn(square, size)); }
+
+  private there(squares: Square[]): Square[] { return squares.filter((square) => this.has(square)); }
+  private covered(what: AnyNode | Square): Square[] {
+    if (!Array.isArray(what)) { this.standOf(what as AnyNode); return this.squaresOf(what as AnyNode); }
+    return [this.check(what as unknown as Square)];
+  }
+  private standOf(node: AnyNode): { square: Square; size: Size } {
+    const at = node.parent === this ? this.stand.get(node) : undefined;
+    if (!at) throw new Error(`"${node.name}" isn't on a square of "${this.name}"`);
+    return at;
+  }
+  /** The board as someone walks over it. */
+  private walkable(walker: AnyNode, { cost, through }: Pick<WayOptions, "cost" | "through">): Ground {
+    const taken = new Map<string, "pass" | "yes">();
+    for (const { node } of this.things) {
+      const free = node === walker || (through?.(node) ?? false);
+      if (free !== true) for (const square of this.squaresOf(node)) if (taken.get(square.join()) !== "yes") taken.set(square.join(), free === "pass" ? "pass" : "yes");
+    }
+    return {
+      columns: this.wide, rows: this.high,
+      taken: (square) => taken.get(square.join()) ?? "no",
+      cost: (square) => {
+        if (!this.has(square)) return Infinity;
+        const kind = this.kindAt(square), usual = kind.blocks ? Infinity : kind.cost ?? 1, own = cost ? cost(copy(square), usual) : usual;
+        if (!(own >= 0)) throw new Error(`a step onto ${square.join()} can't cost ${own}`);
+        return own;
+      },
+    };
+  }
 
   // ---- Marks ----
 
@@ -153,8 +395,10 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
     const step = ARROWS[key], { cursor } = this;
     if (key === "use" && cursor) return this.tapped(cursor);
     if (!step) return;
-    const to: Square = cursor ? [cursor[0] + step[0], cursor[1] + step[1]] : (this.can[0] ?? [0, 0]);
-    if (!this.has(to)) return;
+    let to: Square | undefined = this.can[0] ?? squaresIn([0, 0], [this.wide, this.high]).find((square) => this.has(square));
+    // Over a hole to the next square in that direction.
+    if (cursor) to = Array.from({ length: Math.max(this.wide, this.high) }, (_, i): Square => [cursor[0] + step[0] * (i + 1), cursor[1] + step[1] * (i + 1)]).find((square) => this.has(square));
+    if (!to) return;
     this.chosen = to;
     this.emit("point", copy(to));
   }
@@ -174,11 +418,21 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
 
   // ---- How it looks ----
 
-  override get says(): string { return `grid ${this.wide} by ${this.high}${this.marked.size === 0 ? "" : `, marks ${JSON.stringify([...this.marked])}`}${this.cursor ? `, chosen ${this.cursor.join()}` : ""}`; }
+  override get says(): string { return `grid ${this.wide} by ${this.high}${this.ground ? `, squares ${JSON.stringify(this.squares)}` : ""}${this.marked.size === 0 ? "" : `, marks ${JSON.stringify([...this.marked])}`}${this.cursor ? `, chosen ${this.cursor.join()}` : ""}`; }
 
   protected override make(): Piece[] {
-    const { wide, high, unit: side, paints: { line, back } } = this, width = wide * side, height = high * side;
-    const box = (x: number, y: number, width: number, height: number, color: string, edge?: string): Piece => ({ kind: "box", x, y, width, height, color, round: 0, ...(edge !== undefined && { edge }) });
+    const { wide, high, diamond, ground, paints: { line, back } } = this, side = this.flat, width = wide * side, height = high * side, [across, down] = this.cell;
+    // Everything flat is worked out on squares. For a board of diamonds it is laid down afterwards, and its lines stay as wide as they are.
+    const lay = (x: number, y: number) => [((x - y) / side) * (across / 2), ((x + y) / side) * (down / 2)];
+    const box = (x: number, y: number, width: number, height: number, color: string, edge?: string): Piece[] => {
+      if (!diamond) return [{ kind: "box", x, y, width, height, color, round: 0, ...(edge !== undefined && { edge }) }];
+      const right = width / 2, low = height / 2, part = (left: number, top: number, right: number, low: number, color: string): Piece =>
+        ({ kind: "shape", x: 0, y: 0, color, corners: [lay(x + left, y + top), lay(x + right, y + top), lay(x + right, y + low), lay(x + left, y + low)].flat() });
+      return [
+        ...(color === CLEAR ? [] : [part(-right, -low, right, low, color)]),
+        ...(edge === undefined ? [] : [part(-right, -low, right, LINE - low, edge), part(-right, low - LINE, right, low, edge), part(-right, LINE - low, LINE - right, low - LINE, edge), part(right - LINE, LINE - low, right, low - LINE, edge)]),
+      ];
+    };
     const fills: Piece[] = [], edges: Piece[] = [], extras: Piece[] = [], font = this.world.project.talk?.font;
     const filled = new Map<string, number>(), edged = new Map<string, number>(), written = new Map<string, number>();
     const next = (counts: Map<string, number>, square: Square) => { const count = counts.get(square.join()) ?? 0; counts.set(square.join(), count + 1); return count; };
@@ -187,35 +441,48 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
         // The line goes on from square to square, so it lies inside all lines that are already on one of them.
         const level = Math.max(0, ...squares.map((square) => edged.get(square.join()) ?? 0));
         for (const square of squares) edged.set(square.join(), level + 1);
-        edges.push(...this.outline(squares, EDGE * level, (x, y, width, height) => box(x, y, width, height, edge)));
+        edges.push(...this.outline(squares, EDGE * level, (x, y, width, height) => box(x, y, width, height, edge)).flat());
       }
       for (const square of squares) {
-        const { x, y } = this.placeOf(square);
+        const { x, y } = this.flatOf(square), place = this.placeOf(square);
         // The second color covers half of the first one, the third a third of both: each has an equal part.
-        if (fill !== undefined) fills.push(box(x, y, side, side, seen(fill, 1 / (next(filled, square) + 1))));
+        if (fill !== undefined) fills.push(...box(x, y, side, side, seen(fill, 1 / (next(filled, square) + 1))));
         if (edge !== undefined && !around) {
           const inner = side - 2 * EDGE * next(edged, square) - 1;
-          if (inner > 0) edges.push(box(x, y, inner, inner, "#00000000", edge));
+          if (inner > 0) edges.push(...box(x, y, inner, inner, CLEAR, edge));
         }
-        if (picture !== undefined) extras.push({ kind: "frame", x, y, width: side / 2, height: side / 2, image: picture, over: true });
+        if (picture !== undefined) extras.push({ kind: "frame", ...place, width: Math.min(across, down) / 2, height: Math.min(across, down) / 2, image: picture, over: true });
         if (text !== undefined) {
-          const size = side * 0.22;
-          extras.push({ kind: "words", x, y: y + side / 2 - size * (0.8 + 1.15 * next(written, square)), text, size, color, align: "center", width: 0, ...(font !== undefined && { font }) });
+          const size = down * 0.22, low = diamond ? down * 0.3 : down / 2; // a diamond is narrow at the bottom
+          extras.push({ kind: "words", x: place.x, y: place.y + low - size * (0.8 + 1.15 * next(written, square)), text, size, color, align: "center", width: 0, ...(font !== undefined && { font }) });
         }
       }
     }
-    const lines = [
-      ...Array.from({ length: wide + 1 }, (_, i) => box((i - wide / 2) * side, 0, 1, height, line)), ...Array.from({ length: high + 1 }, (_, i) => box(0, (i - high / 2) * side, width, 1, line)),
+    const all = ground ? squaresIn([0, 0], [wide, high]).filter((square) => this.has(square)) : [];
+    const lines = ground ? all.flatMap(([column, row]) => {
+      const { x, y } = this.flatOf([column, row]);
+      return [
+        ...box(x - side / 2, y, 1, side, line), ...box(x, y - side / 2, side, 1, line),
+        ...(this.has([column + 1, row]) ? [] : box(x + side / 2, y, 1, side, line)), ...(this.has([column, row + 1]) ? [] : box(x, y + side / 2, side, 1, line)),
+      ];
+    }) : [
+      ...Array.from({ length: wide + 1 }, (_, i) => box((i - wide / 2) * side, 0, 1, height, line)).flat(), ...Array.from({ length: high + 1 }, (_, i) => box(0, (i - high / 2) * side, width, 1, line)).flat(),
     ];
-    const cursor = this.cursor && this.placeOf(this.cursor);
-    return [box(0, 0, width, height, back), ...fills, ...lines, ...edges, ...extras, ...(cursor ? [box(cursor.x, cursor.y, side, side, "#00000000", "#ffd166")] : [])];
+    const cursor = this.cursor && this.flatOf(this.cursor);
+    const floor = ground ? all.flatMap((square) => { const { x, y } = this.flatOf(square); return box(x, y, side, side, this.kindAt(square).fill ?? back); }) : box(0, 0, width, height, back);
+    return [...floor, ...fills, ...lines, ...edges, ...extras, ...(cursor ? box(cursor.x, cursor.y, side, side, CLEAR, "#ffd166") : [])];
   }
 
+  /** How far the opposite sides of a square are from each other. */
+  private get flat(): number { return this.diamond ? (this.diamond[0] * this.diamond[1]) / Math.hypot(...this.diamond) : this.unit; }
+  /** The middle of a square as if the board was seen from above. */
+  private flatOf([column, row]: Square): Point { return { x: (column + 0.5 - this.wide / 2) * this.flat, y: (row + 0.5 - this.high / 2) * this.flat }; }
+
   /** The line around some squares together, so far inside their edge. */
-  private outline(squares: readonly Square[], inside: number, box: (x: number, y: number, width: number, height: number) => Piece): Piece[] {
-    const all = new Set(squares.map((square) => square.join())), half = this.unit / 2;
+  private outline(squares: readonly Square[], inside: number, box: (x: number, y: number, width: number, height: number) => Piece[]): Piece[][] {
+    const all = new Set(squares.map((square) => square.join())), half = this.flat / 2;
     return squares.flatMap(([column, row]) => {
-      const { x, y } = this.placeOf([column, row]), has = (right: number, down: number) => all.has(`${column + right},${row + down}`);
+      const { x, y } = this.flatOf([column, row]), has = (right: number, down: number) => all.has(`${column + right},${row + down}`);
       return ([[0, -1], [0, 1], [-1, 0], [1, 0]] as const).filter(([right, down]) => !has(right, down)).map(([right, down]) => {
         // How far the line goes to each end: to the corner, on into the next square, or around the corner of an area that turns here.
         const reach = (side: 1 | -1) => {
@@ -239,8 +506,8 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
   /** The board has another form, so everything goes to where its square is now. What is on a square that is gone isn't on the board any more. */
   private fit(): void {
     const kept = (squares: Square[]) => squares.filter((square) => this.has(square));
-    for (const [node, square] of this.stand) {
-      if (this.squareOf(node) && this.has(square)) this.put(node, square);
+    for (const [node, { square, size }] of this.stand) {
+      if (this.squareOf(node) && squaresIn(square, size).every((one) => this.has(one))) this.put(node, square);
       else this.stand.delete(node);
     }
     for (const mark of this.marked.values()) mark.squares = kept(mark.squares);

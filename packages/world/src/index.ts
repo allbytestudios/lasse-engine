@@ -5,7 +5,8 @@ export { type EventFile, type EventHere, type GameEvent } from "./events/events"
 export { Command, commandWith, Condition, conditionWith, describe, fields, Trigger, triggerWith, type CommandKind, type ConditionKind, type Field, type Fields, type TriggerKind } from "./events/parts";
 export { type Actor, type Stage } from "./events/stage";
 export { FileError, type AnimationFile, type NodeFile, type ProjectFile, type SheetFile, type SoundFile } from "./files";
-export { Arrow, Dial, Grid, type MarkLook, type Square } from "./board";
+export { Arrow, Dial, Grid, type BoardWalkOptions, type MarkLook, type Pose, type Size, type Spot, type Square, type SquareKind, type Step, type StepsFrom, type WayOptions } from "./board";
+export { Turns, type TurnsState } from "./turns";
 export { Bar, Box, Button, Drawn, Text, type Align, type Frame, type Piece } from "./interface";
 export { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode, type Limits, type Way } from "./nodes";
 export { browserSaves, readSaved, type Place, type Saved, type Saves } from "./saves";

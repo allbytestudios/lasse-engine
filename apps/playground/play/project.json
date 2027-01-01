@@ -13,6 +13,8 @@
     { "id": "duel-script", "title": "duel.ts", "path": "duel.ts", "given": true },
     { "id": "jump", "title": "Jump", "path": "board/jump.scene" },
     { "id": "jump-script", "title": "jump.ts", "path": "board/jump.ts" },
+    { "id": "march", "title": "March", "path": "board/march.scene" },
+    { "id": "march-script", "title": "march.ts", "path": "board/march.ts" },
     { "id": "game", "title": "game.json", "path": "game.json" }
   ]
 }

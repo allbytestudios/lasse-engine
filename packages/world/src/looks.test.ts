@@ -254,3 +254,47 @@ describe("the pictures of a room", () => {
     await expect(open([{ uses: ["nothing"] }])).rejects.toThrow('there is no sheet "nothing"');
   });
 });
+
+describe("the camera", () => {
+  it("follows anyone, and lets them move in the middle without it", async () => {
+    const { world, root, run } = await open([{ kind: "Camera", name: "eye", free: 0.5 }, { name: "fox" }, { name: "owl", x: 30 }]);
+    const eye = root.find("eye", Camera), fox = root.find("fox");
+    eye.target = fox;
+    run(STEP);
+    // The screen is 200 wide, so the free part goes 50 to each side.
+    fox.x = 45;
+    run(STEP);
+    expect(world.view.x).toBe(0);
+    fox.x = 55;
+    run(STEP);
+    expect(world.view.x).toBe(55);
+    eye.smooth = 10;
+    fox.x = 110;
+    run(0.1);
+    expect(world.view.x).toBeGreaterThan(70);
+    expect(world.view.x).toBeLessThan(100);
+    // It doesn't stop as soon as they are in the free part again.
+    run(1);
+    expect(Math.abs(world.view.x - 110)).toBeLessThan(1);
+    eye.target = root.find("owl");
+    run(2);
+    expect(Math.abs(world.view.x - 30)).toBeLessThan(1);
+    eye.target.remove();
+    run(2);
+    expect(world.view.x).toBe(0);
+    await expect(open([{ kind: "Camera", free: 2 }])).rejects.toThrow("free: it has to be from 0 to 1");
+  });
+
+  it("rests at the edge of the room, and not on the way to someone in the corner", async () => {
+    const { world, root, run } = await open([{ kind: "Camera", name: "eye", free: 0.5, limits: [-150, -50, 150, 50] }, { name: "fox" }]);
+    const eye = root.find("eye", Camera), fox = root.find("fox");
+    eye.target = fox;
+    run(STEP);
+    fox.x = 140;
+    run(STEP);
+    const before = world.view.x;
+    fox.x = 120;
+    run(STEP);
+    expect([before, world.view.x]).toEqual([0, 0]);
+  });
+});

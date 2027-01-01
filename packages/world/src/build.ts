@@ -1,6 +1,6 @@
 // Makes the nodes that a scene file describes.
 import { FileError, list, named, number, object, only, point, text, wholeNumber, yesNo, type NodeFile, type Values } from "./files";
-import { Arrow, Dial, Grid, type Square } from "./board";
+import { Arrow, Dial, Grid, type Square, type SquareKind } from "./board";
 import { Bar, Box, Button, Text, type Align, type Frame } from "./interface";
 import { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode } from "./nodes";
 import type { AnyScript } from "./script";
@@ -129,6 +129,17 @@ function square(value: unknown, where: string): Square {
   return [wholeNumber(column, where, 0), wholeNumber(row, where, 0)];
 }
 
+function squareKinds(value: unknown, where: string): Record<string, SquareKind> {
+  return Object.fromEntries(Object.entries(object(value, where)).map(([sign, one]) => {
+    const at = `${where}, "${sign}"`, { name, blocks, hides, cost, fill, ...more } = object(one, at);
+    only(more, [], at);
+    return [sign, {
+      ...(name !== undefined && { name: text(name, at) }), ...(blocks !== undefined && { blocks: yesNo(blocks, at) }), ...(hides !== undefined && { hides: yesNo(hides, at) }),
+      ...(cost !== undefined && { cost: number(cost, at) }), ...(fill !== undefined && { fill: text(fill, at) }),
+    }];
+  }));
+}
+
 const everyNode = ["kind", "scene", "name", "children", "scripts", "uses", "states", "x", "y", "scale", "turn", "alpha", "visible", "sorted"];
 
 function setProperties(world: World, node: AnyNode, file: NodeFile, where: string): void {
@@ -160,11 +171,21 @@ function setProperties(world: World, node: AnyNode, file: NodeFile, where: strin
   set("visible", yesNo, (value) => (node.visible = value));
   set("sorted", yesNo, (value) => (node.sorted = value));
   const { parent } = node;
-  if (parent instanceof Grid) set("square", square, (value) => parent.put(node, value));
+  if (parent instanceof Grid) {
+    const size = file.size === undefined ? undefined : square(file.size, `${where}, size`);
+    if (size && file.square === undefined) throw new FileError(where, "a size needs a square");
+    known.push("size");
+    set("square", square, (value) => parent.put(node, value, { ...(size && { size }) }));
+  }
   if (node instanceof Grid) {
     set("columns", number, (value) => (node.columns = value));
     set("rows", number, (value) => (node.rows = value));
+    if (file.squares !== undefined && (file.columns ?? file.rows) !== undefined) throw new FileError(where, "`squares` says how many columns and rows there are, so it can't have both");
     set("side", number, (value) => (node.side = value));
+    set("form", text, (value) => (node.form = value as Grid["form"]));
+    set("cell", point, ({ x, y }) => (node.cell = [x, y]));
+    set("kinds", squareKinds, (value) => (node.kinds = value));
+    set("squares", names, (value) => (node.squares = value));
     set("keys", yesNo, (value) => (node.keys = value));
     set("choices", (value, place) => list(value, place).map((one) => square(one, place)), (value) => (node.choices = value));
   }
@@ -267,6 +288,10 @@ function setProperties(world: World, node: AnyNode, file: NodeFile, where: strin
     set("zoom", above(0.01), (value) => (node.zoom = value));
     set("follow", yesNo, (value) => (node.follow = value));
     set("smooth", above(0), (value) => (node.smooth = value));
+    set("free", (value, place) => {
+      if (number(value, place) < 0 || (value as number) > 1) throw new FileError(place, "it has to be from 0 to 1");
+      return value as number;
+    }, (value) => (node.free = value));
     set("limits", (value, place) => {
       const [left, top, right, bottom, ...more] = list(value, place).map((edge) => number(edge, place));
       if (bottom === undefined || more.length > 0 || left! > right! || top! > bottom) throw new FileError(place, "expected [left, top, right, bottom]");

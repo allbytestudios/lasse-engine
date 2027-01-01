@@ -137,7 +137,68 @@ board.on("choose", (square) => board.move(board.find("fox"), square));
 
 - A button that is over a board gets the tap. Taps on a board don't reach `world.taps`. Under a menu, and during a conversation or a story, a board hears nothing.
 - A square that the board doesn't have is a mistake that says so. Use `has` to leave out those beside it.
-- **Turns, rules and who wins belong to the game.** They need no board, so they can be tested without one.
+- **Rules and who wins belong to the game.** They need no board, so they can be tested without one. Whose turn it is, `Turns` can work out (below).
+
+### Slanted boards, holes, and squares that differ
+
+```json
+{ "kind": "Grid", "name": "field", "form": "diamond", "cell": [76, 44], "sorted": true,
+  "kinds": { "#": { "name": "rock", "blocks": true, "hides": true, "fill": "#5b6070" }, "~": { "name": "mud", "cost": 2 } },
+  "squares": ["  ....", "..#~~.", "......"],
+  "children": [{ "name": "bear", "square": [0, 1], "size": [2, 2] }] }
+```
+
+The example is `board/march.scene` at `#play`.
+
+- `form: "diamond"` draws the board as if seen from a corner: columns go down to the right, rows down to the left. `cell` is how wide and high a square is drawn. Rules, squares and the arrow keys stay the same.
+- `squares` has one line for each row, instead of `columns` and `rows`: "." is an empty square, a space is none, and the other signs are in `kinds`. `kindAt(square)` says what one is, and `setKind(square, "#")` changes it.
+- With `size` something covers more squares, and its `square` is the upper left of them. `squaresOf(node)` has them all. The node is in the middle of them. `put` and `move` can change it.
+
+### Ways, sight and areas
+
+These only answer a question, and change nothing.
+
+| | |
+|---|---|
+| `reach(node, most)` | Everywhere it can get to for at most so much, cheapest first: `{ square, size, cost }` |
+| `way(node, to)` | The cheapest way, step by step, without the start. Undefined when there is none |
+| `distance(a, b, { firstDiagonalFree })` | Steps between two things or squares, from the nearest squares of large ones |
+| `sees(a, b)` | Whether no square that hides is in a straight line between them. It is the same in both directions |
+| `plus(square, long)`, `line(square, [1, 0], long)`, `block(square, [2, 2])` | The squares of an area, without those that the board doesn't have |
+| `hits(squares)` | Each thing on these squares, with those it covers |
+
+- A step costs 1, or what the dearest square costs that it covers then. `cost: (square, usual) => ...` has the last word, where `usual` is Infinity for a square that blocks.
+- Everything on the board is in the way. `through: (thing) => ...` says otherwise: true for something to stand on, `"pass"` for someone to walk through but not to stay with.
+- `steps: ({ square, size, facing }) => [...]` replaces up, down, left and right, for what turns, jumps, or is long. The board still looks after free squares. `facing` is any word.
+- Between two ways that cost the same, the one with the smaller sum of `tie` is taken. A step can have one, such as 1 for each turn.
+- `put` and `move` don't look whether a square is free, because some things may share one. `reach` and `way` only give places that are.
+
+### Walking a way
+
+```ts
+board.walk(fox, board.way(fox, square)!, {
+  before: (from, to) => (board.distance(bear, from.square) === 1 ? (then) => this.story(this.swipe, { then }) : undefined),
+  after: (at) => this.pickUp(at),
+  then: (arrived) => this.next(),
+});
+```
+
+- `before` is called ahead of each step and `after` on each square. The walk stands still until what they give is over: seconds, or anything that a story can wait for. With `false` it ends there.
+- It also ends when something else moves or removes the walker. `then` says whether it got to the end.
+- It gives a function that cancels it, and then `then` isn't called. In a story: `yield (then) => board.walk(fox, way, { then })`.
+
+### Turns
+
+```ts
+const turns = new Turns({ rounds: true });
+turns.add("fox", { every: 10 });      // the time between two turns
+turns.next();                         // whose turn it is now
+turns.ahead(5);                       // whose turns come then, for showing them
+```
+
+- With `rounds`, everyone has one turn before anyone has a second. Without it, the quick ones just come more often. At the same time, whoever had a turn last is last.
+- `change(who, { every })`, `delay(who, time)`, `first(who)` and `remove(who)`. With `delay(who, time, { ignoresRound: true })` that one turn comes at its time, whatever the round.
+- `save()` gives plain data, and `Turns.from(data)` goes on from it.
 
 Two drawings that also work without a board:
 

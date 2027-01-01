@@ -68,3 +68,9 @@ The world only says what there is to hear, so a game without a page has the same
 That waiting happens between two steps, so it isn't in a recording and changes nothing about the game. If a picture can't be loaded, the room opens without it and the error is reported.
 
 A picture that a script shows and that no `uses` names is loaded when it is first drawn, so it appears a moment late.
+
+## 7. The camera
+
+- With `"follow": true` it follows the player. In a script, `camera.target = node` lets it follow someone else, and `undefined` ends that.
+- `"free": 0.6` lets whoever it follows move in the middle 60% of the screen without it. When they leave that part, it brings them back to the middle, as calmly as `smooth` says.
+- `limits` is what it never shows more than, and a script can change it, such as to the size of a board. `this.tween(camera, { zoom: 1.25 }, 0.5)` comes nearer.

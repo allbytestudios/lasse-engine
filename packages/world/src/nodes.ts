@@ -397,6 +397,10 @@ export class Camera extends Node {
   zoom = 1;
   /** Follows whoever the player walks with. */
   follow = false;
+  /** Follows this node instead, such as the one whose turn it is. */
+  target: AnyNode | undefined;
+  /** In this part of the screen, around its middle, whoever it follows can move without it: 0.6 is the middle 60%. When they leave it, the camera brings them back to the middle. 0 is none. */
+  free = 0;
   /** How quickly it follows: 5 is calm, 20 is quick. With 0 it is always exactly there. */
   smooth = 0;
   /** It shows nothing beyond these. A room that is smaller than the screen stays in the middle. */
@@ -404,6 +408,8 @@ export class Camera extends Node {
   /** Moves only the picture, such as when the ground shakes. */
   shift: Point = { x: 0, y: 0 };
   private middle: Point | undefined;
+  /** On the way to someone who left the free part. */
+  private going = false;
 
   /** The place that is in the middle of the screen now. */
   get center(): Point {
@@ -413,13 +419,21 @@ export class Camera extends Node {
 
   /** Goes to where it should be. The world calls this after every update. */
   look(dt: number, player: Point | undefined, screen: { width: number; height: number }): void {
-    const to = this.follow && player ? player : this.worldPosition, { limits, zoom, middle } = this;
+    const target = this.target && !this.target.removed ? this.target.worldPosition : this.follow ? player : undefined;
+    const to = target ?? this.worldPosition, { limits, zoom, middle, free } = this;
     if (limits) {
       to.x = stay(to.x, limits.left, limits.right, screen.width / zoom);
       to.y = stay(to.y, limits.top, limits.bottom, screen.height / zoom);
     }
+    if (target && middle && free > 0) {
+      // Measured to where it can go, so that it rests at the edge of the room.
+      const across = Math.abs(to.x - middle.x) * zoom, down = Math.abs(to.y - middle.y) * zoom;
+      if (across > (screen.width * free) / 2 || down > (screen.height * free) / 2) this.going = true;
+      else if (across < 0.5 && down < 0.5) this.going = false;
+      if (!this.going) return;
+    }
     // The part of the way that is left after some time is the same at any number of updates.
-    const left = this.follow && middle && this.smooth > 0 ? Math.exp(-this.smooth * dt) : 0;
+    const left = target && middle && this.smooth > 0 ? Math.exp(-this.smooth * dt) : 0;
     this.middle = middle ? { x: to.x + (middle.x - to.x) * left, y: to.y + (middle.y - to.y) * left } : to;
   }
 }

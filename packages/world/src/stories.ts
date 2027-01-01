@@ -102,7 +102,8 @@ export class Stories {
     this.running = this.running.filter((other) => other !== story);
   }
 
-  private wait(step: Wait, done: (result?: unknown) => void): () => void {
+  /** Waits for one thing outside a story, and gives a function that cancels it. */
+  wait(step: Wait, done: (result?: unknown) => void): () => void {
     let over = false;
     const once = (result?: unknown) => {
       if (over) return;

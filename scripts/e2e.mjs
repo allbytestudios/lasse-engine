@@ -36,6 +36,16 @@ async function namesTheCard() {
 }
 
 /** Where something is, once it has stayed there for a moment. On a slow computer, the page may still be settling. */
+/** Clicks once, but only when the page notices the mouse there: on a busy computer Edge can lose a click beside a frame. */
+async function clickOn(page, locator) {
+  const { x, y, width, height } = await settled(locator), at = [x + width / 2, y + height / 2];
+  await page.evaluate(() => { window.noticed = false; addEventListener("pointermove", () => (window.noticed = true), { once: true, capture: true }); });
+  for (let i = 0; i < 40 && !(await page.evaluate(() => window.noticed)); i++) {
+    await page.mouse.move(at[0] + (i % 2), at[1]);
+    await page.waitForTimeout(50);
+  }
+  await locator.click();
+}
 async function settled(locator) {
   let last;
   for (let same = 0, tries = 0; same < 3; tries++) {
@@ -651,7 +661,7 @@ async function showsTests() {
 
   // Opened from the corner, it unfolds what doesn't pass.
   await write("board.ts", board.replace("cell < 9", "cell < 8"));
-  await corner.getByRole("button", { name: "Tests: 11 of 12 pass" }).click();
+  await clickOn(page, corner.getByRole("button", { name: "Tests: 11 of 12 pass" }));
   const failing = row("one free cell at the end is enough");
   await failing.getByText("isBoardFull returned true").waitFor();
   await tests.getByRole("button", { name: "isBoardFull 3 of 4 pass" }).waitFor();
@@ -660,7 +670,7 @@ async function showsTests() {
   assert.equal(await failing.getByRole("img", { name: /^\["X", "O"/ }).count(), 1, "the board is drawn");
 
   // A line unfolds to its data, and that to its code.
-  await failing.click();
+  await clickOn(page, failing);
   await tests.getByText("Catches a loop that stops one cell too early.").waitFor();
   assert.equal(await tests.getByText("const result =").count(), 0);
   await shot("tests-row");
@@ -2724,7 +2734,9 @@ async function looksAtNodes() {
   await item("bear Sprite").click();
   await value("x").waitFor();
   assert.equal(await value("x").inputValue(), "130");
-  const mark = () => frame.locator("svg path").last().getAttribute("d"), marked = await mark();
+  const mark = () => frame.locator("svg path").last().getAttribute("d");
+  for (let i = 0; i < 20 && !(await mark()); i++) await page.waitForTimeout(100); // it is drawn with the next picture
+  const marked = await mark();
   assert.ok(marked.length > 40);
   await shot("nodes-tab");
   await value("x").fill("60");
@@ -2954,6 +2966,37 @@ async function followsNames() {
   await use.click({ modifiers: ["Control"] });
   await chosen("math.ts").waitFor();
   assert.match(await line("math.ts"), /^export function damageOf/);
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+/** A slanted board with holes, something large on it, and turns. */
+async function marchesOnABoard() {
+  const { page, errors, shot } = await open({ wasm: true });
+  await page.goto(`${SITE}/#play`);
+  const files = page.getByRole("navigation", { name: "Files" });
+  await files.getByRole("button", { name: "board" }).click();
+  await files.getByRole("button", { name: "march.scene" }).click();
+  const panel = page.getByRole("tabpanel", { name: "march.scene", exact: true });
+  await panel.getByRole("button", { name: "Run", exact: true }).click();
+  const frame = panel.frameLocator("iframe:not([data-starting]):not([data-closing])"), picture = frame.locator("canvas");
+  const choice = (name) => frame.getByRole("button", { name }), box = await settled(picture), size = box.width / 640;
+  // The fox is first. Columns go down to the right, and rows down to the left.
+  const place = (column, row) => ({ x: box.width / 2 + (-80 + ((column - 3.5) - (row - 2.5)) * 38) * size, y: box.height / 2 + (-10 + ((column - 3.5) + (row - 2.5)) * 22) * size });
+  await choice("Column 2, row 4").waitFor();
+  await shot("march");
+  const [real, wanted] = [await settled(choice("Column 2, row 4")), place(1, 3)];
+  assert.ok(Math.abs(real.x + real.width / 2 - box.x - wanted.x) < 2 && Math.abs(real.y + real.height / 2 - box.y - wanted.y) < 2);
+  await picture.click({ position: wanted });
+  // Then the cub, which is quicker than the bear. It can't choose the rock.
+  await choice("Column 4, row 5").waitFor();
+  assert.equal(await choice("Column 2, row 5").count(), 0);
+  await frame.getByRole("button", { name: "Stay here" }).focus();
+  await page.keyboard.press("Enter");
+  // The bear covers four squares, so there is no room for it in the last column.
+  await choice("Column 6, row 3").waitFor();
+  assert.equal(await choice("Column 8, row 2").count(), 0);
+  await shot("march-bear");
   assert.deepEqual(errors, []);
   await page.close();
 }
@@ -3345,7 +3388,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [playsByProgram, choosesKeys, looksAtNodes, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
+  const parts = [playsByProgram, choosesKeys, looksAtNodes, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

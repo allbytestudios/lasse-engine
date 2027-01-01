@@ -140,7 +140,10 @@ export interface Board {
   columns: number;
   rows: number;
   /** What is where. */
-  things: { thing: string; square: readonly [number, number] }[];
+  things: { thing: string; square: readonly [number, number]; /** Columns and rows, when it covers more than one square. That one is its upper left then. */ size?: readonly [number, number] }[];
+  /** One line for each row, when the squares aren't all alike: "." is an empty one, a space is none, and the other signs are in `kinds`. */
+  squares?: string[];
+  kinds?: Readonly<Record<string, { name?: string; blocks?: boolean; hides?: boolean; cost?: number }>>;
   /** The marked squares, by the name of the mark. */
   marks: { mark: string; squares: readonly (readonly [number, number])[]; text?: string }[];
   /** The squares that can be chosen now. */

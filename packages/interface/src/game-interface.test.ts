@@ -212,3 +212,8 @@ describe("cues of animations", () => {
     expect(game.since(0, 1e6).entries).toContainEqual(expect.objectContaining({ action, moment: "done", result: expect.objectContaining({ ok: false, why: "too long" }) }));
   });
 });
+
+it("sees what the squares of a board are, and how large things are", async () => {
+  const { game } = await open([{ kind: "Grid", name: "field", side: 20, kinds: { "#": { name: "rock", blocks: true } }, squares: ["..#", " .."], children: [{ name: "ox", square: [0, 0], size: [2, 1] }] }]);
+  expect(game.look().boards).toMatchObject([{ grid: "field", columns: 3, rows: 2, squares: ["..#", " .."], kinds: { "#": { name: "rock", blocks: true } }, things: [{ thing: "ox", square: [0, 0], size: [2, 1] }] }]);
+});

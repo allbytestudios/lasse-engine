@@ -62,8 +62,8 @@ const common = ["x", "y", "scale", "turn", "alpha", "visible"];
 /** In the order of a scene file, under the same names. Those after the bar can only be read. */
 const more: [new (...given: never[]) => AnyNode, string][] = [
   [AnimatedSprite, "flipped tint speed | animations animation frame"], [Sprite, "flipped tint | sheet cell"], [Text, "text fontSize color outline outlineColor width | align"],
-  [Bar, "value most width height round color background"], [Box, "width height round color background"], [Button, "text enabled fontSize width height color outline outlineColor background | align padding"], [Grid, "columns rows side color background keys | choices"], [Arrow, "width gap color | from to"], [Dial, "parts filled width color background"], [Solid, "active"], [Area, "active"],
-  [Camera, "zoom follow smooth"], [Sound, "playing volume reach | sound music"], [Backdrop, "| paceX paceY repeatX repeatY"],
+  [Bar, "value most width height round color background"], [Box, "width height round color background"], [Button, "text enabled fontSize width height color outline outlineColor background | align padding"], [Grid, "columns rows side color background keys | form squares choices"], [Arrow, "width gap color | from to"], [Dial, "parts filled width color background"], [Solid, "active"], [Area, "active"],
+  [Camera, "zoom follow smooth free"], [Sound, "playing volume reach | sound music"], [Backdrop, "| paceX paceY repeatX repeatY"],
 ];
 
 /** What a node is like now, with the settings of its scripts. */

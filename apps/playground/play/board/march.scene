@@ -1,0 +1,25 @@
+{
+  "scripts": { "March": {} },
+  "children": [
+    { "kind": "Grid", "name": "board", "form": "diamond", "cell": [76, 44], "x": -80, "y": -10, "sorted": true, "background": "#2c4a3a", "color": "#ffffff30",
+      "kinds": {
+        "#": { "name": "rock", "blocks": true, "hides": true, "fill": "#5b6070" },
+        "~": { "name": "mud", "cost": 2, "fill": "#6b5138" }
+      },
+      "squares": [
+        "  ......",
+        " ...#...",
+        "...~~...",
+        "...~~..",
+        ".#.....",
+        "......  "
+      ],
+      "children": [
+        { "name": "fox", "square": [0, 3], "children": [{ "kind": "Sprite", "name": "picture", "sheet": "fox", "scale": 0.7, "y": -10 }] },
+        { "name": "bear", "square": [5, 1], "size": [2, 2], "children": [{ "kind": "Sprite", "name": "picture", "sheet": "bear", "scale": 1, "y": -14 }] },
+        { "name": "cub", "square": [3, 5], "children": [{ "kind": "Sprite", "name": "picture", "sheet": "fox", "scale": 0.5, "y": -10 }] }
+      ] },
+    { "kind": "Text", "name": "news", "text": "", "x": 190, "y": -90, "width": 190 },
+    { "kind": "Button", "name": "stay", "text": "Stay here", "x": 200, "y": 120 }
+  ]
+}
