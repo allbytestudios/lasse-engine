@@ -1,11 +1,12 @@
 import { Emitter, type Point } from "@lasse-engine/core";
+import { Grid, type Square } from "./board";
 import { defaultKeys } from "./default-keys";
 import { Button } from "./interface";
 import { lookAt, lookInside, pathOf, type Inside, type Look } from "./look";
 import type { Change, Recording } from "./recording";
 import { World, type WorldOptions } from "./world";
 
-export interface PlayOptions extends Omit<WorldOptions, "keys" | "taps"> {
+export interface PlayOptions extends Omit<WorldOptions, "keys" | "taps" | "points"> {
   /** What can be pressed. The default is walking and `use`. */
   actions?: readonly string[];
 }
@@ -28,14 +29,14 @@ const STEP = 1 / 60;
 export class Play {
   private readonly held = new Set<string>();
   private readonly pressed = new Emitter<{ press: string }>();
-  private readonly taps = new Emitter<{ tap: Point }>();
+  private readonly taps = new Emitter<{ tap: Point; point: Point | undefined }>();
   world!: World;
 
   private constructor(private readonly actions: readonly string[]) {}
 
   static async start({ actions = Object.keys(defaultKeys), ...options }: PlayOptions): Promise<Play> {
     const play = new Play(actions), { held, pressed, taps } = play;
-    play.world = await World.open({ screen: { width: 800, height: 600 }, ...options, taps, keys: { actions, isDown: (action) => held.has(action), on: pressed.on.bind(pressed) } });
+    play.world = await World.open({ screen: { width: 800, height: 600 }, ...options, taps, points: taps, keys: { actions, isDown: (action) => held.has(action), on: pressed.on.bind(pressed) } });
     return play;
   }
 
@@ -50,6 +51,19 @@ export class Play {
   tap(x: number, y: number): void {
     this.taps.emit("tap", { x, y });
     this.step();
+  }
+
+  /** Points at a place on the screen with a mouse, or with nothing takes it away. */
+  point(x?: number, y = 0): void {
+    this.taps.emit("point", x === undefined ? undefined : { x, y });
+    this.step();
+  }
+
+  /** Taps a square of a board, by the name of the board. It has to be on the screen. */
+  tapSquare(grid: string, square: Square): void {
+    const at = this.world.spotOn(this.world.root.find(grid, Grid), square);
+    if (!at) this.fail(`The square ${square.join(", ")} of "${grid}" can't be tapped now`);
+    this.tap(at.x, at.y);
   }
 
   /** Taps a button, by its words or by its name with the names of what it is in. It has to be where a player could tap it. */

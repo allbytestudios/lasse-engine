@@ -1,12 +1,13 @@
 // Makes the nodes that a scene file describes.
 import { FileError, list, named, number, object, only, point, text, wholeNumber, yesNo, type NodeFile, type Values } from "./files";
+import { Arrow, Dial, Grid, type Square } from "./board";
 import { Bar, Box, Button, Text, type Align, type Frame } from "./interface";
 import { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode } from "./nodes";
 import type { AnyScript } from "./script";
 import type { World } from "./world";
 
 /** The kinds a scene file can use. */
-export const kinds = { Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Text, Bar, Box, Button };
+export const kinds = { Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Text, Bar, Box, Button, Grid, Arrow, Dial };
 
 /** Where someone can look up a mistake, and which scenes this one is in. */
 interface Place {
@@ -122,6 +123,12 @@ function frame(value: unknown, where: string): Frame {
   return { image: text(image, `${where}, image`), edge: wholeNumber(edge, `${where}, edge`, 0), ...(color !== undefined && { color: text(color, `${where}, color`) }) };
 }
 
+function square(value: unknown, where: string): Square {
+  const [column, row, ...more] = list(value, where);
+  if (row === undefined || more.length > 0) throw new FileError(where, "expected [column, row]");
+  return [wholeNumber(column, where, 0), wholeNumber(row, where, 0)];
+}
+
 const everyNode = ["kind", "scene", "name", "children", "scripts", "uses", "states", "x", "y", "scale", "turn", "alpha", "visible", "sorted"];
 
 function setProperties(world: World, node: AnyNode, file: NodeFile, where: string): void {
@@ -152,6 +159,27 @@ function setProperties(world: World, node: AnyNode, file: NodeFile, where: strin
   }, (value) => (node.alpha = value));
   set("visible", yesNo, (value) => (node.visible = value));
   set("sorted", yesNo, (value) => (node.sorted = value));
+  const { parent } = node;
+  if (parent instanceof Grid) set("square", square, (value) => parent.put(node, value));
+  if (node instanceof Grid) {
+    set("columns", number, (value) => (node.columns = value));
+    set("rows", number, (value) => (node.rows = value));
+    set("side", number, (value) => (node.side = value));
+    set("keys", yesNo, (value) => (node.keys = value));
+    set("choices", (value, place) => list(value, place).map((one) => square(one, place)), (value) => (node.choices = value));
+  }
+  if (node instanceof Arrow) {
+    set("from", point, (value) => (node.from = value));
+    set("to", point, (value) => (node.to = value));
+    set("gap", number, (value) => (node.gap = value));
+  }
+  if (node instanceof Dial) {
+    set("parts", number, (value) => (node.parts = value));
+    set("filled", number, (value) => (node.filled = value));
+  }
+  if (node instanceof Grid || node instanceof Arrow || node instanceof Dial) set("color", text, (value) => (node.color = value));
+  if (node instanceof Grid || node instanceof Dial) set("background", text, (value) => (node.background = value));
+  if (node instanceof Arrow || node instanceof Dial) set("width", number, (value) => (node.width = value));
   if (node instanceof Sprite) {
     set("flipped", yesNo, (value) => (node.flipped = value));
     set("stretch", point, ({ x, y }) => ([node.stretchX, node.stretchY] = [x, y]));

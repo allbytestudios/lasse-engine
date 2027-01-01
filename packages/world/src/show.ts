@@ -29,7 +29,7 @@ export interface GameView {
   destroy(): void;
 }
 
-export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "screen"> {
+export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "points" | "screen"> {
   images: AssetManifest["images"];
   sounds?: AssetManifest["sounds"];
   /** Fonts by name, each with where to download it. A project uses them for its text. */
@@ -60,21 +60,22 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
   const keys = new KeyInput(window, bindings);
   let pointer: PointerInput | undefined;
   // Taps are only known once there is a picture, which needs the world first.
-  const taps = new Emitter<{ tap: Point }>();
-  const hands = new Hands(keys.actions, { keys, taps });
+  const taps = new Emitter<{ tap: Point; point: Point | undefined }>();
+  const hands = new Hands(keys.actions, { keys, taps, points: taps });
   let renderer, box: TalkBox | undefined, buttons: ButtonKeys | undefined;
   // A game without its font still works, with a usual one.
   const letters = Object.entries(fonts).map(([name, { url, features }]) => new FontFace(name, `url(${JSON.stringify(url)})`, features === undefined ? {} : { featureSettings: features }));
   const noLetters = () => { for (const font of letters) document.fonts.delete(font); };
   try {
     await Promise.all(letters.map((font) => font.load().then(() => document.fonts.add(font), reportError)));
-    const world = await (replay ? World.replay({ ...options, keys: hands.keys, taps: hands.taps }, replay) : World.open({ ...options, keys: hands.keys, taps: hands.taps, screen }));
+    const world = await (replay ? World.replay({ ...options, keys: hands.keys, taps: hands.taps, points: hands.points }, replay) : World.open({ ...options, keys: hands.keys, taps: hands.taps, points: hands.points, screen }));
     renderer = await createRenderer(screen);
     const { canvas } = renderer;
     canvas.setAttribute("role", "img");
     keys.watchMouse(canvas, browserMenu);
     pointer = new PointerInput(canvas, screen.width, screen.height);
     pointer.on("tap", (at) => taps.emit("tap", at));
+    pointer.on("point", (at) => taps.emit("point", at));
     canvas.setAttribute("aria-label", label);
     // The canvas has more pixels than it needs, to stay sharp. Its size on the page is the size that was asked for, or less if that doesn't fit. Whatever the page does to that size, the picture keeps its form.
     Object.assign(canvas.style, { display: "block", width: `${screen.width}px`, maxWidth: "100%", height: "auto", objectFit: "contain" });
@@ -202,7 +203,8 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
     canvas.addEventListener("pointermove", ({ offsetX, offsetY }) => {
       const size = Math.min(canvas.clientWidth / screen.width, canvas.clientHeight / screen.height);
       const at = { x: (offsetX - canvas.clientWidth / 2) / size + screen.width / 2, y: (offsetY - canvas.clientHeight / 2) / size + screen.height / 2 };
-      canvas.style.cursor = world.buttonAt(at)?.enabled ? "pointer" : "";
+      const button = world.buttonAt(at), on = button ? undefined : world.squareAt(at);
+      canvas.style.cursor = button?.enabled || (on && on.grid.canChoose(on.square)) ? "pointer" : "";
     });
     loop.start();
     return {

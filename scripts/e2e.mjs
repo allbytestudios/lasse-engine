@@ -2282,7 +2282,7 @@ async function changesAGame() {
   // Any scene runs alone from its own file, with the same code. It opens beside the code, where the keys were last.
   // The list shows the real names, in folders that open.
   const files = page.getByRole("navigation", { name: "Files" });
-  assert.deepEqual((await files.getByRole("listitem").filter({ visible: true }).allInnerTexts()).map((text) => text.trim()), ["animals", "duel.scene", "duel.ts", "field.scene", "fight.ts", "game.json", "notes.jnote", "rules.ts"]);
+  assert.deepEqual((await files.getByRole("listitem").filter({ visible: true }).allInnerTexts()).map((text) => text.trim()), ["animals", "board", "duel.scene", "duel.ts", "field.scene", "fight.ts", "game.json", "notes.jnote", "rules.ts"]);
   await files.getByRole("button", { name: "animals" }).click();
   await files.getByRole("button", { name: "bear.scene" }).click();
   const bear = panel("bear.scene");
@@ -2846,6 +2846,57 @@ async function arrangesFiles() {
   await page.close();
 }
 
+/** A board of squares: with the mouse, a tap, the keyboard alone, and what is drawn on it. */
+async function playsOnABoard() {
+  const { page, errors, shot } = await open({ wasm: true });
+  await page.goto(`${SITE}/#play`);
+  const files = page.getByRole("navigation", { name: "Files" });
+  await files.getByRole("button", { name: "board" }).click();
+  await files.getByRole("button", { name: "jump.scene" }).click();
+  const panel = page.getByRole("tabpanel", { name: "jump.scene", exact: true });
+  await panel.getByRole("button", { name: "Run", exact: true }).click();
+  await panel.getByText(/board\/jump · build 1/).waitFor();
+  const frame = panel.frameLocator("iframe:not([data-starting]):not([data-closing])"), picture = frame.locator("canvas"), box = await settled(picture), size = box.width / 640;
+  const square = (column, row) => ({ x: box.width / 2 + (-110 + (column - 2.5) * 56) * size, y: box.height / 2 + (row - 2.5) * 56 * size });
+  const choice = (name) => frame.getByRole("button", { name }), cursor = () => picture.evaluate((node) => node.style.cursor);
+  await choice("Column 2, row 4").waitFor();
+  assert.equal(await frame.getByRole("button", { name: /^Column/ }).count(), 2);
+  await shot("board");
+  // Pointing at a square that can be chosen shows the way there.
+  const before = await picture.screenshot();
+  await picture.hover({ position: square(2, 4) });
+  await page.waitForTimeout(150);
+  assert.equal(await cursor(), "pointer");
+  assert.ok(!before.equals(await picture.screenshot()), "an arrow to the square");
+  await shot("board-pointed");
+  await picture.hover({ position: square(3, 3) });
+  await page.waitForTimeout(150);
+  assert.deepEqual([await cursor(), before.equals(await picture.screenshot())], ["", true]);
+
+  // One jump with the mouse. Then the fox is somewhere else, and so are the squares it can go to. One that isn't a choice does nothing.
+  await picture.click({ position: square(2, 4) });
+  await choice("Column 2, row 3").waitFor();
+  await picture.click({ position: square(0, 0) });
+  await page.waitForTimeout(400);
+  await shot("board-jumped");
+  // The rest with the keyboard. The browser's own buttons are where the squares are.
+  const [real, wanted] = [await settled(choice("Column 2, row 3")), square(1, 2)];
+  assert.ok(Math.abs(real.x + real.width / 2 - box.x - wanted.x) < 2 && Math.abs(real.y + real.height / 2 - box.y - wanted.y) < 2);
+  for (const name of ["Column 2, row 3", "Column 4, row 2", "Column 6, row 1, den"]) {
+    await choice(name).focus();
+    await page.keyboard.press("Enter");
+  }
+  await panel.getByText("finished: 4").waitFor();
+  await page.waitForTimeout(400);
+  await shot("board-over");
+  assert.equal(await frame.getByRole("button", { name: /^Column/ }).count(), 0);
+  await frame.getByRole("button", { name: "Again" }).focus();
+  await page.keyboard.press("Enter");
+  await choice("Column 2, row 4").waitFor();
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 /** Files that come with a project: they can be read and run, and are only changed by someone who means it. */
 async function keepsReadyMade() {
   const { page, errors, shot } = await open({ wasm: true });
@@ -3161,7 +3212,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [playsByProgram, looksAtNodes, arrangesFiles, keepsReadyMade, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
+  const parts = [playsByProgram, looksAtNodes, arrangesFiles, keepsReadyMade, playsOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

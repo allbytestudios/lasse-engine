@@ -1,4 +1,4 @@
-# Text, bars, buttons and menus
+# Text, bars, buttons, menus and boards
 
 State on 2027-01-01: built and tested, in `packages/world/src/interface.ts`. The example is `duel.scene` at `#play` in the playground.
 
@@ -74,15 +74,54 @@ A line can have more than its text: `children: [{ kind: "Sprite", sheet: "herb",
 
 It says `open`, `move`, `choose`, `refuse` (a button that is off) and `close`. The example is `room/pause.json` at `#room` in the playground.
 
+## Boards
+
+A `Grid` is a board of squares, in `packages/world/src/board.ts`. The example is `board/jump.scene` at `#play` in the playground. A square is `[column, row]`, counted from 0 at the upper left, and y goes down as everywhere.
+
+```json
+{ "kind": "Grid", "name": "board", "columns": 6, "rows": 6, "side": 56, "children": [
+  { "name": "fox", "square": [0, 5], "children": [{ "kind": "Sprite", "name": "picture", "sheet": "fox" }] }
+] }
+```
+
+```ts
+board.choices = ways;                                                // what can be chosen now
+board.mark("ways", ways, { fill: "#4f7a45", edge: "#a8e08f" });      // again with the same name takes its place
+board.on("choose", (square) => board.move(board.find("fox"), square));
+```
+
+| | |
+|---|---|
+| Form | `columns` 8, `rows` 8, `side` 48 (of one square), `color` of the lines, `background`. The node is in the middle of the board |
+| Places | `placeOf(square)` and `squareAt(place)`, measured from the middle of the board, as its children are. `has(square)` says whether there is one |
+| Things | `put(node, square)` and `move(node, square, { seconds: 0.2, curve, then })`. **A node that moves is on its new square at once**, so rules never wait for the picture. `squareOf(node)`, `nodesOn(square)`, `things` |
+| Marks | `mark(name, squares, { fill, edge, around, text, color, picture })`, `unmark(name)`, `unmark()` for all, `marks`. Where several are on one square, their colors mix, and their edges are inside each other. With `around: true` the edge goes around all squares of the mark together |
+| Choosing | `choices`, `canChoose(square)`. `choose` tells of a choice, whether it came from a finger, a mouse, the keys or a program. `tap` tells of all other squares |
+| Pointing | `point` tells of the square under the mouse, and of none when it leaves. A touch screen has no pointing, so nothing important may depend on it |
+| Keys | With `"keys": true` the arrows move a bright edge (`chosen`, and `point` tells of it), and `use` chooses. Without it the arrows are free for the game. Tab and Enter always go through the choices |
+
+- A button that is over a board gets the tap. Taps on a board don't reach `world.taps`. Under a menu, and during a conversation or a story, a board hears nothing.
+- A square that the board doesn't have is a mistake that says so. Use `has` to leave out those beside it.
+- **Turns, rules and who wins belong to the game.** They need no board, so they can be tested without one.
+
+Two drawings that also work without a board:
+
+| Node | Properties |
+|---|---|
+| `Arrow` | `from`, `to` (places, measured from the node), `width` 4, `gap` 0 (stays free at both ends), `color` |
+| `Dial` | `parts` 4, `filled` 0, `width` 24, `color`, `background`. It fills clockwise from the top |
+
 ## For programs and tests
 
 - `look().sees` has them as `"Bear"`, `12 of 20` and `button "Attack"`, with `, off` at the end for one that can't be tapped.
 - `play.tapOn("Attack")` taps a button by its words, its name, or its name with the names of what it is in. It fails, and says why, when a player couldn't tap it: it is off, not on the screen, or behind another one.
+- `look().boards` of a program has what is on which square, the marks, and the choices. `{ do: "choose", square: [2, 4] }` chooses one, as a tap. One that isn't a choice is refused.
+- `play.tapSquare("board", [2, 4])` taps a square, and `play.point(x, y)` points with a mouse.
 - A recording has the taps as places on the screen, and also notices when a text is different.
 
 ## Without a mouse
 
-Each button has a real one of the browser in the same place (`button-keys.ts`), so Tab, Enter and Space work, and a screen reader reads it. It can't be seen until the keyboard is on it.
+Each button, and each square of a board that can be chosen, has a real one of the browser in the same place (`button-keys.ts`), so Tab, Enter and Space work, and a screen reader reads it. It can't be seen until the keyboard is on it.
 
 ## Not yet
 

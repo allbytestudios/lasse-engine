@@ -1,0 +1,15 @@
+{
+  "scripts": { "Jump": { "most": 6 } },
+  "children": [
+    { "kind": "Grid", "name": "board", "columns": 6, "rows": 6, "side": 56, "x": -110, "background": "#2c3b2a", "children": [
+      { "kind": "Sprite", "name": "den", "sheet": "bear", "scale": 0.55, "square": [5, 0] },
+      { "name": "fox", "square": [0, 5], "children": [
+        { "kind": "Sprite", "name": "picture", "sheet": "fox", "scale": 0.8 },
+        { "kind": "Dial", "name": "left", "x": 18, "y": -18, "width": 20, "color": "#ffd166" }
+      ] },
+      { "kind": "Arrow", "name": "way", "visible": false, "gap": 20, "width": 5, "color": "#ffd166" }
+    ] },
+    { "kind": "Text", "name": "news", "text": "", "x": 190, "y": -60, "width": 200 },
+    { "kind": "Button", "name": "again", "text": "Again", "x": 190, "y": 60 }
+  ]
+}

@@ -21,8 +21,8 @@ export type Change =
   /** `kept` is what was remembered of its playthrough besides the saved game, if that is another one. The world fills it in. */
   | { do: "load"; saved: Saved; kept?: { [key: string]: Plain } };
 
-/** What reached the game, and in which step: a key that went down or up, a press, a tap on the screen, another length of the steps, or a change before that step. */
-export type Entry = [step: number, what: "down" | "up" | "press", action: string] | [step: number, what: "tap", at: [x: number, y: number]] | [step: number, what: "seconds", length: number] | [step: number, what: "change", change: Change];
+/** What reached the game, and in which step: a key that went down or up, a press, a tap on the screen, a mouse that points at another square or at none, another length of the steps, or a change before that step. */
+export type Entry = [step: number, what: "down" | "up" | "press", action: string] | [step: number, what: "tap", at: [x: number, y: number]] | [step: number, what: "point", at: [x: number, y: number] | []] | [step: number, what: "seconds", length: number] | [step: number, what: "change", change: Change];
 
 /** Everything that is needed to play a game again exactly: how it began, and what reached it since. It is plain data, for a file. */
 export interface Recording {
@@ -77,6 +77,7 @@ export function readRecording(source: string): Recording {
     if (what === "down" || what === "up" || what === "press") text(data, where);
     else if (what === "seconds") number(data, where);
     else if (what === "tap") point(data, where);
+    else if (what === "point") { if (list(data, where).length > 0) point(data, where); }
     else if (what === "change") checkChange(object(data, where), where);
     else throw new FileError(where, `there is no kind ${JSON.stringify(what)}`);
   }

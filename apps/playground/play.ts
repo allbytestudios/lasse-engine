@@ -3,6 +3,8 @@ import { browserKeep, browserStore } from "@lasse-engine/notebook";
 import { Files, Player } from "@lasse-engine/player";
 import { Bench, code, forgetWorkspace, givenIn, mountWorkspace, notebooks, placesIn, readProject, scenes, startAgain } from "@lasse-engine/workspace";
 import bear from "./play/animals/bear.scene?raw";
+import jump from "./play/board/jump.scene?raw";
+import jumpScript from "./play/board/jump.ts?raw";
 import field from "./play/field.scene?raw";
 import duel from "./play/duel.scene?raw";
 import duelScript from "./play/duel.ts?raw";
@@ -12,7 +14,7 @@ import list from "./play/project.json";
 import notes from "./play/notes.jnote?raw";
 import rules from "./play/rules.ts?raw";
 
-const texts: Record<string, string> = { "notes.jnote": notes, "rules.ts": rules, "fight.ts": fight, "duel.scene": duel, "duel.ts": duelScript, "field.scene": field, "animals/bear.scene": bear, "game.json": game };
+const texts: Record<string, string> = { "notes.jnote": notes, "rules.ts": rules, "fight.ts": fight, "duel.scene": duel, "duel.ts": duelScript, "field.scene": field, "animals/bear.scene": bear, "board/jump.scene": jump, "board/jump.ts": jumpScript, "game.json": game };
 
 export async function mountPlay(page: HTMLElement): Promise<{ destroy(): void }> {
   const project = readProject(list), paths = placesIn(project).flatMap(({ file: { path } }) => path ?? []);

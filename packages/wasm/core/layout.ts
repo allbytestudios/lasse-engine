@@ -1,7 +1,7 @@
 // Where everything is in the core's memory. The core and the TypeScript side both use this file, so they can't disagree.
 // Each node is one row in two tables: `Num` has its numbers with decimals and `Int` its whole numbers.
 
-export enum Kind { None, Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Text, Bar, Button, Box }
+export enum Kind { None, Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Text, Bar, Button, Box, Grid, Arrow, Dial }
 
 export enum Num {
   /** Measured from the parent. */

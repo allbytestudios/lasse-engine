@@ -5,7 +5,9 @@ import { Node } from "./nodes";
 /** A box or a line of words, measured from the middle of the node. Whoever draws the game only needs to know these two. */
 export type Piece =
   | { kind: "box"; x: number; y: number; width: number; height: number; color: string; round: number; edge?: string }
-  | ({ kind: "frame"; x: number; y: number; width: number; height: number } & Frame)
+  | ({ kind: "frame"; x: number; y: number; width: number; height: number; /** In front of the boxes, and not behind them. */ over?: boolean } & Frame)
+  /** Filled, with its corners in order: x and y in turn. */
+  | { kind: "shape"; x: number; y: number; corners: number[]; color: string }
   | { kind: "words"; x: number; y: number; text: string; size: number; color: string; /** A line around each letter, this wide. */ outline?: { width: number; color: string }; align: Align; /** Longer lines go on below. 0 is never. */ width: number; /** Begins at this place, and isn't around it. */ down?: boolean; font?: string };
 export type Align = "left" | "center" | "right";
 
@@ -248,10 +250,22 @@ export class Button extends Worded<{ tap: void }> {
 /** One of them, where it is drawn in the world. In a backdrop that is somewhere else than its own place. */
 export interface Placed { node: Drawn; x: number; y: number; scale: number; turn: number }
 
-/** Whether a place in the world is on a button. */
-export function covers({ node, x, y, scale, turn }: Placed, at: { x: number; y: number }): boolean {
-  if (!(node instanceof Button)) return false;
+/** A place in the world, seen from one of them. */
+export function within({ x, y, scale, turn }: Omit<Placed, "node">, at: { x: number; y: number }): { x: number; y: number } {
   const angle = (-turn * Math.PI) / 180, right = (at.x - x) / scale, down = (at.y - y) / scale;
-  const across = right * Math.cos(angle) - down * Math.sin(angle), along = right * Math.sin(angle) + down * Math.cos(angle);
-  return Math.abs(across) <= node.width / 2 && Math.abs(along) <= node.height / 2;
+  return { x: right * Math.cos(angle) - down * Math.sin(angle), y: right * Math.sin(angle) + down * Math.cos(angle) };
+}
+
+/** Where a place in one of them is in the world. */
+export function outOf({ x, y, scale, turn }: Omit<Placed, "node">, at: { x: number; y: number }): { x: number; y: number } {
+  const angle = (turn * Math.PI) / 180, right = at.x * scale, down = at.y * scale;
+  return { x: x + right * Math.cos(angle) - down * Math.sin(angle), y: y + right * Math.sin(angle) + down * Math.cos(angle) };
+}
+
+/** Whether a place in the world is on a button. */
+export function covers(placed: Placed, at: { x: number; y: number }): boolean {
+  const { node } = placed;
+  if (!(node instanceof Button)) return false;
+  const { x, y } = within(placed, at);
+  return Math.abs(x) <= node.width / 2 && Math.abs(y) <= node.height / 2;
 }

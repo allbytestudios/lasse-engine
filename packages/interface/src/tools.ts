@@ -26,7 +26,7 @@ const playing = [
   tool("use", "Plays: walks to something that `look` lists under `can`, and does it there.", { thing: text("Its name"), does: text("Which one, if there are several things to do"), ...run, ...patience }, ["thing"]),
   tool("next", "Plays: goes on to the next line of a conversation.", patience),
   tool("answer", "Plays: gives an answer in a conversation.", { choice: { description: "Its words, or its number counted from 0", anyOf: [{ type: "string" }, { type: "number" }] }, ...patience }, ["choice"]),
-  tool("choose", "Plays: moves to a line of the open menu and presses it. `look` has them under `menu`. To go back, press `cancel`.", { item: text("Its words or its name"), ...patience }, ["item"]),
+  tool("choose", "Plays: moves to a line of the open menu and presses it, or chooses a square of a board. `look` has them under `menu` and `boards`. To leave a menu, press `cancel`.", { item: text("A line of the menu: its words or its name"), square: { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2, description: "A square of a board: [column, row], counted from 0 at the upper left" }, grid: text("The name of the board, if there are several"), ...patience }),
   tool("wait", "Lets time of the game pass: until it takes input again, or for some seconds.", { seconds: number("Of the game"), ...patience }),
 ];
 const others = [

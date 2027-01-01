@@ -2,7 +2,8 @@ import { Emitter, Random, Timers, type Point } from "@lasse-engine/core";
 import { Draw, Core, Happened } from "@lasse-engine/wasm";
 import { applySettings, buildNode, buildScene, changeNode } from "./build";
 import { Control, type Hold, type Owner } from "./control";
-import { Controls, type Keys, type Taps } from "./controls";
+import { Grid, type Square } from "./board";
+import { Controls, type Keys, type Points, type Taps } from "./controls";
 import { checkDialogues, Dialogues } from "./dialogue";
 import { Memory, type Keeper } from "./facts";
 import { Delay } from "./events/commands";
@@ -13,7 +14,7 @@ import { Stage } from "./events/stage";
 import { FileError, list, named, number, object, only, text, wholeNumber, yesNo, type AnimationFile, type ProjectFile, type SheetFile } from "./files";
 import { AnimatedSprite, Area, Camera, Character, Node, Sound, type AnyNode } from "./nodes";
 import { Script, type AnyScript, type Scripts } from "./script";
-import { Button, covers, Drawn, type Piece, type Placed } from "./interface";
+import { Button, covers, Drawn, outOf, within, type Piece, type Placed } from "./interface";
 import { lookOf, plain, type Change as FromOutside, type Plain, type Recording } from "./recording";
 import { readSaved, type Place, type Saved } from "./saves";
 import { Offers, type Offer } from "./offers";
@@ -48,6 +49,8 @@ export interface WorldOptions {
   keys?: Keys;
   /** Where taps and clicks come from, as places on the screen. */
   taps?: Taps;
+  /** Where a mouse points, for boards. */
+  points?: Points;
   /** The size of the screen, so that a camera knows how much it shows. */
   screen?: { width: number; height: number };
   /** Decides all chance in the game: the same seed, steps and keys give the same game. Without it, every game is different. */
@@ -120,6 +123,10 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   /** What the scene was started with. */
   private settings: Record<string, Plain>;
   private readonly cameras = new Set<Camera>();
+  private readonly grids = new Set<Grid>();
+  /** Where the mouse counts as being, and the square that is there. */
+  private pointer: Point | undefined;
+  private pointed: { grid: Grid; square: Square } | undefined;
   private readonly placed = new WeakMap<AnyNode, string>();
   /** The names of the sheets. Their place in this list is their number in the core. */
   readonly sheets: readonly string[];
@@ -146,7 +153,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     this.settings = plain(options.settings ?? {});
     const { settings } = this;
     this.begun = { start, ...(Object.keys(settings).length > 0 && { settings: plain(settings) }), seed: this.random.seed, playthrough: run, memory: plain(Object.fromEntries(memory)) as Recording["memory"], ...(place && { place: plain(place) }) };
-    this.controls = new Controls(options.keys ?? noKeys, options.taps, replay?.entries);
+    this.controls = new Controls(options.keys ?? noKeys, options.taps, options.points, replay?.entries);
     const { controls } = this;
     controls.begin(0);
     this.control = new Control(controls, () => this.next !== undefined, (action) => {
@@ -191,7 +198,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
    * The same game as in the recording: each `update` does one of its steps, while `replaying` is true. After that the player goes on from there. `differs` says where
    * it isn't the same any more, which means that the project has changed since, or that something in the game doesn't come from its steps, keys and seed.
    */
-  static async replay(options: Pick<WorldOptions, "project" | "scripts" | "commands" | "triggers" | "conditions" | "keys" | "taps">, recording: Recording): Promise<World> {
+  static async replay(options: Pick<WorldOptions, "project" | "scripts" | "commands" | "triggers" | "conditions" | "keys" | "taps" | "points">, recording: Recording): Promise<World> {
     const { start, seed, screen, memory, playthrough, settings } = recording;
     return new World(await Core.open(), { ...options, start, seed, screen, memory, ...(settings && { settings }), ...(playthrough !== undefined && { playthrough }) }, plain(recording));
   }
@@ -306,6 +313,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     this.talk.advance(dt);
     this.control.press(pressed);
     this.tap();
+    this.point();
     // Under a menu everything stands still, apart from what is in an open menu.
     const open = this.menus.map(({ menu }) => menu.node), still = this.menus.some(({ pauses }) => pauses);
     if (!still) {
@@ -362,9 +370,59 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
         // It is in a menu under this one, which makes room for it.
         for (let top = this.menu; top && top !== its; top = this.menu) top.close();
         if (its.active) its.pressed(button!);
-      } else if (!button) this.taps.emit("tap", this.fromScreen(at));
-      else if (button.enabled) button.emit("tap", undefined);
+      } else if (button) {
+        if (button.enabled) button.emit("tap", undefined);
+      } else {
+        const on = this.squareOn(at);
+        if (on) on.grid.tapped(on.square);
+        else this.taps.emit("tap", this.fromScreen(at));
+      }
     }
+  }
+
+  /** The square of the topmost board at a place on the screen. */
+  private squareOn(at: Point): { grid: Grid; square: Square } | undefined {
+    if (this.grids.size === 0) return undefined;
+    const place = this.fromScreen(at);
+    return this.interface.flatMap((one) => {
+      const grid: AnyNode = one.node, square = grid instanceof Grid ? grid.squareAt(within(one, place)) : undefined;
+      return grid instanceof Grid && square ? [{ grid, square }] : [];
+    }).at(-1);
+  }
+  /** Whether boards hear the mouse and taps now. */
+  private get boardsHear(): boolean { return !["loading", "talk", "story"].includes(this.keysOf) && !this.menu; }
+
+  /** The square at a place on the screen that could be tapped there now. */
+  squareAt(at: Point): { grid: Grid; square: Square } | undefined { return this.boardsHear && !this.buttonAt(at) ? this.squareOn(at) : undefined; }
+
+  /** Where a square is on the screen, if it could be tapped there now. */
+  spotOn(grid: Grid, square: Square): Point | undefined {
+    const placed = this.interface.find(({ node }) => node.id === grid.id), { view: { x, y, zoom }, screen: { width, height } } = this;
+    if (!placed) return undefined;
+    const place = outOf(placed, grid.placeOf(square)), at = { x: (place.x - x) * zoom + width / 2, y: (place.y - y) * zoom + height / 2 };
+    return at.x >= 0 && at.y >= 0 && at.x <= width && at.y <= height && this.squareAt(at)?.grid === grid ? at : undefined;
+  }
+  /** All boards that can be seen now. */
+  get boards(): Grid[] { return this.grids.size === 0 ? [] : this.interface.flatMap(({ node }: { node: AnyNode }) => (node instanceof Grid ? [node] : [])); }
+
+  /** Tells boards of the square under the mouse. A recording only has the moves to another square. */
+  private point(): void {
+    const { controls } = this, under = (at: Point | undefined) => at && this.squareAt(at), same = (a: typeof this.pointed, b: typeof this.pointed) => a?.grid === b?.grid && a?.square.join() === b?.square.join();
+    if (controls.replaying) {
+      for (const [step, , at] of controls.take("point")) {
+        const [x, y] = at as [number?, number?];
+        this.pointer = x === undefined ? undefined : { x, y: y! };
+        controls.entries.push([step, "point", at as []]);
+      }
+    } else if (this.grids.size > 0 && !same(under(controls.pointer), under(this.pointer))) {
+      this.pointer = controls.pointer;
+      controls.write("point", this.pointer ? [this.pointer.x, this.pointer.y] : []);
+    }
+    const before = this.pointed, now = this.grids.size > 0 ? under(this.pointer) : undefined;
+    if (same(before, now)) return;
+    this.pointed = now;
+    if (before && before.grid !== now?.grid && !before.grid.removed) before.grid.pointAt(undefined);
+    now?.grid.pointAt(now.square);
   }
 
   /** The menu that has the keys now. */
@@ -513,6 +571,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   forget(node: AnyNode): void {
     this.nodes.delete(node.id);
     if (node instanceof Camera) this.cameras.delete(node);
+    if (node instanceof Grid) this.grids.delete(node);
     this.states.forget(node);
     if (!(node instanceof Character || node instanceof Area)) return;
     for (const area of this.nodes.values()) if (area instanceof Area) this.left(area, node);
@@ -527,6 +586,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   remember(node: AnyNode): void {
     this.nodes.set(node.id, node);
     if (node instanceof Camera) this.cameras.add(node);
+    if (node instanceof Grid) this.grids.add(node);
   }
 
   private afterStep(): void {

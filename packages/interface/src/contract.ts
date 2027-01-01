@@ -21,6 +21,8 @@ export type Action =
   | { do: "answer"; choice: string | number }
   /** Moves to a line of the open menu, by its words or its name, and presses it. */
   | { do: "choose"; item: string }
+  /** Chooses a square of a board, by its column and row. `grid` is the name of the board, if there are several. */
+  | { do: "choose"; square: readonly [number, number]; grid?: string }
   /** Lets time of the game pass, until it takes input again or for some seconds. */
   | { do: "wait"; seconds?: number };
 
@@ -124,6 +126,21 @@ export interface Sight extends Look {
   can: Can[];
   /** The buttons on the screen, by their words. */
   buttons: { button: string; name: string; on: boolean }[];
+  /** The boards on the screen, if there are any. */
+  boards?: Board[];
+}
+
+/** A board of squares. A square is its column and its row, counted from 0 at the upper left. */
+export interface Board {
+  grid: string;
+  columns: number;
+  rows: number;
+  /** What is where. */
+  things: { thing: string; square: readonly [number, number] }[];
+  /** The marked squares, by the name of the mark. */
+  marks: { mark: string; squares: readonly (readonly [number, number])[]; text?: string }[];
+  /** The squares that can be chosen now. */
+  choices: readonly (readonly [number, number])[];
 }
 
 /** What only the inside of the game knows. It is for finding faults, and nobody should play with it. */

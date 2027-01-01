@@ -7,6 +7,9 @@ export type Keys = Pick<KeyInput<string>, "isDown" | "on"> & { readonly actions?
 /** Where taps come from: a picture on a page, or a test. */
 export interface Taps { on(what: "tap", listener: (at: Point) => void): unknown }
 
+/** Where a mouse points: a place on the screen, or nothing. */
+export interface Points { on(what: "point", listener: (at: Point | undefined) => void): unknown }
+
 /**
  * The keys as a game sees them. They only change between two steps, so the same steps with the same keys always give the same game. Everything that reaches the game
  * is written down here, and a recording comes back in the same way.
@@ -23,14 +26,17 @@ export class Controls extends Emitter<{ press: string }> {
   /** Where someone tapped in this step, on the screen. */
   tapped: Point[] = [];
   private taps: Point[] = [];
+  /** Where the mouse is now. Only what the world makes of it is written down, and not every small move. */
+  pointer: Point | undefined;
 
-  constructor(private readonly source: Keys, taps?: Taps, replay?: readonly Entry[]) {
+  constructor(private readonly source: Keys, taps?: Taps, points?: Points, replay?: readonly Entry[]) {
     super();
     this.known = new Set(source.actions);
     this.waiting = replay ?? [];
     this.replaying = replay !== undefined;
     source.on("press", (action) => void (this.replaying || this.pressed.push(action)));
     taps?.on("tap", ({ x, y }) => void (this.replaying || this.taps.push({ x: Math.round(x), y: Math.round(y) })));
+    points?.on("point", (at) => void (this.pointer = at && { x: Math.round(at.x), y: Math.round(at.y) }));
   }
 
   /** While it is, only the recording counts, and the real keys don't. */
@@ -81,7 +87,7 @@ export class Controls extends Emitter<{ press: string }> {
     return now;
   }
 
-  write(what: "seconds" | "change", data: Entry[2]): void {
+  write(what: "seconds" | "change" | "point", data: Entry[2]): void {
     this.entries.push([this.step, what, data] as Entry);
   }
 

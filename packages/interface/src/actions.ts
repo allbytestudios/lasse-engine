@@ -1,6 +1,6 @@
 // How each action is carried out, step by step. Each `yield` is one step of the game with these keys held. They only press keys and look; what comes of it, the game decides.
 import { directionOf, stepToward, type Point } from "@lasse-engine/core";
-import { Button, pathOf, type Area, type Hands, type Menu, type Offer, type World } from "@lasse-engine/world";
+import { Button, pathOf, type Grid, type Area, type Hands, type Menu, type Offer, type World } from "@lasse-engine/world";
 import type { Action, Result } from "./contract";
 import { facingOf, firstWay, keysToward, Line, placesIn, placesOut, wayAround } from "./ways";
 
@@ -58,8 +58,28 @@ export class Actions {
     })();
   }
 
-  private choose({ item }: Action & { do: "choose" }): Running | Result {
-    const { world } = this, { menu } = world;
+  /** A tap on the square, as a person would do it. */
+  private chooseSquare(square: readonly [number, number], name?: string): Running | Result {
+    const { world, hands } = this, { boards } = world, found = name === undefined ? boards : boards.filter((one) => pathOf(one) === name || one.name === name);
+    if (found.length !== 1) return fail(found.length === 0 ? "unknown" : "bad command", `there ${found.length === 0 ? "is no such board" : `are ${found.length} boards, so it needs "grid"`}. There is ${boards.map((one) => `"${pathOf(one)}"`).join(", ") || "none"}`);
+    const [grid] = found as [Grid], [column, row] = square;
+    if (!Array.isArray(square) || square.length !== 2 || !grid.has([column, row])) return fail("bad command", `"${grid.name}" has no square ${JSON.stringify(square)}. Its squares go from [0, 0] to [${grid.columns - 1}, ${grid.rows - 1}]`);
+    if (!grid.canChoose([column, row])) return fail("not now", `the square ${column}, ${row} can't be chosen now. ${grid.choices.length === 0 ? "None can" : `There is ${JSON.stringify(grid.choices)}`}`);
+    const spot = world.spotOn(grid, [column, row]);
+    if (!spot) return fail("not now", world.menu ? `the menu "${world.menu.node.name}" is open` : world.keysOf === "talk" ? "someone is talking" : "the square isn't on the screen, or something is in front of it");
+    return (function* (): Running {
+      let chosen = false;
+      const stop = grid.on("choose", ([x, y]) => { if (x === column && y === row) chosen = true; });
+      hands.tap(spot);
+      yield NONE;
+      stop();
+      return chosen ? { ok: true, chosen: square } : fail("no effect", "the square was tapped, and nothing came of it");
+    })();
+  }
+
+  private choose(command: Action & { do: "choose" }): Running | Result {
+    if ("square" in command) return this.chooseSquare(command.square, command.grid);
+    const { world } = this, { menu } = world, { item } = command;
     if (!menu) return fail("not now", "no menu is open");
     const { buttons } = menu, named = buttons.filter((button) => button.label === item), found = named.length > 0 ? named : buttons.filter((button) => button.name === item);
     if (found.length !== 1) return fail(found.length === 0 ? "unknown" : "bad command", `there ${found.length === 0 ? "is no" : `are ${found.length} lines`} "${item}" in this menu. There is ${buttons.map((button) => `"${button.label}"`).join(", ") || "nothing"}`);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Area, defaultKeys, Hands, Menu, Script, Walk, World, type NodeFile, type ProjectFile } from "@lasse-engine/world";
+import { Area, defaultKeys, Grid, Hands, Menu, Script, Walk, World, type NodeFile, type ProjectFile } from "@lasse-engine/world";
 import type { Action, Entry, Result } from "./contract";
 import { GameInterface } from "./game-interface";
 
@@ -48,6 +48,24 @@ async function open(more?: NodeFile[], events?: object) {
   };
   return { world, hands, game, act };
 }
+
+describe("a program at a board", () => {
+  it("sees what is on it, and chooses a square as a player would", async () => {
+    const { world, game, act } = await open([{ kind: "Grid", name: "board", columns: 3, rows: 2, side: 20, choices: [[1, 0], [2, 1]], children: [{ name: "fox", square: [0, 0] }, { name: "ghost", square: [1, 1], visible: false }] }]);
+    const grid = world.root.find("board", Grid), heard: string[] = [];
+    grid.on("choose", (square) => heard.push(square.join()));
+    grid.mark("danger", [[2, 0]], { fill: "#ff0000", text: "owl" });
+    expect(game.look().boards).toEqual([{ grid: "board", columns: 3, rows: 2, things: [{ thing: "fox", square: [0, 0] }], marks: [{ mark: "danger", squares: [[2, 0]], text: "owl" }], choices: [[1, 0], [2, 1]] }]);
+    expect(act({ do: "choose", square: [2, 1] })).toEqual({ ok: true, chosen: [2, 1] });
+    expect(act({ do: "choose", square: [0, 0], grid: "board" })).toMatchObject({ ok: false, why: "not now", about: "the square 0, 0 can't be chosen now. There is [[1,0],[2,1]]" });
+    expect(act({ do: "choose", square: [3, 0] })).toMatchObject({ ok: false, why: "bad command" });
+    expect(act({ do: "choose", square: [1, 0], grid: "other" })).toMatchObject({ ok: false, why: "unknown" });
+    grid.x = 1000;
+    world.update(1 / 60);
+    expect(act({ do: "choose", square: [1, 0] })).toMatchObject({ ok: false, why: "not now" });
+    expect(heard).toEqual(["2,1"]);
+  });
+});
 
 describe("a program at the controls", () => {
   it("sees what can be done, and does exactly that", async () => {

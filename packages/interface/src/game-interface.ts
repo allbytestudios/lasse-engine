@@ -81,7 +81,12 @@ export class GameInterface extends Emitter<{ entry: Entry }> {
     const { world } = this, look = lookAt(world), { view, screen } = world;
     const onScreen = ({ x, y }: Point) => Math.abs(x - view.x) * view.zoom <= screen.width / 2 && Math.abs(y - view.y) * view.zoom <= screen.height / 2;
     const buttons = !look.ready ? [] : world.interface.flatMap(({ node, x, y }) => (node instanceof Button && world.hears(node) && onScreen({ x, y }) ? [{ button: node.label, name: pathOf(node), on: node.enabled }] : []));
-    return { ...look, state: this.state, can: look.ready ? world.offers.noticed.map((offer) => this.can(offer, ways)) : [], buttons };
+    const boards = look.ready ? world.boards.map((grid) => ({
+      grid: pathOf(grid), columns: grid.columns, rows: grid.rows, choices: grid.choices,
+      things: grid.things.filter(({ node }) => node.visible && node.alpha > 0).map(({ node, square }) => ({ thing: node.name, square })),
+      marks: grid.marks.map(({ name, ...mark }) => ({ mark: name, ...mark })),
+    })) : [];
+    return { ...look, state: this.state, ...(boards.length > 0 && { boards }), can: look.ready ? world.offers.noticed.map((offer) => this.can(offer, ways)) : [], buttons };
   }
 
   /** What only the inside of the game knows. */

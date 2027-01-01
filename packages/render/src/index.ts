@@ -39,7 +39,8 @@ export interface Sheet extends Grid {
 /** A box or words, drawn by themselves and not from a sheet. Places are measured from the middle of what they belong to. A color can have how much is seen as its last two of eight digits. */
 export type Piece =
   | { kind: "box"; x: number; y: number; width: number; height: number; color: string; round: number; edge?: string }
-  | { kind: "frame"; x: number; y: number; width: number; height: number; image: string; edge?: number; color?: string }
+  | { kind: "frame"; x: number; y: number; width: number; height: number; image: string; edge?: number; color?: string; over?: boolean }
+  | { kind: "shape"; x: number; y: number; corners: number[]; color: string }
   | { kind: "words"; x: number; y: number; text: string; size: number; color: string; outline?: { width: number; color: string }; align: "left" | "center" | "right"; width: number; down?: boolean; font?: string };
 
 /** `detail` is how many times larger it was loaded than its own size. */
@@ -284,12 +285,13 @@ class Pieces {
   readonly node: Container;
   private readonly boxes = new Graphics();
   private readonly frames = new Container();
+  private readonly over = new Container();
   private readonly words: Text[] = [];
   private shown: readonly Piece[] | undefined;
 
   constructor(parent: Container, private readonly frameOf: (image: string) => { texture: Texture; detail: number } | undefined) {
     this.node = parent.addChild(new Container());
-    this.node.addChild(this.frames, this.boxes);
+    this.node.addChild(this.frames, this.boxes, this.over);
   }
 
   /** `detail` is how many pixels of the screen one unit has, so that letters are sharp at any size. Says whether anything is different now. */
@@ -305,7 +307,7 @@ class Pieces {
     if (pieces === this.shown) return changed;
     this.shown = pieces;
     this.boxes.clear();
-    for (const frame of this.frames.removeChildren()) frame.destroy();
+    for (const frame of [...this.frames.removeChildren(), ...this.over.removeChildren()]) frame.destroy();
     let count = 0;
     for (const piece of pieces) {
       const { x, y, color } = piece;
@@ -313,6 +315,10 @@ class Pieces {
         const { width, height, round, edge } = piece;
         this.boxes.roundRect(x - width / 2, y - height / 2, width, height, round).fill(color!);
         if (edge !== undefined) this.boxes.stroke({ color: edge, width: 2, alignment: 1 });
+        continue;
+      }
+      if (piece.kind === "shape") {
+        this.boxes.poly(piece.corners.map((value, i) => value + (i % 2 === 0 ? x : y))).fill(color!);
         continue;
       }
       if (piece.kind === "frame") {
@@ -323,7 +329,7 @@ class Pieces {
           const { texture, detail } = found, side = edge * detail, frame = new NineSliceSprite({ texture, leftWidth: side, rightWidth: side, topHeight: side, bottomHeight: side, width: width * detail, height: height * detail, tint: color ?? "#ffffff" });
           frame.scale.set(1 / detail);
           frame.position.set(x - width / 2, y - height / 2);
-          this.frames.addChild(frame);
+          (piece.over ? this.over : this.frames).addChild(frame);
         }
         continue;
       }
