@@ -30,6 +30,7 @@ A 2D engine for games that are **made and played in the browser**. The core is W
 | `INTERFACE.md` | Text, bars and buttons as nodes: their properties, who hears a tap, and how tests use them |
 | `MCP.md` | **A program plays:** the commands over MCP, how an action ends, the log, and how a game says what can be done in it |
 | `PLAYER.md` | Playing a project's scenes from its own files: Run, builds, mistakes, endless loops, who gets the keys, settings and reports of a scene, taps, and which camera counts |
+| `SAFETY.md` | Running other people's code: the layers that keep it in, what a site has to do, the check before running, what is open, and what sharing games would need |
 | `LOOKS.md` | How things look, move over time and sound: turning, see-through, tints, backdrops, tweens, sounds, and pictures that load for each room |
 | `TALKING.md` | Conversations: lines, portraits, answers, how the box looks, and why it is HTML |
 | `TRIGGERS.md` | Areas and events: the rules, all types of triggers, and what is missing |

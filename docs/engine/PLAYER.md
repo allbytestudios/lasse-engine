@@ -49,7 +49,7 @@ mountWorkspace(parent, { project, files, load: ({ path }) => files.open(path), k
 
 `Files` has every file as it is now, so the tabs, the runs and the tests in notebooks use the same text. Only what someone changed is kept. With `files`, people can also make, rename, move and delete files (`WORKSPACE.md`, section 3). `Player` is the place for one running scene, for pages that need no tabs.
 
-The page's content security policy has to allow `blob:` and `'wasm-unsafe-eval'` for scripts. The frame has no access to the page, its cookies or its login.
+The page's content security policy has to allow `blob:` and `'wasm-unsafe-eval'` for scripts, and should have `frame-src 'self'`. The frame has no access to the page, its cookies or its login, and a scene that stops answering is closed: [SAFETY.md](SAFETY.md).
 
 ## 7. Scenes in a notebook
 

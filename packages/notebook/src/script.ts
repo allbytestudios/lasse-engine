@@ -64,7 +64,7 @@ const countLines = (text: string) => text.split("\n").length;
 
 /** Makes a script, or says what is wrong. `above` are the programs that this one can use: they run first, without printing. */
 export function toScript(source: string, above: string[] = [], { given = {}, swaps = {}, expected = [], questions = [], linked, bits = true }: Changes = {}): Script | { error: Problem } {
-  const compiled = read(source, { bits });
+  const compiled = read(source, { bits, above });
   if ("error" in compiled) return { error: { message: compiled.error, ...(compiled.line && { line: compiled.line }) } };
   const { code: own, head } = linked ? joined(toJs(source), linked) : { code: toJs(source), head: "" };
   if (statementsOf(own).some(({ type }) => /^(Import|Export)/.test(type))) {
@@ -161,7 +161,7 @@ export function callsIn(source: string): Set<string> {
     }
     for (const value of Object.values(node)) for (const child of Array.isArray(value) ? value : [value]) if (typeof child?.type === "string") look(child as Node);
   };
-  if (!("error" in compile(source))) look(parse(toJs(source), { ecmaVersion: "latest", sourceType: "module" }));
+  if (!("error" in compile(source, false, false))) look(parse(toJs(source), { ecmaVersion: "latest", sourceType: "module" }));
   return found;
 }
 
@@ -178,7 +178,7 @@ export function isExpression(source: string): boolean {
 
 /** Whether this code makes something with that name and nothing else, so that it can take the place of another version. */
 export function makesOnly(source: string, name: string): boolean {
-  if ("error" in compile(source)) return false;
+  if ("error" in compile(source, false, false)) return false;
   const names = statementsOf(toJs(source)).flatMap(namesOf);
   return names.length === 1 && names[0] === name;
 }

@@ -35,6 +35,7 @@ interface FileNames {
   top: Map<string, Binding>;
   /** Names that are used but not made here. */
   free: string[];
+  freeAt: { name: string; from: number }[];
   /** What a name means at this place. */
   resolve(name: string, at: SyntaxNode): Binding | undefined;
 }
@@ -55,6 +56,8 @@ export function findName(files: CodeFile[], path: string, at: number): FoundName
 
 /** The names a program uses without making them, such as `console`. */
 export const freeNames = (source: string): string[] => read(source).free;
+/** The same with every place where they are used. */
+export const freePlaces = (source: string): { name: string; from: number }[] => read(source).freeAt;
 
 /** The names a program makes outside its loops, blocks and functions. */
 export const madeNames = (source: string): string[] => [...read(source).top.keys()];
@@ -142,13 +145,13 @@ function analyse(source: string): FileNames {
     }
     return undefined;
   };
-  const free = new Set<string>();
+  const freeAt: { name: string; from: number }[] = [];
   for (const node of used) {
     const binding = resolve(textOf(node), node);
     if (binding) binding.uses.push(node);
-    else free.add(textOf(node));
+    else freeAt.push({ name: textOf(node), from: node.from });
   }
-  return { source, bindings, top: scopes.get(keyOf(root)) ?? new Map(), free: [...free], resolve };
+  return { source, bindings, top: scopes.get(keyOf(root)) ?? new Map(), free: [...new Set(freeAt.map(({ name }) => name))], freeAt, resolve };
 }
 
 /** What a value is, as far as the code says so plainly. */

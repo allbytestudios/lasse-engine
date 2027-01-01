@@ -1,6 +1,6 @@
 // A small game as a project, with its code and its scenes side by side. Open it at `#play`.
 import { browserKeep, browserStore } from "@lasse-engine/notebook";
-import { Files } from "@lasse-engine/player";
+import { Files, Player } from "@lasse-engine/player";
 import { Bench, code, forgetWorkspace, mountWorkspace, notebooks, placesIn, readProject, scenes, startAgain } from "@lasse-engine/workspace";
 import bear from "./play/animals/bear.scene?raw";
 import field from "./play/field.scene?raw";
@@ -24,6 +24,6 @@ export async function mountPlay(page: HTMLElement): Promise<{ destroy(): void }>
     actions: [startAgain(bench)],
     home: { label: "Playground", onClick: () => (location.hash = "") },
   });
-  Object.assign(window, { play: { workspace, files, forget: () => forgetWorkspace("play") } }); // for the browser checks
+  Object.assign(window, { play: { workspace, files, Player, forget: () => forgetWorkspace("play") } }); // for the browser checks
   return workspace;
 }

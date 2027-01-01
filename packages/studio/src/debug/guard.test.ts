@@ -41,6 +41,19 @@ describe("endless loops", () => {
     }`)()).toEqual([1, 11, 21, "a", "b", 5]);
   });
 
+  it.each(["const f = (n) => n < 2 ? n : f(n - 1) + f(n - 2);", "function f(n) { return n < 2 ? n : f(n - 1) + f(n - 2); }", "const f = function (n) { return n < 2 ? n : f(n - 1) + f(n - 2); };"])("are also those of functions that call each other: %s", (made) => {
+    const error = errorOf(load(`${made}\nexport function main() { return f(60); }`)) as EndlessLoop;
+    expect(error).toBeInstanceOf(EndlessLoop);
+    expect([error.line, error.message]).toEqual([1, expect.stringContaining("Functions kept calling")]);
+  });
+
+  it("don't change what functions do", () => {
+    expect(load(`class A { n = 1; get two() { return 2; } static make() { return new A(); } } class B extends A { constructor() { super(); this.n++; } }
+      const add = (a) => (b) => a + b, object = () => ({ a: 1 }), strict = function () { "use strict"; return this; }, all = [];
+      export function main() { for (const n of [1, 2]) all.push((() => n)()); for (const n of [3]) all.push([n].map((x) => x * 2)[0]), all.push(() => n)
+        return [add(1)(2), object().a, strict() === undefined, new B().n, A.make().two, ...all.slice(0, 3)]; }`)()).toEqual([3, 1, true, 2, 2, 1, 2, 6]);
+  });
+
   it("only count what runs without a pause", async () => {
     let time = 0;
     const main = load("export function main() { let n = 0; for (let i = 0; i < 5000; i++) n++; return n; }", 50, () => time);

@@ -1,4 +1,5 @@
 // Runs inside the closed frame: gets a build and plays one of its scenes. It can't reach the page around it, and only talks to it with messages.
+import "@lasse-engine/studio/src/sandbox/lock";
 import * as core from "@lasse-engine/core";
 import { describe } from "@lasse-engine/studio/src/debug/recorder";
 import { EndlessLoop, LoopGuard } from "@lasse-engine/studio/src/debug/guard";
@@ -96,6 +97,7 @@ addEventListener("message", (event) => {
   const message = event.data as ToFrame;
   try {
     if (message.type === "run") run(message).catch(fail);
+    else if (message.type === "beat") send({ type: "beat" });
     else if (message.type === "focus") window.focus();
     else if (message.type === "close") {
       failed = true;

@@ -1,6 +1,7 @@
 // Bundles the code that runs inside the studio's sandboxed frames into strings, because those frames cannot load
 // files from the site they are on. Also bundles the type checker, which runs in a worker of the page and is only loaded
 // by lessons about types. Writes `src/generated/` in packages/studio, packages/notebook and packages/player.
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
 
@@ -21,7 +22,9 @@ for (const [file, entry] of [
   });
   // These sequences would end or confuse the inline <script> the code is placed in. They only occur in strings.
   const code = result.outputFiles[0].text.replace(/<(?=\/script|script|!--)/gi, "\\x3C");
-  await writeFile(`${file}.ts`, `export default ${JSON.stringify(code)};\n`);
+  // The page that it runs in allows this script and no other (`sandbox/closed-page.ts`).
+  const hash = `sha256-${createHash("sha256").update(code).digest("base64")}`;
+  await writeFile(`${file}.ts`, `export default ${JSON.stringify(code)};\nexport const hash = "${hash}";\n`);
 }
 
 // The files that describe JavaScript's own functions, with everything they refer to.
@@ -34,6 +37,11 @@ async function addLib(name) {
 }
 await addLib("lib.es2023.d.ts");
 await writeFile(`${outDir}/type-libs.ts`, `const libs: Record<string, string> = ${JSON.stringify(libs)};\nexport default libs;\n`);
+
+// Everything that browsers have by name, for the message about a name that a program can't use.
+const dom = await readFile("node_modules/typescript-js/lib/lib.dom.d.ts", "utf8");
+const browserNames = [...new Set([...dom.matchAll(/^declare (?:var|function|const) ([\w$]+)/gm)].map(([, name]) => name))].filter((name) => name !== "console").sort();
+await writeFile(`${outDir}/browser-names.ts`, `export default ${JSON.stringify(browserNames.join(" "))};\n`);
 
 const types = await build({
   entryPoints: ["packages/studio/src/types/worker.ts"],

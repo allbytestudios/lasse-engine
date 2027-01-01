@@ -10,6 +10,7 @@ import type { Problem } from "./program";
 import { rich } from "./rich";
 import { runProgram } from "./run";
 import { boards, type Board } from "./tables";
+import { closedPage } from "@lasse-engine/studio/src/tools";
 
 /** How long the program may take between two turns, before it is taken to be stuck in a loop. */
 const LIMIT_MS = 3000;
@@ -47,7 +48,7 @@ ${functions}
 } })().then(() => __send({ kind: "end" }), (error) => __send({ kind: "error", message: String(error?.message ?? error) }));`;
 
 /** Runs one worker, and passes messages on in both directions. */
-const PAGE = `<!doctype html><script>
+const SCRIPT = `
 let worker;
 addEventListener("message", (event) => {
   if (event.source !== parent) return;
@@ -56,8 +57,7 @@ addEventListener("message", (event) => {
   worker.onmessage = (event) => parent.postMessage(event.data, "*");
   worker.onerror = (event) => { event.preventDefault(); parent.postMessage({ kind: "error", message: String(event.message) }, "*"); };
 });
-parent.postMessage({ kind: "ready" }, "*");
-</script>`;
+parent.postMessage({ kind: "ready" }, "*");`;
 
 export interface Table {
   node: HTMLElement;
@@ -127,7 +127,7 @@ export function mountTable(frames: HTMLElement, game: Project, code: () => strin
     const frame = document.createElement("iframe");
     frame.setAttribute("sandbox", "allow-scripts");
     frame.hidden = true;
-    frame.srcdoc = PAGE;
+    frame.srcdoc = closedPage({ script: SCRIPT });
     let timer: ReturnType<typeof setTimeout> | undefined;
     let asking = false;
     const watch = () => {

@@ -1,6 +1,6 @@
 import { parse, type Node } from "acorn";
 import { transform } from "sucrase";
-import { compile, type CompileResult } from "@lasse-engine/studio/src/tools";
+import { compile, type CompileResult, type Rules } from "@lasse-engine/studio/src/tools";
 
 type Operator = "and" | "or" | "not";
 const SIGNS: Record<Operator, string> = { and: "&&", or: "||", not: "!" };
@@ -15,8 +15,9 @@ export type ReadResult = CompileResult & { plain?: true };
  * `|`, but they work on the bits of a number, and beginners write them for `&&` and `||`. Without `bits` they are errors, and
  * the program doesn't run: that is what a red line always means.
  */
-export function read(source: string, { bits = true } = {}): ReadResult {
-  const result = compile(source);
+export function read(source: string, { bits = true, ...rules }: { bits?: boolean } & Rules = {}): ReadResult {
+  const result = compile(source, false, rules);
+  if ("error" in result && result.stopped) return { ...result, error: `${result.error}.`, plain: true };
   if ("error" in result) {
     const word = result.line === undefined ? undefined : wordIn(source.split("\n")[result.line - 1] ?? "");
     return word ? { error: `${uses(word)} The word \`${word}\` comes from other languages, such as Python.`, line: result.line!, plain: true } : result;

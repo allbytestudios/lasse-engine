@@ -60,8 +60,8 @@ export function makeBuild(number: number, folder: string, texts: Texts): Build {
   const build: Build = { number, folder, texts: { ...texts }, scripts: [], game: {}, scenes: {} };
   for (const [path, source] of Object.entries(texts)) {
     if (path.endsWith(endings.code)) {
-      const made = compile(source, "loops");
-      if ("error" in made) throw new BuildError({ path, message: `${explainError(made.error) ?? `This can't be read: ${made.error}.`} The mistake could also be just before this.`, ...(made.line !== undefined && { line: made.line }) });
+      const made = compile(source, "loops", { above: [] });
+      if ("error" in made) throw new BuildError({ path, message: made.stopped ? `${made.error}.` : `${explainError(made.error) ?? `This can't be read: ${made.error}.`} The mistake could also be just before this.`, ...(made.line !== undefined && { line: made.line }) });
       build.scripts.push({ path, code: made.code });
     } else if (path.endsWith(endings.scene)) build.scenes[sceneName(path, folder)] = readObject(path, source) as NodeFile;
     else build.game = readObject(path, source) as GameFile;

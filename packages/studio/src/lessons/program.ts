@@ -26,7 +26,7 @@ export interface ProgramResult {
  * `versions` replaces whole functions, by name. Line numbers stay the same.
  */
 export function prepare(source: string, given: Record<string, Plain> = {}, above: string[] = [], versions: Record<string, string> = {}): { script: string } | { error: Problem } {
-  const compiled = read(source);
+  const compiled = read(source, { above });
   if ("error" in compiled) return { error: { message: compiled.error, ...(compiled.line && { line: compiled.line }) } };
 
   let { code } = transform(source, { transforms: ["typescript"], disableESTransforms: true });

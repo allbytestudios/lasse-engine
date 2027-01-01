@@ -1,11 +1,10 @@
-import runner from "../generated/runner";
+import runner, { hash } from "../generated/runner";
+import { closedPage } from "./closed-page";
 import { parseFrameMessage, type FrameMessage, type RunRequest, type StudioMessage } from "./messages";
 
-const PAGE = `<!doctype html><html><head><meta charset="utf-8"><style>
-html, body { height: 100%; margin: 0; background: #0d1628; }
+const STYLE = `html, body { height: 100%; margin: 0; background: #0d1628; }
 body { display: grid; place-items: center; overflow: hidden; }
-canvas { max-width: min(100vw, 75vh); }
-</style></head><body><script>${runner}</script></body></html>`;
+canvas { max-width: min(100vw, 75vh); }`;
 
 export interface GameFrame {
   send(message: StudioMessage): void;
@@ -24,7 +23,7 @@ export function runInFrame(
   const frame = document.createElement("iframe");
   frame.setAttribute("sandbox", "allow-scripts");
   frame.title = "Game";
-  frame.srcdoc = PAGE;
+  frame.srcdoc = closedPage({ script: runner, hash, style: STYLE });
 
   // "*" because a sandboxed frame has no origin to name.
   const send = (message: StudioMessage) => frame.contentWindow?.postMessage(message, "*");

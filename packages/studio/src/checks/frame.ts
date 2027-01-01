@@ -1,11 +1,12 @@
 import worker from "../generated/checker";
+import { closedPage } from "../sandbox/closed-page";
 import type { CaseResult, CheckResult } from "./run";
 
 /** Time for one function's checks, before it is taken to be stuck in a loop. */
 const LIMIT_MS = 3000;
 
 /** Runs scripts one by one, each in its own worker. A worker can be stopped even while it is stuck. */
-const PAGE = `<!doctype html><script>
+const SCRIPT = `
 addEventListener("message", async (event) => {
   if (event.source !== parent) return;
   for (const { id, code } of event.data) {
@@ -20,8 +21,7 @@ addEventListener("message", async (event) => {
     parent.postMessage({ id, result }, "*");
   }
 }, { once: true });
-parent.postMessage("ready", "*");
-</script>`;
+parent.postMessage("ready", "*");`;
 
 export interface CheckJob {
   id: string;
@@ -35,7 +35,7 @@ export function runScripts(parent: HTMLElement, scripts: { id: string; code: str
   const frame = document.createElement("iframe");
   frame.setAttribute("sandbox", "allow-scripts");
   frame.hidden = true;
-  frame.srcdoc = PAGE;
+  frame.srcdoc = closedPage({ script: SCRIPT });
   const waiting = new Set(scripts.map(({ id }) => id));
 
   const stop = () => {

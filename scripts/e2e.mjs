@@ -6,6 +6,8 @@
 // E2E_PORT=4183 uses another port, so that two runs don't get in each other's way.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createSocket } from "node:dgram";
+import { once } from "node:events";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
@@ -287,8 +289,13 @@ async function runsEditedCode() {
   await press("Run");
   await page.getByText("Missing function: nextPlayer").waitFor();
 
-  // Learner code must not reach the page around it.
-  for (const attack of ["parent.document.title", "document.cookie", "localStorage.length"]) {
+  // What a program can't use is said before it runs.
+  await write("turn.ts", `${turn}\ndocument.title;`);
+  await press("Run");
+  await problem.filter({ hasText: "`document` isn't available here" }).waitFor();
+
+  // Learner code must not reach the page around it, also when it hides what it does.
+  for (const attack of ["parent.document.title", 'self["document"].cookie', 'self["localStorage"].length']) {
     await write("turn.ts", `${turn}\nif (${attack}) {}\nthrow new Error("reached");`);
     await press("Run");
     await problem.filter({ hasText: /cross-origin|sandboxed/ }).waitFor();
@@ -439,7 +446,11 @@ async function teaches() {
   await write("board.ts", files.board.replace("return Array", "localStorage.length; return Array"));
   await checkNow();
   await pick("createBoard");
-  await guide.getByText("localStorage is not defined").waitFor();
+  await guide.getByText("isn't available here").waitFor();
+  await write("board.ts", files.board.replace("return Array", 'self["localStorage"].length; return Array'));
+  await checkNow();
+  await pick("createBoard");
+  await guide.getByText("Cannot read properties of undefined (reading 'length')").waitFor();
 
   // Build the rest, and play.
   for (const [name, text] of Object.entries(files)) await write(`${name}.ts`, text);
@@ -692,6 +703,63 @@ async function showsTests() {
   await page.setViewportSize({ width: 390, height: 844 });
   await shot("tests-phone");
   assert.deepEqual(errors, []);
+}
+
+/** Code that means harm, in the player and without the check before running: nothing gets out, and the page goes on. The site around it has no policy of its own here. */
+async function keepsCodeInside() {
+  const context = await browser.newContext(), page = await context.newPage(), reached = [], udp = createSocket("udp4").unref();
+  pagesOfPart.getStore()?.push(page, context);
+  page.setDefaultTimeout(20_000);
+  udp.on("message", () => reached.push("webrtc")).bind(0, "127.0.0.1");
+  await once(udp, "listening");
+  await context.route("https://outside.example/**", (route) => {
+    reached.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "text/html", body: "outside" });
+  });
+  await page.goto(`${SITE}/#play`);
+  await page.waitForFunction(() => window.play?.Player);
+  const out = "https://outside.example", rtc = `const p = new RTCPeerConnection({ iceServers: [{ urls: "stun:127.0.0.1:${udp.address().port}" }] }); p.createDataChannel("x"); await p.setLocalDescription(await p.createOffer());`;
+  const inner = (script) => `const f = document.createElement("iframe"); f.srcdoc = ${JSON.stringify(script)}; document.body.append(f);`;
+  const tries = {
+    page: "return parent.document.title;", cookie: "return document.cookie;", storage: "return localStorage.length;", database: `return indexedDB.open("jacquard");`, text: `return (0, eval)("1 + 1");`,
+    fetch: `await fetch("${out}/fetch"); return "sent";`, site: `await fetch(${JSON.stringify(SITE)}); return "read";`, top: `top.location.href = "${out}/top"; return "gone";`,
+    webrtc: `${rtc} return "sent";`, image: `new Image().src = "${out}/image";`, beacon: `navigator.sendBeacon("${out}/beacon", "x");`, style: `document.head.append(Object.assign(document.createElement("style"), { textContent: "body { background: url(${out}/style) }" }));`,
+    script: `document.head.append(Object.assign(document.createElement("script"), { src: "${out}/script" }));`, frame: `document.body.append(Object.assign(document.createElement("iframe"), { src: "${out}/frame" }));`,
+    form: `const f = document.createElement("form"); f.action = "${out}/form"; document.body.append(f); f.submit();`, popup: `open("${out}/popup");`,
+    worker: `new Worker(URL.createObjectURL(new Blob(['fetch("${out}/worker")'])));`, innerWebrtc: inner(`<script type="module">${rtc}</script>`),
+    innerNonce: `const nonce = [...document.scripts].map((one) => one.nonce).find(Boolean) ?? ""; ${inner("NONCE").replace('"NONCE"', JSON.stringify(`<script type="module" nonce="N">${rtc}</script>`) + '.replace("N", nonce)')}`,
+  };
+  const code = `const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+setTimeout(async () => {
+${Object.entries(tries).map(([name, text]) => `  try { const got = await (async () => { ${text} })(); if (got !== undefined) console.log("GOT ${name} " + got); } catch {}`).join("\n")}
+  await wait(1200); console.log("done");
+});`;
+  const result = await page.evaluate((code) => new Promise((resolve) => {
+    const place = document.body.appendChild(document.createElement("div")), logs = [];
+    const player = (window.harm = new window.play.Player(place, { title: "harm", onLog: (text) => { logs.push(text); if (text === "done") resolve(logs); }, onMistake: ({ message }) => resolve([message]) }));
+    void player.run({ build: { number: 1, folder: "", texts: {}, scripts: [{ path: "harm.ts", code }], game: {}, scenes: { s: { name: "s" } } }, scene: "s" });
+  }), code);
+  assert.deepEqual(result, ["done"]);
+  assert.deepEqual(reached, []);
+
+  // What never ends, or never stops talking, is closed, and the page can be used all the time.
+  // It ends by itself after a while, because a browser lets such code go on even after its frame, and the browser itself, are closed.
+  const stuck = { answers: `setTimeout(() => { for (let end = performance.now() + 15000; performance.now() < end;); }, 200);`, messages: `setTimeout(() => { for (let end = performance.now() + 4000; performance.now() < end;) parent.postMessage({ type: "log", message: "x" }, "*"); }, 200);` };
+  const closed = [];
+  // One after the other, because one that is stuck holds up the other. The second one shows that a new scene can start after that.
+  for (const code of Object.values(stuck)) closed.push(await page.evaluate((code) => new Promise((resolve) => {
+    const place = document.body.appendChild(document.createElement("div"));
+    let said, slowest = 0, last = performance.now();
+    const clock = setInterval(() => { const now = performance.now(); slowest = Math.max(slowest, now - last); last = now; }, 20);
+    const player = new window.play.Player(place, { title: "stuck", onMistake: ({ message }) => (said = message), onClosed: () => setTimeout(() => { clearInterval(clock); resolve({ said, slowest, frames: place.querySelectorAll("iframe").length }); }, 1500) });
+    void player.run({ build: { number: 1, folder: "", texts: {}, scripts: [{ path: "stuck.ts", code }], game: {}, scenes: { s: { name: "s" } } }, scene: "s" }).then((mistake) => mistake && resolve({ said: `didn't start: ${mistake.message}`, slowest, frames: -1 }));
+  }), code));
+  assert.match(closed[0].said, /stopped answering/);
+  assert.match(closed[1].said, /far too many messages/);
+  assert.deepEqual(closed.map(({ frames }) => frames), [0, 0]);
+  if (process.env.E2E_SHOTS) console.log("the page waited at most", closed.map(({ slowest }) => `${Math.round(slowest)} ms`).join(" and "));
+  udp.close();
+  await context.close();
 }
 
 /** The packaged studio, on a plain page that only allows what the studio needs. */
@@ -1356,9 +1424,9 @@ async function teachesLists() {
   await heading.click();
 
   // The program must not reach the page it is on.
-  await write(total, "console.log(typeof document, typeof localStorage, self.origin);");
+  await write(total, "console.log(typeof document);");
   await tool("Run");
-  await says(total, "undefined undefined null");
+  await says(total, "isn't available here");
 
   // The final test, with one wrong answer. Passing it completes the lesson.
   const { lists } = await import("../packages/lessons/src/texts/d2-lists.ts");
@@ -3028,7 +3096,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [playsByProgram, looksAtNodes, arrangesFiles, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame]
+  const parts = [playsByProgram, looksAtNodes, arrangesFiles, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

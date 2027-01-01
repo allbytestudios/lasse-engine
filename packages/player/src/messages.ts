@@ -26,6 +26,8 @@ export type FromFrame =
   | { type: "picked"; id: number }
   /** A value couldn't be set. */
   | { type: "refused"; message: string }
+  /** The answer to a `beat`. */
+  | { type: "beat" }
   /** It has let go of everything and can be removed. */
   | { type: "closed" };
 
@@ -36,6 +38,8 @@ export type ToFrame =
   | { type: "step" }
   | { type: "settings"; values: Settings }
   | { type: "focus" }
+  /** Asks whether it still answers. Code that never ends keeps it from doing so. */
+  | { type: "beat" }
   /** Whether someone looks at the nodes of the scene. */
   | { type: "inspect"; open: boolean }
   | { type: "choose"; id?: number }
@@ -55,7 +59,7 @@ export function readFromFrame(data: unknown): FromFrame | undefined {
   if (!isObject(data)) return undefined;
   const seconds = typeof data.seconds === "number" && Number.isFinite(data.seconds) ? data.seconds : 0;
   switch (data.type) {
-    case "ready": case "leave": case "again": case "closed": return { type: data.type };
+    case "ready": case "leave": case "again": case "beat": case "closed": return { type: data.type };
     case "active": return { type: "active", active: data.active === true };
     case "running": return isObject(data.settings) ? { type: "running", settings: plainSettings(data.settings) } : undefined;
     case "log": return typeof data.message === "string" ? { type: "log", message: data.message.slice(0, 2000), seconds } : undefined;

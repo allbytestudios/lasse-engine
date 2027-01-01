@@ -1,17 +1,25 @@
 // A place on a page that plays a scene, in a closed frame.
 import type { Build, Mistake } from "./build";
 import type { Simple } from "@lasse-engine/world";
+import { closedPage } from "@lasse-engine/studio/src/tools";
 import { readFromFrame, type FromFrame, type Settings, type ToFrame } from "./messages";
 import "./player.css";
 
-const pageWith = (runner: string) => `<!doctype html><html><head><meta charset="utf-8"><style>
-html, body { height: 100%; margin: 0; background: #10151f; }
+const STYLE = `html, body { height: 100%; margin: 0; background: #10151f; }
 body { display: grid; place-items: center; overflow: hidden; }
-canvas { width: min(100vw, calc(100vh * var(--ratio, 1.333))) !important; outline: none; }
-</style></head><body><script>${runner}</script></body></html>`;
+canvas { width: min(100vw, calc(100vh * var(--ratio, 1.333))) !important; outline: none; }`;
 
 /** After this long without an answer, a new run counts as stuck, in milliseconds. */
 const PATIENCE = 20_000;
+/** Browsers may let the scenes of a page share one process, so one that never ends holds up the others too. A running scene is asked every second whether it still answers, and this many questions without an answer mean that it never will. */
+const UNANSWERED = 6;
+/**
+ * A scene that is started while another one is stuck can land in the same process, where it never begins. So for this long after one got stuck, a scene that hasn't
+ * begun after a moment gets another frame. The stuck one is gone by then, and the new frame has a process that works. Both in milliseconds.
+ */
+const STUCK_FOR = 60_000, MOMENT = 1500;
+/** No scene has this much to say in a second. Reading more would hold up the page. */
+const MOST_MESSAGES = 3000;
 /** A browser has about 16 drawing surfaces for all its pages. With more scenes than this, the one that nobody has seen for the longest time is closed. */
 const MOST_OPEN = 10;
 
@@ -35,11 +43,13 @@ export interface PlayerOptions {
 export type Inspected = Extract<FromFrame, { type: "nodes" | "node" | "picked" | "refused" }>;
 export interface Run { build: Build; scene: string; settings: Settings }
 
-interface Frame { node: HTMLIFrameElement; send(message: ToFrame): void; close(): void }
+interface Frame { node: HTMLIFrameElement; send(message: ToFrame): void; close(): void; /** Without waiting for it to let go of everything. */ remove(): void }
 
 export class Player {
   /** All that play something, and the last one that was run or seen is the last one here. */
   private static readonly open = new Set<Player>();
+  /** When a scene last stopped answering. */
+  private static stuckAt = -Infinity;
   /** Whether it can be seen. One that can't may be closed when there are too many. */
   private seen = true;
   readonly node = document.createElement("div");
@@ -70,12 +80,14 @@ export class Player {
       let shown = false;
       const end = (result: Mistake | "replaced") => {
         clearTimeout(timer);
+        clearInterval(another);
         this.starting = undefined;
         frame.close();
         resolve(result);
       };
-      const frame = this.openFrame((message) => {
+      const hear = (message: FromFrame): void => {
         if (shown) return this.hear(message);
+        clearInterval(another);
         if (message.type === "ready") return frame.send({ type: "run", build, scene, settings, title: this.options.title });
         if (message.type === "error") {
           for (const one of early) this.hear(one);
@@ -93,7 +105,13 @@ export class Player {
         for (const one of early) this.hear(one);
         this.touch();
         resolve(undefined);
-      });
+      };
+      let frame = this.openFrame(hear);
+      const another = setInterval(() => {
+        if (performance.now() - Player.stuckAt > STUCK_FOR) return;
+        frame.remove();
+        frame = this.openFrame(hear);
+      }, MOMENT);
       const timer = setTimeout(() => end({ message: "The scene didn't start. Something in it takes very long." }), PATIENCE);
       this.starting = { cancel: () => end("replaced") };
     });
@@ -183,22 +201,48 @@ export class Player {
     node.setAttribute("sandbox", "allow-scripts");
     node.title = this.options.title;
     // It is large, and a page with only notebooks never needs it.
-    import("./generated/runner").then(({ default: runner }) => (node.srcdoc = pageWith(runner)), () => onMessage({ type: "error", message: "The engine couldn't be loaded. Check the connection, and try again.", seconds: 0 }));
+    import("./generated/runner").then(({ default: script, hash }) => (node.srcdoc = closedPage({ script, hash, style: STYLE })), () => onMessage({ type: "error", message: "The engine couldn't be loaded. Check the connection, and try again.", seconds: 0 }));
     node.toggleAttribute("data-starting", true);
-    let closing = false;
+    let closing = false, started = false, unanswered = 0, messages = 0;
+    const stop = (message: string) => {
+      if (closing) return;
+      onMessage({ type: "error", message, seconds: 0 });
+      if (started) this.stop();
+    };
+    // While the page can't be seen, a browser may let everything in it wait.
+    const watch = setInterval(() => {
+      messages = 0;
+      if (!started || document.hidden) return void (unanswered = 0);
+      if (++unanswered > UNANSWERED) {
+        Player.stuckAt = performance.now();
+        // A new scene would join it in its process for as long as it is there.
+        remove();
+        return stop("The scene stopped answering, so it was closed. Something in it never ends, or in another scene on this page.");
+      }
+      node.contentWindow?.postMessage({ type: "beat" } satisfies ToFrame, "*");
+    }, 1000);
     const remove = () => {
+      clearInterval(watch);
       removeEventListener("message", listen);
       node.remove();
     };
     const listen = (event: MessageEvent) => {
-      const message = event.source === node.contentWindow ? readFromFrame(event.data) : undefined;
+      if (event.source !== node.contentWindow) return;
+      if (++messages > MOST_MESSAGES && !closing) {
+        stop("The scene was closed, because it sent far too many messages.");
+        // What it sent already is still on its way, and is thrown away with the frame.
+        return remove();
+      }
+      const message = readFromFrame(event.data);
+      if (message?.type === "running") started = true;
       if (message?.type === "closed") remove();
+      else if (message?.type === "beat") unanswered = 0;
       else if (message && !closing) onMessage(message);
     };
     addEventListener("message", listen);
     this.node.append(node);
     return {
-      node,
+      node, remove,
       // "*" because a closed frame has no origin to name.
       send: (message) => node.contentWindow?.postMessage(message, "*"),
       close: () => {
