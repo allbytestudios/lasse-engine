@@ -32,6 +32,9 @@ export interface TestResult {
   problem?: Problem;
 }
 
+/** The case that is added in front when a typed program has a type error. */
+export const NO_TYPE_ERRORS = "there are no type errors";
+
 export interface RunOptions {
   /** The programs that this one can use. */
   above?: string[];
@@ -52,7 +55,7 @@ export async function runTest(runner: Runner, source: string, cases: Case[], { a
   if ("error" in plain) return { passed: false, cases: [], problem: plain.error };
 
   const tries = cases.flatMap(({ steps }) => steps.flatMap((step) => (step.kind === "allows" || step.kind === "refuses" ? [step.code] : [])));
-  const report = types || tries.length > 0 ? await runner.types({ source, above: sceneTypes(source, neededPrograms(source, above)), lines: tries, ...(linked && { path: linked.path, files: Object.fromEntries(linked.files.map((one) => [one.path, one.source])) }) }) : undefined;
+  const report = types || tries.length > 0 ? await runner.types({ source, above: sceneTypes(source, neededPrograms(source, above)), lines: tries, ...(linked && { path: linked.path, files: linked.sources }) }) : undefined;
   const lines = [...(report?.lines ?? [])];
 
   const ran = cases.filter(needsRun);
@@ -60,7 +63,7 @@ export async function runTest(runner: Runner, source: string, cases: Case[], { a
   const calls = callsIn(source);
   const outcomes = cases.map((one) => judge(one, ran.includes(one) ? results[ran.indexOf(one)] : undefined, lines, calls));
   const [first] = report?.problems ?? [];
-  if (first) outcomes.unshift({ name: "there are no type errors", passed: false, given: [], expected: [], actual: [], detail: `There's one on line ${first.line}: ${first.message}` });
+  if (first) outcomes.unshift({ name: NO_TYPE_ERRORS, passed: false, given: [], expected: [], actual: [], detail: `There's one on line ${first.line}: ${first.message}` });
   return { passed: outcomes.every(({ passed }) => passed), cases: outcomes };
 }
 
@@ -71,15 +74,18 @@ async function runAll(runner: Runner, source: string, above: string[], all: Chan
   return scripts.map((script) => ("error" in script ? failed(script.error.message, script.error.line) : script.read(sent[good.indexOf(script)])));
 }
 
-const needsRun = ({ steps }: Case) => steps.some(({ kind }) => kind === "is" || kind === "true" || kind === "prints");
+const needsRun = ({ steps }: Case) => steps.some(({ kind }) => kind === "is" || kind === "true" || kind === "fails" || kind === "prints");
 const only = <K extends Step["kind"]>(steps: Step[], kind: K) => steps.filter((step): step is Extract<Step, { kind: K }> => step.kind === kind);
+
+/** What is asked where the program's variables are. */
+const asked = (steps: Step[]) => steps.filter((step) => step.kind === "true" || step.kind === "fails");
 
 function changesOf({ steps }: Case): Changes {
   return {
     given: Object.fromEntries(only(steps, "given").map(({ name, value }) => [name, value])),
     swaps: Object.fromEntries(only(steps, "swap").map(({ name, code }) => [name, code])),
     expected: only(steps, "is").map(({ value }) => value),
-    questions: only(steps, "true").map(({ question }) => question),
+    questions: asked(steps).map((step) => (step.kind === "true" ? step.question : step.call)),
   };
 }
 
@@ -87,7 +93,7 @@ const QUOTED = (text: string) => JSON.stringify(text);
 
 /** `lines` has the answers for the lines that are tried against the types, and loses those of this case. `calls` is what the program calls. */
 function judge({ name, steps }: Case, result: ProgramResult | undefined, lines: (string | null)[], calls: ReadonlySet<string>): CaseResult {
-  const holds = only(steps, "is"), questions = only(steps, "true"), prints = only(steps, "prints");
+  const holds = only(steps, "is"), questions = asked(steps), prints = only(steps, "prints");
   const problems: string[] = [];
   const actual: string[] = [];
   for (const step of steps) {
@@ -112,6 +118,11 @@ function judge({ name, steps }: Case, result: ProgramResult | undefined, lines: 
     });
     questions.forEach((step, i) => {
       const answer = result.answers[i];
+      if (step.kind === "fails") {
+        if (answer?.error === undefined) problems.push(`\`${step.call}\` should stop with an error, but it gives ${answer?.text}.`);
+        else if (!answer.error.includes(step.text)) problems.push(`\`${step.call}\` stops with the error ${QUOTED(answer.error)}, but its message should contain ${QUOTED(step.text)}.`);
+        return;
+      }
       if (!answer?.yes) problems.push(answer?.error ? `We couldn't check \`${step.question}\`: ${answer.error}` : `This isn't true: \`${step.question}\`.`);
     });
     if (prints.length > 0) {
@@ -123,7 +134,7 @@ function judge({ name, steps }: Case, result: ProgramResult | undefined, lines: 
   return {
     name, passed: problems.length === 0, actual,
     given: only(steps, "given").map(({ name, value }) => `${name} = ${value}`),
-    expected: [...holds.map(({ name, value }) => `${name} = ${value}`), ...questions.map(({ question }) => question), ...prints.map(({ text }) => `prints ${QUOTED(text)}`), ...needed.map((one) => `calls ${one}`), ...unwanted.map((one) => `leaves out ${one}`)],
+    expected: [...holds.map(({ name, value }) => `${name} = ${value}`), ...questions.map((step) => (step.kind === "true" ? step.question : `${step.call} fails with ${QUOTED(step.text)}`)), ...prints.map(({ text }) => `prints ${QUOTED(text)}`), ...needed.map((one) => `calls ${one}`), ...unwanted.map((one) => `leaves out ${one}`)],
     ...(problems.length > 0 && { detail: problems[0]! }),
   };
 }

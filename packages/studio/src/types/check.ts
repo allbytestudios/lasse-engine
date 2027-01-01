@@ -43,6 +43,7 @@ const options: ts.CompilerOptions = {
   allowImportingTsExtensions: true,
   target: ts.ScriptTarget.ES2023,
   module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
   moduleDetection: ts.ModuleDetectionKind.Force,
   lib: ["lib.es2023.d.ts"],
   types: [],

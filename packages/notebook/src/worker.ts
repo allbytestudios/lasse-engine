@@ -103,7 +103,8 @@ Object.assign(self, {
         expected: expected.map((value) => copy(value())),
         answers: questions.map((ask) => {
           try {
-            return { yes: ask() === true };
+            const answer = ask();
+            return { yes: answer === true, text: describe(answer).text };
           } catch (error) {
             return { yes: false, error: messageOf(error) };
           }

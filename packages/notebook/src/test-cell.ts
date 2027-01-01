@@ -11,6 +11,7 @@ export type Step = { line: number } & (
   | { kind: "given"; name: string; value: string }
   | { kind: "is"; name: string; value: string }
   | { kind: "true"; question: string }
+  | { kind: "fails"; call: string; text: string }
   | { kind: "prints"; text: string }
   | { kind: "allows" | "refuses"; code: string }
   | { kind: "swap"; name: string; code: string }
@@ -57,7 +58,7 @@ export function readTest(source: string, firstLine: number, wrong: (line: number
   }
   if (cases.length === 0) wrong(firstLine - 1, "This test is empty.");
   for (const { name, line, steps } of cases) {
-    if (!steps.some(({ kind }) => kind !== "given" && kind !== "swap")) wrong(line, `The case "${name}" doesn't check anything. Add a line with \`expect\`, \`prints\`, \`allows\`, \`refuses\`, \`calls\` or \`leaves out\`.`);
+    if (!steps.some(({ kind }) => kind !== "given" && kind !== "swap")) wrong(line, `The case "${name}" doesn't check anything. Add a line with \`expect\`, \`fails\`, \`prints\`, \`allows\`, \`refuses\`, \`calls\` or \`leaves out\`.`);
   }
   return cases;
 }
@@ -76,6 +77,13 @@ function readStep(word: string, rest: string): WithoutLine<Step> | string {
       const [, name, value] = IS.exec(rest) ?? [];
       return name && value ? { kind: "is", name, value } : { kind: "true", question: rest };
     }
+    case "fails": {
+      const [, call, quoted] = /^(.+) with ("(?:[^"\\]|\\.)+")$/.exec(rest) ?? [];
+      try {
+        if (call && quoted) return { kind: "fails", call, text: JSON.parse(quoted) as string };
+      } catch { /* It isn't text in quotes. */ }
+      return 'Write the call, and then a part of the error\'s message in double quotes: `fails readAge("x") with "x"`.';
+    }
     case "prints": {
       try {
         const text: unknown = JSON.parse(rest);
@@ -92,6 +100,6 @@ function readStep(word: string, rest: string): WithoutLine<Step> | string {
       return NAMES.test(names) ? { kind: word, names: names.split(", ") } : "Name the functions like this: `calls addTax, addShipping` or `leaves out addTax`.";
     }
     default:
-      return `A line in a case starts with given, expect, prints, allows, refuses, calls, leaves out or swap, not with \`${word}\`.`;
+      return `A line in a case starts with given, expect, fails, prints, allows, refuses, calls, leaves out or swap, not with \`${word}\`.`;
   }
 }

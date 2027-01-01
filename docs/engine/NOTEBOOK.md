@@ -107,6 +107,7 @@ A test has cases. Each starts with its name, and its lines are indented by two s
 | `given a = 5` | Runs the program with another starting value |
 | `expect a is 5` | What a variable holds at the end |
 | `expect a > 5` | A question about the variables that must be true |
+| `fails readAge("x") with "x"` | The call must stop with an error, and its message must contain this text |
 | `prints "text"` | One printed line. All of them, in order |
 | `allows code` and `refuses code` | A line that the program's types must accept or reject |
 | `calls a, b.c` and `leaves out d` | Which functions the program's own code must call, and which it may not. Comments and text don't count, so a call that is commented out is left out. If `leaves out` fails, the message doesn't name the function, because finding it can be the task. "Show the test" does |

@@ -2255,7 +2255,10 @@ async function triesScenesInANotebook() {
   // A tested file can import others. A mistake in one of them has its file and line.
   const write = (path, text) => page.evaluate(([path, text]) => window.play.files.write(path, text), [path, text]);
   await page.evaluate(() => window.play.files.open("fight.ts"));
-  await write("rules.ts", 'import { least } from "./fight";\nexport function damageOf(strength: number, armor: number): number {\n  return Math.max(least, strength - armor);\n}\n');
+  // One of them is only there for its types, so it doesn't run.
+  const duel = await page.evaluate(() => window.play.files.open("duel.ts"));
+  await write("duel.ts", 'export type Armor = number;\nthrow new Error("this must not run");\n');
+  await write("rules.ts", 'import { least } from "./fight";\nimport type { Armor } from "./duel";\nexport function damageOf(strength: number, armor: Armor): number {\n  return Math.max(least, strength - armor);\n}\n');
   const fight = await page.evaluate(() => window.play.files.textOf("fight.ts"));
   await write("fight.ts", "export const least = 0;\n");
   await cell(2).getByRole("button", { name: "Check" }).click();
@@ -2264,6 +2267,7 @@ async function triesScenesInANotebook() {
   await cell(2).getByRole("button", { name: "Check" }).click();
   await cell(2).getByText("fight.ts, line 2:").waitFor();
   await write("fight.ts", fight);
+  await write("duel.ts", duel);
 
   // A link to a file opens it next to the notebook, at the function.
   await notes.getByRole("link", { name: "rules.ts" }).or(notes.getByRole("button", { name: "rules.ts" })).first().click();

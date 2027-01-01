@@ -5,7 +5,7 @@ import { readNotebook, type Mistake, type Notebook } from "./file";
 import { linksOf } from "./later";
 import { placeIn } from "./places";
 import { fileTestsOf, programsOf } from "./programs";
-import { runTest, type Runner, type TestResult } from "./run";
+import { NO_TYPE_ERRORS, runTest, type Runner, type TestResult } from "./run";
 import { isExpression, makesOnly } from "./script";
 import type { Case } from "./test-cell";
 
@@ -63,6 +63,9 @@ export async function checkNotebook(source: string, runner: Runner, { file: star
     if (!first) return wrong(test.line, `This test is for \`${file}\`, and the project has no such file.`);
     if (last && !last.passed) wrong(test.line, `The finished \`${file}\` doesn't pass this test. ${why(last)}`);
     if (last && first.passed) wrong(test.line, `\`${file}\` already passes this test, before anyone has changed it.`);
+    if (last?.passed && first.cases.length > 1 && first.cases.every(({ name, passed }) => passed === (name !== NO_TYPE_ERRORS))) {
+      unchecked.push({ line: test.line, message: `Only a type error keeps \`${file}\` from passing this test at the start, and not one of the test's own cases. ${why(first)}` });
+    }
     if (!last && !first.passed) unchecked.push({ line: test.line, message: `\`${file}\` doesn't pass this test yet, and there are no finished files that show how it can. ${why(first)}` });
   }));
   const titlesIn = (one: Notebook) => one.parts.flatMap((part) => (part.kind === "title" && part.name !== undefined ? [part.name] : []));
@@ -99,6 +102,7 @@ function checkCode(cases: Case[], wrong: (line: number, message: string) => void
     if (step.kind === "given" && !isExpression(step.value)) wrong(step.line, `This isn't a value: \`${step.value}\`.`);
     if (step.kind === "is" && !isExpression(step.value)) wrong(step.line, `This isn't a value: \`${step.value}\`.`);
     if (step.kind === "true" && !isExpression(step.question)) wrong(step.line, `This isn't a question that code can answer: \`${step.question}\`.`);
+    if (step.kind === "fails" && !isExpression(step.call)) wrong(step.line, `This isn't a call: \`${step.call}\`.`);
     if (step.kind === "swap" && !makesOnly(step.code, step.name)) {
       const result = compile(step.code);
       wrong(step.line, "error" in result ? `The other version of \`${step.name}\` has a syntax error: ${result.error}` : `The other version has to make \`${step.name}\`, and nothing else.`);

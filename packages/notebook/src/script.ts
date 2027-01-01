@@ -32,7 +32,7 @@ export interface ProgramResult {
   error?: Problem;
   /** The values to compare with, and the answers to the questions, in the order in which they were given. */
   expected: Value[];
-  answers: { yes: boolean; error?: string }[];
+  answers: { yes: boolean; /** What it gave, in words. */ text: string; error?: string }[];
 }
 
 /** All of it is code, as text. */
@@ -274,6 +274,6 @@ function readResult(data: unknown, lineOf: (line: number) => number | undefined,
     output: lines, scenes: readScenes(scenes, lineOf),
     values: Object.fromEntries(values.filter((item: any) => typeof item?.[0] === "string").map(([name, item]: [string, unknown]) => [name, valueOf(item)])),
     expected: expected.map(valueOf),
-    answers: answers.map((item: any) => ({ yes: item?.yes === true, ...(typeof item?.error === "string" && { error: item.error.slice(0, 300) }) })),
+    answers: answers.map((item: any) => ({ yes: item?.yes === true, text: String(item?.text).slice(0, 300), ...(typeof item?.error === "string" && { error: item.error.slice(0, 1000) }) })),
   };
 }

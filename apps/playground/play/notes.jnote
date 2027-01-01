@@ -2,6 +2,7 @@
 jnote: 1
 id: notes
 title: Trying out the bear
+types: yes
 ---
 
 Run it, tap the bear, and move the sliders.

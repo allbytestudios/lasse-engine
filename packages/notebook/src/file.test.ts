@@ -238,10 +238,10 @@ describe("mistakes in a notebook", () => {
     const inTest = (body: string) => mistakes(`## A {#a}\n${program}\`\`\`test\n${body}\n\`\`\`\n`);
     expect(inTest("")).toEqual(["10: This test is empty."]);
     expect(inTest("  expect a is 1")).toEqual(["10: This test is empty.", "11: A case starts with its name, on a line that isn't indented."]);
-    expect(inTest("one\n  given a = 1")).toEqual(['11: The case "one" doesn\'t check anything. Add a line with `expect`, `prints`, `allows`, `refuses`, `calls` or `leaves out`.']);
+    expect(inTest("one\n  given a = 1")).toEqual(['11: The case "one" doesn\'t check anything. Add a line with `expect`, `fails`, `prints`, `allows`, `refuses`, `calls` or `leaves out`.']);
     expect(inTest("one\n  prints blue\n  given a\n  wants a\n    expect a is 1\n  swap f\n  expect a is 1")).toEqual([
       '12: The line that it prints goes in double quotes: `prints "blue"`.', "13: A starting value looks like this: `given total = 5`.",
-      "14: A line in a case starts with given, expect, prints, allows, refuses, calls, leaves out or swap, not with `wants`.",
+      "14: A line in a case starts with given, expect, fails, prints, allows, refuses, calls, leaves out or swap, not with `wants`.",
       "15: Lines in a case are indented by two spaces. Only the code after `swap` is indented further.",
       "16: Write the other version of `f` below this line, indented by four spaces.",
     ]);

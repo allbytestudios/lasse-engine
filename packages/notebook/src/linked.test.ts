@@ -50,6 +50,57 @@ describe("a test for a file that imports others", () => {
   });
 });
 
+describe("files that are only imported for their types", () => {
+  const files = {
+    "reading.ts": 'import type { Creature } from "./data";\nimport { Size } from "./size";\nexport const nameOf = (one: Creature): string => one.name;\nexport const sizeOf = (one: Creature): Size => one.size;',
+    "data/index.ts": 'import type { Size } from "../size";\nimport { start } from "./start";\nexport type { Other } from "./other";\nexport interface Creature { name: string; size: Size }\nstart();\nthrow new Error("this file must not run");',
+    "data/start.ts": "export const start = () => {};", "data/other.ts": "export type Other = 1;",
+    "size.ts": "export type Size = 1 | 2;",
+  };
+  const body = 'name\n  expect nameOf({ name: "Owl", size: 1 }) === "Owl"';
+
+  it("are there for the type checker, and don't run", async () => {
+    expect(await test(files, "reading.ts", body, { types: true })).toMatchObject({ passed: true, cases: [{ name: "name" }] });
+    const wrong = { ...files, "size.ts": "export type Size = string;", "reading.ts": `${files["reading.ts"]}\nexport const big = (one: Creature) => one.size * 2;` };
+    expect((await test(wrong, "reading.ts", body, { types: true })).cases.map(({ passed }) => passed)).toEqual([false, true]);
+  });
+
+  it("are missed in plain words", async () => {
+    const { "size.ts": _, ...others } = files;
+    expect((await test(others, "reading.ts", body, { types: true })).cases[0]!.detail).toBe("There's one on line 2: Cannot find module './size' or its corresponding type declarations.");
+  });
+});
+
+describe("a call that has to fail", () => {
+  const source = 'export function ageOf(text: string): number {\n  const age = Number(text);\n  if (Number.isNaN(age)) throw new Error(`"${text}" is not an age`);\n  return age;\n}';
+  const detail = async (line: string) => (await test({ "a.ts": source }, "a.ts", `a\n  expect ageOf("3") === 3\n  ${line}\n  expect ageOf("4") === 4`)).cases[0]!.detail;
+
+  it("passes when the message has the text", async () => {
+    expect(await detail('fails ageOf("x with y") with "x with y"')).toBeUndefined();
+    expect(await detail('fails ageOf("x") with "\\"x\\" is"')).toBeUndefined();
+  });
+
+  it("says what happened otherwise", async () => {
+    expect(await detail('fails ageOf("7") with "7"')).toBe('`ageOf("7")` should stop with an error, but it gives 7.');
+    expect(await detail('fails ageOf("x") with "years"')).toBe('`ageOf("x")` stops with the error "\\"x\\" is not an age", but its message should contain "years".');
+    expect(await detail('fails agesOf("x") with "x"')).toContain("agesOf is not defined");
+  });
+
+  it("needs the text", () => {
+    for (const line of ['fails ageOf("x")', 'fails ageOf("x") with ""', "fails ageOf(1) with x"]) {
+      const wrong: string[] = [];
+      readTest(`a\n  expect true\n  ${line}`, 1, (at, message) => wrong.push(`${at} ${message}`));
+      expect(wrong, line).toEqual([expect.stringContaining("3 Write the call")]);
+    }
+  });
+});
+
+it("says when only a type error keeps the first files from passing", async () => {
+  const notebook = '---\njnote: 1\nid: a\ntitle: A\ntypes: yes\n---\n\n## One {#one}\n\n```test a.ts\none\n  expect one === 1\n```\n';
+  const { mistakes, unchecked } = await checkNotebook(notebook, runner, { file: () => 'export const one: string = 1;', finished: () => "export const one = 1;" });
+  expect([mistakes, unchecked.map(({ message }) => message)]).toEqual([[], [expect.stringContaining("Only a type error keeps `a.ts`")]]);
+});
+
 it("checks a notebook's tests against the project, at its start and when it is finished", async () => {
   const notebook = '---\njnote: 1\nid: a\ntitle: A\n---\n\n## One {#one}\n\n```test rules.ts\ntwice\n  expect twice(2) === 4\n```\n';
   const start: Record<string, string> = { "rules.ts": 'import { two } from "./two";\nexport const twice = (n: number) => n;\ntwo;', "two.ts": "export const two = 2;" };
