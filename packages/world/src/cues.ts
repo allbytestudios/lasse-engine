@@ -41,6 +41,9 @@ export function readCues(given: unknown, frames: readonly { seconds: number }[],
   });
 }
 
+/** A cue that came in a step. `wait` is how much of the step was still to go then, in seconds. A sound that waits so long after the step is always equally late, and its time is exact. */
+export interface Due { cue: Cue; wait: number }
+
 /** Follows one animation that plays, and says which cues have come. Each comes once in every round, however much time passes at once. */
 export class CueTrack {
   /** How far it is, with all rounds before. */
@@ -57,7 +60,7 @@ export class CueTrack {
   }
 
   /** Lets time pass. `seconds` is where the core is in this round, which is always right. */
-  advance(dt: number, speed: number, seconds: number): Cue[] {
+  advance(dt: number, speed: number, seconds: number): Due[] {
     const { next, of: { cues, length, repeats } } = this, due: { cue: Cue; at: number }[] = [];
     const passed = this.passed + dt * speed;
     this.passed = repeats ? Math.max(0, Math.round((passed - seconds) / length)) * length + seconds : seconds;
@@ -69,7 +72,7 @@ export class CueTrack {
         next[i] = repeats ? next[i]! + 1 : Infinity;
       }
     });
-    return due.sort((a, b) => a.at - b.at).map(({ cue }) => cue);
+    return due.sort((a, b) => a.at - b.at).map(({ cue, at }) => ({ cue, wait: speed > 0 ? Math.min(dt, Math.max(0, dt - (this.passed - at) / speed)) : 0 }));
   }
 
   /** Someone went to another place by hand. What was jumped over doesn't come. */

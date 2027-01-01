@@ -1,0 +1,14 @@
+{
+  "smith": {
+    "hammer": {
+      "sheet": "smith",
+      "frames": [0, 1, 2, { "cell": 3, "seconds": 0.06 }, { "cell": 4, "seconds": 0.25 }, 5],
+      "framesPerSecond": 8,
+      "repeat": "once",
+      "cues": [
+        { "frame": 4, "name": "hit", "sound": "clang" }
+      ]
+    },
+    "rest": { "sheet": "smith", "frames": [{ "cell": 0, "seconds": 0.8 }, { "cell": 5, "seconds": 0.4 }] }
+  }
+}

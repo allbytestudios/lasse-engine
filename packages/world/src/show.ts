@@ -199,7 +199,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
     };
     playMusic();
     world.sound.on("music", playMusic);
-    world.sound.on("play", ({ sound, volume, side }) => audio.play(fileOf(sound), volume, { side, group: groupOf(sound), speed: speedOf(sound) }));
+    world.sound.on("play", ({ sound, volume, side, wait = 0 }) => audio.play(fileOf(sound), volume, { side, wait, group: groupOf(sound), speed: speedOf(sound) }));
     // Browsers only allow sound once someone has done something.
     const unlock = () => audio.unlock();
     const hidden = () => { if (!loop.background) audio.setPaused(document.hidden || loop.paused); };

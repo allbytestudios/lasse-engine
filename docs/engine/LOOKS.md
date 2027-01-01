@@ -34,6 +34,20 @@ What is drawn over what comes from the order in the file, and inside a `sorted` 
 - When another animation begins, what was still to come is dropped. Setting `frame` by hand jumps over cues.
 - The editor keeps them when frames are moved or removed, but can't change them yet.
 
+### Placing sounds by ear
+
+`mountCueTool(host, { project, images, sounds, placeOf })` from `@lasse-engine/editor` shows a page for it. It takes the same project, pictures and sounds as `showGame`. The animation plays again and again on the real engine, its pictures lie on a line as wide as they are long, and each sound has a slider of 1 ms, a volume, and a head start (`shift`). A change is heard as soon as its moment comes again. **Speed** plays it slower or faster; only the head start stays the same then. The example is at `#sounds` in the playground.
+
+**Saving.** A page can't write files, so a small program does it: `npm run save -- <folder of the game>` (port 8171, or `LASSE_SAVE_PORT`). `placeOf(set, animation)` says where the cues are: `{ file: "rooms/yard.json", path: ["animations", "smith", "hammer"] }`, with the file counted from that folder. The program:
+- changes only the `cues` of that animation; every other character of the file stays as it is,
+- changes only JSON files that exist already inside the folder, and never follows a link out of it,
+- only listens to pages from this computer,
+- refuses when the cues in the file are no longer the ones that the page was opened with.
+
+Without `placeOf` or the program, **Copy** gives the cues as text. Animations written in TypeScript can only be copied.
+
+A sound begins at its exact time, not at the next step: `world.sound.on("play")` says with `wait` how long after the step that is. All of them come one step (1/60 second) after the picture. `world.setCues(set, animation, cues)` changes them while it plays, for tools.
+
 ## 3. Backdrops
 
 `{ "kind": "Backdrop", "pace": [0.4, 1], "repeat": [3500, 0] }` holds pictures that move less than the room when the camera does, so they look far away.

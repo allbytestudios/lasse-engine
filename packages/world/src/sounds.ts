@@ -8,13 +8,15 @@ export const soundGroups = ["music", "effects", "surroundings"] as const;
 export type SoundGroup = (typeof soundGroups)[number];
 
 /** A sound as it is heard now: how loud, from 0, and from which side, from -1 (left) to 1 (right). */
-export interface Heard { sound: string; volume: number; side: number }
+export interface Heard { sound: string; volume: number; side: number; /** It begins so many seconds after this step, for a moment between two steps. */ wait?: number }
 export interface Music { sound: string; volume: number; /** How long it takes to fade over, in seconds. */ fade: number }
 export interface PlayOptions {
   /** 1 is as loud as the project says. */
   volume?: number;
   /** Where it comes from: a node, or a place in the world. Without it, it is heard everywhere. */
   from?: AnyNode | Point;
+  /** Begins so many seconds later, for a moment between two steps. Not for longer: that is what `after` is for. */
+  wait?: number;
   /** How far away it can still be heard, in the world. Default 400. */
   reach?: number;
 }
@@ -44,10 +46,10 @@ export class Sounds extends Emitter<{ play: Heard; music: Music | undefined }> {
   }
 
   /** Plays a sound once. */
-  play(sound: string, { volume = 1, from, reach = REACH }: PlayOptions = {}): void {
+  play(sound: string, { volume = 1, from, reach = REACH, wait = 0 }: PlayOptions = {}): void {
     const loud = volume * (this.file(sound).volume ?? 1);
     const place = from && ("worldPosition" in from ? from.worldPosition : from);
-    const heard = { sound, ...(place ? this.at(place, reach, loud) : { volume: loud, side: 0 }) };
+    const heard = { sound, ...(place ? this.at(place, reach, loud) : { volume: loud, side: 0 }), ...(wait > 0 && { wait }) };
     if (heard.volume > 0) this.emit("play", heard);
   }
 

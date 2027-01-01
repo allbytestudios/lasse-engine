@@ -49,9 +49,11 @@ export class AudioPlayer {
   }
 
   /** Plays a sound effect once. Does nothing before `unlock`. */
-  play(name: string, volume = 1, options: SoundOptions = {}): void {
+  play(name: string, volume = 1, { wait = 0, ...options }: SoundOptions & { /** Begins so many seconds from now. */ wait?: number } = {}): void {
     if (!this.context) return;
-    void this.source(name, volume, options).then((made) => made?.source.start(), reportError);
+    const at = this.context.currentTime + wait;
+    // One that is late because it had to be decoded first begins at once.
+    void this.source(name, volume, options).then((made) => made?.source.start(wait > 0 ? at : 0), reportError);
   }
 
   /** The sounds that go on now, each time all of them: new ones start, others change, and those that are missing stop. */

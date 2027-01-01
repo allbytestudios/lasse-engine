@@ -134,6 +134,37 @@ describe("cues", () => {
     expect(hits).toBe(1);
   });
 
+  it("tell a sound how much of the step was still to go, so that its time is exact", async () => {
+    for (const at of [0.101, 0.105, 0.11, 0.115, 0.123, 0.2]) {
+      for (const speed of [1, 1.7]) {
+        const { world, who, run, start } = await open({ ...swing, cues: [{ at, sound: "swish" }] });
+        let steps = 0;
+        const times: number[] = [];
+        world.on("step", () => steps++);
+        world.sound.on("play", ({ wait = 0 }) => times.push((steps + 1) * STEP + wait));
+        who.speed = speed;
+        start();
+        run(1);
+        // Always one step late, whatever lies between two steps.
+        expect(times).toEqual([expect.closeTo(at / speed + STEP, 5)]);
+      }
+    }
+  });
+
+  it("can be changed by a tool while the animation plays", async () => {
+    const { world, heard, run, start } = await open({ ...swing, repeat: "loop", cues: [{ at: 0.1, name: "old" }] });
+    start();
+    run(0.2);
+    world.setCues("a", "go", [{ at: 0.05, name: "early" }, { at: 0.3, name: "new" }]);
+    run(0.4);
+    // What lies behind comes in the next round, and what lies ahead in this one.
+    expect(names(heard)).toEqual(["old 1", "new 3", "early 0"]);
+    expect(() => world.setCues("a", "go", [{ at: 9, name: "x" }])).toThrow("isn't in the animation");
+    world.setCues("a", "go", []);
+    run(1);
+    expect(heard.length).toBe(3);
+  });
+
   it("say what is wrong in a file", async () => {
     const wrong = (cue: object) => open({ ...swing, cues: [cue as never] });
     await expect(wrong({ frame: 4, name: "x" })).rejects.toThrow("there is no frame 4. It is the place in `frames`, from 0 to 3");

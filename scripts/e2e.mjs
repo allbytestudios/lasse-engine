@@ -9,7 +9,9 @@ import { spawn } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { readFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 
@@ -2061,6 +2063,86 @@ async function choosesKeys() {
   await page.close();
 }
 
+/** The sounds of an animation are placed with sliders, heard at their time, and saved in a file. */
+async function placesSounds() {
+  const folder = await mkdtemp(join(tmpdir(), "lasse-sounds-")), file = join(folder, "animations.json"), port = PORT + 4000, relay = `http://127.0.0.1:${port}`;
+  await copyFile("apps/playground/swing/animations.json", file);
+  const before = (await readFile(file, "utf8")).replaceAll("\r\n", "\n"), now = async () => (await readFile(file, "utf8")).replaceAll("\r\n", "\n");
+  const saver = spawn(process.execPath, ["scripts/save.mjs", folder], { env: { ...process.env, LASSE_SAVE_PORT: String(port) }, stdio: ["ignore", "pipe", "inherit"] });
+  try {
+    await new Promise((resolve, reject) => { saver.stdout.once("data", resolve); saver.once("exit", () => reject(new Error("the program that saves has stopped"))); });
+    const { page, errors, shot } = await open({ wasm: true, relay });
+    await page.goto(`${SITE}/?save=${port}#sounds`);
+    const row = (n) => page.getByRole("group", { name: `Sound ${n}` }), button = (name) => page.getByRole("button", { name, exact: true });
+    const pick = async (within, label, option) => { await clickOn(page, within.getByRole("combobox", { name: label })); await clickOn(page, within.getByRole("option", { name: option, exact: true })); };
+    await row(1).waitFor();
+    // The length of the pictures on the line is their time.
+    const widths = await page.locator(".jq-cue-frames > div").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().width));
+    assert.equal(widths.length, 6);
+    assert.ok(Math.abs(widths[4] / widths[3] - 0.25 / 0.06) < 0.1, `the widths are ${widths}`);
+    assert.equal(await row(1).getByRole("slider").inputValue(), "435");
+    // And they end where the slider ends, so a place on it is the picture above it.
+    const ends = await page.evaluate(() => [document.querySelector(".jq-cue-frames > :last-child"), document.querySelector(".jq-cue-slider")].map((one) => one.getBoundingClientRect().right));
+    assert.ok(Math.abs(ends[0] - (ends[1] - 8)) < 1, `the pictures end at ${ends[0]}, the slider at ${ends[1]}`);
+
+    // It goes to a place with the mouse, and then a millisecond at a time with the keys.
+    const slider = row(1).getByRole("slider"), box = await slider.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    assert.ok(Math.abs(Number(await slider.inputValue()) - 405) <= 2, await slider.inputValue());
+    await slider.press("ArrowRight");
+    const placed = Number(await slider.inputValue());
+
+    await clickOn(page, button("Add a sound"));
+    await pick(row(2), "Sound", "swish");
+    await row(2).getByRole("spinbutton", { name: "Time (ms)" }).fill("123");
+    await row(2).getByRole("spinbutton", { name: "Volume (%)" }).fill("50");
+    await row(2).getByRole("spinbutton", { name: "Head start (ms)" }).fill("20");
+    assert.equal(await row(2).getByRole("slider").inputValue(), "123");
+
+    // Both are heard in each round. The time between them is what the sliders say.
+    await page.evaluate(() => {
+      window.begun = [];
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (at = 0) {
+        window.begun.push({ seconds: Number(this.buffer.duration.toFixed(1)), at: Math.max(at, this.context.currentTime) });
+        return start.call(this, at);
+      };
+    });
+    await page.waitForFunction(() => window.begun.filter(({ seconds }) => seconds === 0.5).length >= 4);
+    const begun = await page.evaluate(() => window.begun), apart = begun.flatMap(({ seconds, at }, i) => (seconds === 0.2 && begun[i + 1]?.seconds === 0.5 ? [begun[i + 1].at - at] : [])).sort((a, b) => a - b);
+    assert.ok(apart.length >= 3, JSON.stringify(begun));
+    assert.ok(Math.abs(apart[Math.floor(apart.length / 2)] - (placed - 103) / 1000) < 0.02, `apart: ${apart}, placed at ${placed}`);
+    await shot("sounds");
+
+    // Saving changes only these cues.
+    await clickOn(page, button("Save"));
+    await page.getByText("Saved in animations.json.").waitFor();
+    assert.equal(await now(), before.replace('{ "frame": 4, "name": "hit", "sound": "clang" }', `{ "at": ${placed / 1000}, "name": "hit", "sound": "clang" },\n        { "at": 0.123, "sound": "swish", "volume": 0.5, "shift": -0.02 }`));
+    assert.equal(await button("Save").isDisabled(), true);
+    await clickOn(page, row(2).getByRole("button", { name: "Remove" }));
+    await clickOn(page, button("As it was saved"));
+    assert.equal(await row(2).getByRole("slider").inputValue(), "123");
+
+    // Without the program, nothing is lost and the page says what to do.
+    await row(2).getByRole("slider").press("ArrowLeft");
+    saver.kill();
+    await once(saver, "exit");
+    await clickOn(page, button("Save"));
+    await page.getByText("The program that saves isn't running").waitFor();
+    assert.equal(await row(2).getByRole("slider").inputValue(), "122");
+    assert.deepEqual(errors.filter((error) => !error.includes("ERR_CONNECTION_REFUSED")), []);
+
+    // On a phone, everything fits beside each other or below.
+    await page.setViewportSize({ width: 375, height: 700 });
+    assert.equal(await page.locator(".jq-cues").evaluate((box) => box.scrollWidth <= box.clientWidth), true);
+    await shot("sounds-narrow");
+    await page.close();
+  } finally {
+    saver.kill();
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
 async function playsByProgram() {
   const port = 8171, relay = `http://127.0.0.1:${port}`, passing = spawn(process.execPath, ["scripts/mcp.mjs"], { env: { ...process.env, LASSE_MCP_PORT: String(port) }, stdio: ["ignore", "pipe", "inherit"] });
   try {
@@ -3388,7 +3470,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [playsByProgram, choosesKeys, looksAtNodes, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
+  const parts = [playsByProgram, placesSounds, choosesKeys, looksAtNodes, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

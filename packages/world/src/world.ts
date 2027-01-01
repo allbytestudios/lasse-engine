@@ -147,6 +147,8 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   private readonly cues = new Map<number, Cued>();
   /** For the nodes: those whose animation has cues. */
   readonly cued = new Map<AnimatedSprite, CueTrack>();
+  /** The frames of each animation as they play, and how many of them the file names. */
+  private readonly measures = new Map<number, { frames: { seconds: number }[]; count: number; repeats: boolean }>();
   private readonly nodes = new Map<number, AnyNode>();
   private menus: { menu: Menu; pauses: boolean }[] = [];
   private running: AnyScript[] = [];
@@ -820,6 +822,23 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     this.drawn = false;
   }
 
+  private readCues(animation: number, given: unknown, where: string): void {
+    const { frames, count, repeats } = this.measures.get(animation)!, cues = readCues(given, frames, count, this.project, where);
+    if (cues.length > 0) this.cues.set(animation, { cues, length: this.lengthOf(animation), repeats });
+    else this.cues.delete(animation);
+  }
+  private lengthOf(animation: number): number { return this.measures.get(animation)!.frames.reduce((sum, { seconds }) => sum + seconds, 0); }
+
+  /** For tools: other cues for an animation, also while it plays. Those that lie ahead still come in this round. It changes nothing in the project's files. */
+  setCues(set: string, name: string, cues: NonNullable<AnimationFile["cues"]>): void {
+    this.readCues(this.animation(set, name), cues, `animations ${set}, ${name}`);
+    for (const node of this.nodes.values()) {
+      if (!(node instanceof AnimatedSprite) || node.animations !== set || node.animation !== name) continue;
+      this.startCues(node, set, name);
+      this.cued.get(node)?.jump(node.seconds, node.speed);
+    }
+  }
+
   /** For the nodes: an animation begins. */
   startCues(sprite: AnimatedSprite, set: string, name: string): void {
     const of = this.cues.get(this.animation(set, name));
@@ -830,10 +849,10 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   /** What the animation of one has come to in this step. */
   private cue(sprite: AnimatedSprite, track: CueTrack, dt: number): void {
     if (sprite.removed) return;
-    for (const { name, frame, sound, volume } of track.advance(dt, sprite.speed, sprite.seconds)) {
+    for (const { cue: { name, frame, sound, volume }, wait } of track.advance(dt, sprite.speed, sprite.seconds)) {
       // A listener may have removed it or started another animation. Then the rest doesn't come.
       if (sprite.removed || this.cued.get(sprite) !== track) return;
-      if (sound !== undefined) this.sound.play(sound, { volume, ...(!inBackdrop(sprite) && { from: sprite }) });
+      if (sound !== undefined) this.sound.play(sound, { volume, wait, ...(!inBackdrop(sprite) && { from: sprite }) });
       if (name === undefined) continue;
       const heard = { name, frame, animation: track.animation };
       this.emit("cue", { ...heard, node: sprite });
@@ -866,9 +885,8 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
       if (repeat === "back-and-forth") frames.push(...frames.slice(1, -1).reverse());
       const made = this.core.addAnimation(this.sheets.indexOf(file.sheet), frames, { mirrored: yesNo(mirrored, where), repeat: repeat !== "once" });
       numbers.set(name, made);
-      if (file.cues === undefined) continue;
-      const length = frames.reduce((sum, { seconds }) => sum + seconds, 0), cues = readCues(file.cues, frames, count, this.project, where);
-      if (cues.length > 0) this.cues.set(made, { cues, length, repeats: repeat !== "once" });
+      this.measures.set(made, { frames, count, repeats: repeat !== "once" });
+      if (file.cues !== undefined) this.readCues(made, file.cues, where);
     }
     this.animations.set(set, numbers);
   }

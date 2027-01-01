@@ -66,3 +66,26 @@
 .jq-walk-foot p { margin: 0; }
 .jq-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .jq-three wa-button::part(base) { padding-inline: 4px; }
+
+.jq-cues { height: 100%; overflow: auto; }
+.jq-cues .jq-bar { flex-wrap: wrap; align-items: end; }
+.jq-cues .jq-bar wa-select { width: 190px; }
+.jq-cue-stage { display: grid; justify-items: center; background: #0d1628; }
+/* The thumb of a slider never goes past its ends, so the pictures begin where its middle begins. */
+.jq-cue-line { --thumb: 16px; position: relative; margin: 0 16px; }
+.jq-cue-frames { display: flex; margin: 10px calc(var(--thumb) / 2) 4px; }
+.jq-cue-frames > div { flex: 1 1 0; display: grid; justify-items: center; align-content: end; min-width: 0; overflow: hidden; box-sizing: border-box; border-left: 1px solid #5b7bb4; background: #0d1628; color: var(--wa-color-text-quiet); font: 11px ui-monospace, Consolas, Menlo, monospace; }
+.jq-cue-frames > div:last-child { border-right: 1px solid #5b7bb4; }
+.jq-cue-frames canvas { max-width: 100%; height: 64px; object-fit: contain; }
+.jq-cue-now { --part: 0; position: absolute; top: 0; bottom: 0; left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--part)); width: 2px; margin-left: -1px; background: #ffd166; pointer-events: none; }
+.jq-cue-row { padding: 8px 0; border-top: 1px solid var(--wa-color-surface-border); }
+.jq-cue-slider { display: block; width: 100%; height: var(--thumb); margin: 4px 0 10px; appearance: none; border-radius: 4px; background: linear-gradient(#35476a, #35476a) center / calc(100% - var(--thumb)) 4px no-repeat; cursor: pointer; }
+.jq-cue-slider::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; background: #ffd166; }
+.jq-cue-slider::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; background: #ffd166; }
+.jq-cue-slider:focus-visible { outline: 2px solid #5b7bb4; outline-offset: 2px; }
+.jq-cue-fields { display: flex; flex-wrap: wrap; align-items: start; gap: 10px; }
+.jq-cue-fields > wa-select { width: 190px; }
+.jq-cue-fields > wa-number-input, .jq-cue-fields > wa-input { width: 150px; }
+.jq-cue-fields > wa-button { margin-top: 24px; }
+.jq-cue-foot { display: flex; align-items: center; gap: 16px; padding: 8px 16px; }
+.jq-cues > p { margin: 0; padding: 2px 16px; }
