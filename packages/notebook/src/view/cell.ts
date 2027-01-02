@@ -1,15 +1,16 @@
 // One program of a notebook with its buttons, what it printed, and its test. Or a test for a file of the project.
 import { button, element, icon } from "@lasse-engine/studio/src/parts";
 import { explainError, type TypeProblem } from "@lasse-engine/studio/src/tools";
-import { Circle, CircleCheck, CircleX, Play, RotateCcw, Square } from "lucide";
+import { Bug, Circle, CircleCheck, CircleX, Play, RotateCcw, Square } from "lucide";
 import { read } from "../read";
 import { runFileTest, type TestFiles } from "../project";
-import { runProgram, runTest, type CaseResult, type Runner } from "../run";
+import { debugProgram, runProgram, runTest, type CaseResult, type Runner } from "../run";
 import type { Problem } from "../script";
 import type { Item, Session } from "../session";
 import type { OpenScene } from "../scenes";
 import type { Words } from "../words";
 import { mountCodeBox, type CodeBox, type CodeBoxOptions, type ProgramAbove } from "./code-box";
+import { createDebugger } from "./debugger";
 import { inline } from "./markdown";
 import { createScenes } from "./scene-list";
 
@@ -27,6 +28,8 @@ interface CellOptions {
   above(): ProgramAbove[];
   onChange(): void;
   onPass(): void;
+  /** Whether the debugger is open, which is remembered. */
+  debugger: { open: boolean; onOpen(open: boolean): void };
   /** Go on to the next one. */
   onNext(): void;
 }
@@ -55,8 +58,9 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
   const runButton = button({ icon: Play, label: tested ? "Check" : "Run", hint: tested ? "Run the tests" : "Run (Ctrl+Enter), or run and go on (Shift+Enter)", variant: "brand", onClick: () => void run() });
   const stopButton = button({ icon: Square, label: "Stop", onClick: stop });
   const resetButton = button({ icon: RotateCcw, label: "Reset", hint: "Put the first code back. Ctrl+Z in the code undoes that", onClick: reset });
+  const debugButton = button({ icon: Bug, label: "Debug", hint: "Go through the program step by step", onClick: () => void debug() });
   stopButton.hidden = true;
-  const tools = element("div", "nb-tools", runButton, stopButton, ...(tested ? [element("span", "nb-file", "Tests ", ...names.flatMap((name, i) => [i === 0 ? "" : ", ", element("code", "", name)]))] : [resetButton]));
+  const tools = element("div", "nb-tools", runButton, stopButton, ...(item.program ? [debugButton] : []), ...(tested ? [element("span", "nb-file", "Tests ", ...names.flatMap((name, i) => [i === 0 ? "" : ", ", element("code", "", name)]))] : [resetButton]));
   const node = element("section", "nb-cell", code, tools, old, output, shownScenes, test);
   node.setAttribute("aria-label", tested ? `Test for ${names.join(", ")}` : "Program");
   parent.append(node);
@@ -67,6 +71,7 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
     onChange(source) {
       session.change(item, source);
       resetButton.hidden = !session.isChanged(item);
+      steps?.end();
       // A control wrote its value, and the scene shows it already.
       if (!scenes?.writing) markOld();
       options.onChange();
@@ -79,6 +84,26 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
   });
   const scenes = box && options.scenes && createScenes(shownScenes, { box, open: options.scenes, onAgain: () => void run() });
   if (!box) code.remove();
+  /** What a debugged program printed, of which the debugger shows what was there at each step. */
+  let printed: string[] = [], problemShown: HTMLElement[] = [];
+  const steps = box && createDebugger(box, {
+    keysIn: node,
+    onPrinted(count) {
+      const lines = printed.slice(0, count);
+      output.replaceChildren(...(lines.length > 0 ? [element("pre", "", lines.join("\n"))] : []), ...(count === undefined ? problemShown : []));
+    },
+    onClose: () => openDebugger(false),
+  });
+  if (steps) {
+    tools.after(steps.node);
+    steps.node.hidden = !(box.debugging = options.debugger.open);
+  }
+  function openDebugger(open: boolean): void {
+    steps!.node.hidden = !open;
+    box!.debugging = open;
+    if (!open) steps!.end();
+    options.debugger.onOpen(open);
+  }
   resetButton.hidden = !session.isChanged(item);
 
   /** Runs that were asked for wait for the one that is going on. */
@@ -86,19 +111,43 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
   let gone = false;
 
   /** With `play`, a scene that the program shows gets the keys. */
-  function run(play = true): Promise<void> {
+  const run = (play = true): Promise<void> => start((signal) => runNow(signal, play));
+
+  /** Records the program, and stops at the first breakpoint. */
+  function debug(): Promise<void> {
+    if (!steps) return Promise.resolve();
+    openDebugger(true);
+    return start(async (signal) => {
+      const source = box!.code;
+      const { result, lines } = await debugProgram(runner, source, box!.breakpoints, { above: session.aboveOf(item), signal, bits: options.bits });
+      if (gone || box!.code !== source) return;
+      printed = result.output;
+      problemShown = result.error ? [showProblem(result.error, source)] : [];
+      old.hidden = true;
+      box!.showProblem();
+      if (result.recording) {
+        steps.show(result.recording, lines);
+        return box!.focus(); // so that the keys work
+      }
+      output.replaceChildren(...(printed.length > 0 ? [element("pre", "", printed.join("\n"))] : []), ...problemShown);
+      if (!result.error) steps.end("The program ended without coming to a breakpoint.");
+    });
+  }
+
+  function start(work: (signal: AbortSignal) => Promise<void>): Promise<void> {
     if (running) return running.done;
+    steps?.end();
     const abort = new AbortController();
-    const done = runNow(abort.signal, play).catch((error: unknown) => {
+    const done = work(abort.signal).catch((error: unknown) => {
       output.replaceChildren(showProblem({ message: error instanceof Error ? error.message : String(error) }, ""));
     }).finally(() => {
       running = undefined;
       stopButton.hidden = true;
-      runButton.hidden = false;
+      runButton.hidden = debugButton.hidden = false;
       node.removeAttribute("aria-busy");
     });
     running = { stop: abort, done };
-    runButton.hidden = true;
+    runButton.hidden = debugButton.hidden = true;
     stopButton.hidden = false;
     node.setAttribute("aria-busy", "true");
     return done;

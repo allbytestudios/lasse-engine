@@ -7,7 +7,7 @@ export function createDebugPanel(events: {
   /** Shows another function on the call stack. The number is its position in the recording. */
   onFrame(index: number): void;
   onGoTo(place: Place): void;
-}) {
+}, { idle = "Shown while the game is paused", placeOf = ({ file, line }: Step) => `${file}:${line}` } = {}) {
   const section = (title: string) => {
     const content = element("div", "jq-section-body");
     const node = element("section", "jq-section jq-debug-only", element("h3", "", title), content);
@@ -58,16 +58,15 @@ export function createDebugPanel(events: {
       if (step.returned) rows.unshift(row("returns", step.returned, "(returns)"));
       variables.content.replaceChildren(...(rows.length > 0 ? rows : [note("None yet")]));
       stack.content.replaceChildren(...[top, ...steps[top]!.callers].map((index) => {
-        const { name, file, line } = steps[index]!;
-        const item = link(`${name}  ${file}:${line}`, () => events.onFrame(index));
+        const item = link(`${steps[index]!.name}  ${placeOf(steps[index]!)}`, () => events.onFrame(index));
         if (index === shown) item.setAttribute("aria-current", "true");
         return item;
       }));
     },
 
     clear(): void {
-      variables.content.replaceChildren(note("Shown while the game is paused"));
-      stack.content.replaceChildren(note("Shown while the game is paused"));
+      variables.content.replaceChildren(note(idle));
+      stack.content.replaceChildren(note(idle));
     },
 
     showBreakpoints(places: Place[]): void {

@@ -6,7 +6,7 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { EditorView, keymap } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { BookOpen, CircleQuestionMark, X } from "lucide";
-import { button, createPopup, element, nameTools, type Spot } from "@lasse-engine/studio/src/parts";
+import { breakpointLines, breakpointMargin, breakpoints, button, createPopup, currentLine, element, nameTools, setCurrentLine, type Spot } from "@lasse-engine/studio/src/parts";
 import { compile, explainTypeError, placeOfName, redLine, type TypeProblem } from "@lasse-engine/studio/src/tools";
 import type { Explained, Words } from "../words";
 import { inline } from "./markdown";
@@ -55,6 +55,12 @@ export interface CodeBox {
   label: string;
   /** Only for reading, for now. */
   readOnly: boolean;
+  /** Shows the margin where breakpoints are set. They are kept while it is hidden. */
+  debugging: boolean;
+  /** The lines with a breakpoint, from top to bottom. */
+  readonly breakpoints: number[];
+  /** Marks the line that runs next, or none. */
+  showCurrent(line?: number): void;
   /** Underlines a line, such as the one a program stopped at. The next edit removes it. */
   showProblem(problem?: { line?: number; message: string }): void;
   /** Underlines type errors, next to what is underlined already. The next edit removes them. */
@@ -123,7 +129,8 @@ export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): Code
     }, () => {});
   };
 
-  const writing = new Compartment();
+  const writing = new Compartment(), margin = new Compartment();
+  let debugging = false;
   const writable = () => readOnly
     ? EditorState.readOnly.of(true)
     : [
@@ -173,6 +180,7 @@ export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): Code
           },
         }),
         writing.of(writable()),
+        breakpoints, currentLine, margin.of([]),
         basicSetup,
         javascript({ typescript: true }),
         oneDark,
@@ -281,6 +289,15 @@ export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): Code
       readOnly = now;
       clearTimeout(timer);
       view.dispatch({ effects: writing.reconfigure(writable()) });
+    },
+    get debugging() { return debugging; },
+    set debugging(now: boolean) {
+      if (now !== debugging) view.dispatch({ effects: margin.reconfigure((debugging = now) ? breakpointMargin : []) });
+    },
+    get breakpoints() { return breakpointLines(view); },
+    showCurrent(line) {
+      const at = line === undefined ? undefined : view.state.doc.line(Math.min(line, view.state.doc.lines)).from;
+      view.dispatch({ effects: [setCurrentLine.of(at), ...(at === undefined ? [] : [EditorView.scrollIntoView(at)])] });
     },
     showProblem,
     showTypes,

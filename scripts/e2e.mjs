@@ -3862,6 +3862,35 @@ async function showsANotebook() {
   await page.keyboard.press("Control+Enter"); // Shift+Enter went on to the next program
   await cell(1).locator(".nb-output pre").getByText("1", { exact: true }).waitFor();
   assert.equal(await cell(1).getByText("Something has changed").isVisible(), false);
+
+  // The debugger: closed at first, a breakpoint beside a line number, steps with the keys and the buttons, and what was printed by then.
+  const debug = cell(0).getByRole("group", { name: "Debugger" }), variables = cell(0).getByRole("region", { name: "Variables" });
+  assert.equal(await debug.isVisible(), false);
+  await write(0, "const numbers = [1, 2];\nfor (const one of numbers) {\n  console.log(one);\n}");
+  await cell(0).getByRole("button", { name: "Debug", exact: true }).click();
+  await debug.getByText("Line 1 runs next.").waitFor();
+  const margin = await cell(0).locator(".jq-breakpoints").boundingBox(), third = await cell(0).locator(".cm-line").nth(2).boundingBox();
+  await page.mouse.click(margin.x + margin.width / 2, third.y + third.height / 2);
+  await debug.getByRole("button", { name: "Continue" }).click();
+  await debug.getByText("Line 3 runs next.").waitFor();
+  assert.match(await variables.innerText(), /numbers: \[1, 2\]\s+one: 1/);
+  assert.equal(await cell(0).locator(".nb-output pre").count(), 0);
+  await cell(0).locator(".cm-content").focus();
+  await page.keyboard.press("F8");
+  await cell(0).locator(".nb-output pre").getByText("1", { exact: true }).waitFor();
+  assert.match(await variables.innerText(), /one: 2/);
+  assert.equal(await cell(0).locator(".jq-current-line").innerText(), "  console.log(one);");
+  await shot("notebook-debugger");
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await shot("notebook-debugger-phone");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.keyboard.press("F10");
+  await debug.getByText("The program has ended.").waitFor();
+  await debug.getByRole("button", { name: "Step back" }).click();
+  await debug.getByText("Line 3 runs next.").waitFor();
+  await debug.getByRole("button", { name: "Close the debugger" }).click();
+  assert.deepEqual([await debug.isVisible(), await cell(0).locator(".jq-current-line").count(), await cell(0).locator(".jq-breakpoints").count()], [false, 0, 0]);
   await cell(0).getByRole("button", { name: "Reset" }).click();
   await cell(0).getByText("[1, 2, 3]").waitFor();
 

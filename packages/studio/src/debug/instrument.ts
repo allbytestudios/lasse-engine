@@ -5,8 +5,9 @@ import type { AnyNode, Function as FunctionNode, Pattern, Program, Statement } f
  * (see `Recorder.forFile`): `enter`, `fail` and `exit` around every function, `step` before every statement with the
  * variables that have a value by then, and `ret` around returned values. `program` must be parsed from `code` with
  * `locations` and `preserveParens`. Also returns the lines that can hold a breakpoint.
+ * With `whole`, what stands outside all functions is recorded too, for a program that runs from top to bottom.
  */
-export function instrument(code: string, program: Program): { code: string; lines: Set<number> } {
+export function instrument(code: string, program: Program, whole = false): { code: string; lines: Set<number> } {
   const lines = new Set<number>();
   // At one position, text that ends something must come before text that starts something.
   const opening = new Map<number, string>();
@@ -18,7 +19,7 @@ export function instrument(code: string, program: Program): { code: string; line
   const object = (names: string[]) => `{${[...new Set(names)].join(",")}}`;
   const step = (node: AnyNode, names: string[]) => {
     lines.add(lineOf(node));
-    return `__jq.step(${lineOf(node)},${object(names)});`;
+    return `__jq.step(${lineOf(node)},${object(names)},${node.loc!.start.column});`;
   };
 
   function statements(list: Statement[], names: string[]): void {
@@ -134,7 +135,8 @@ export function instrument(code: string, program: Program): { code: string; line
     }
   }
 
-  children(program, []);
+  if (whole) statements(program.body as Statement[], []);
+  else children(program, []);
 
   const positions = [...new Set([...opening.keys(), ...closing.keys()])].sort((a, b) => a - b);
   let out = "";

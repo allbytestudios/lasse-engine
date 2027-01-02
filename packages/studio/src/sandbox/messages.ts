@@ -64,12 +64,12 @@ function parseRecording(data: unknown): Recording | undefined {
 
 function parseStep(data: unknown, index: number): Step | undefined {
   if (!isObject(data)) return undefined;
-  const { file, line, name, callers } = data;
+  const { file, line, column, name, callers } = data;
   const variables = parseEntries(data.variables, 0);
   if (typeof file !== "string" || !isIndex(line) || line < 1 || typeof name !== "string" || !variables) return undefined;
   if (!Array.isArray(callers) || !callers.every((at) => isIndex(at) && at < index)) return undefined;
   const returned = parseValue(data.returned, 0);
-  return { file, line, name, variables, callers, ...(returned && { returned }) };
+  return { file, line, name, variables, callers, ...(returned && { returned }), ...(Number.isInteger(column) && { column: column as number }) };
 }
 
 function parseEntries(data: unknown, depth: number): [string, Value][] | undefined {

@@ -1,5 +1,6 @@
 // Turns a program of a notebook into a script for the sandbox, and reads what comes back.
-import { neededPrograms, compile } from "@lasse-engine/studio/src/tools";
+import { compile, instrument, neededPrograms, type Recording } from "@lasse-engine/studio/src/tools";
+import { readRecording, stopsAt } from "./debug";
 import { read } from "./read";
 import { readScenes, type SceneCall } from "./scenes";
 import { parse, parseExpressionAt, type Expression, type ModuleDeclaration, type Node, type Pattern, type Statement } from "acorn";
@@ -33,6 +34,8 @@ export interface ProgramResult {
   /** The values to compare with, and the answers to the questions, in the order in which they were given. */
   expected: Value[];
   answers: { yes: boolean; /** What it gave, in words. */ text: string; error?: string }[];
+  /** What it did step by step, when it was debugged and came to a breakpoint or stopped with an error. */
+  recording?: Recording;
 }
 
 /** All of it is code, as text. */
@@ -49,10 +52,14 @@ export interface Changes {
   linked?: Linked | undefined;
   /** Whether it may use a single `&` or `|`. Default true. */
   bits?: boolean;
+  /** Records what it does, from the first of these lines that it comes to, or from the start if there are none. */
+  breakpoints?: readonly number[];
 }
 
 export interface Script {
   code: string;
+  /** The lines that can hold a breakpoint. Only filled in for debugging. */
+  lines: ReadonlySet<number>;
   /** Turns what the sandbox sent into a result. */
   read(data: unknown): ProgramResult;
 }
@@ -63,7 +70,7 @@ const statementsOf = (code: string): Statements => parse(code, { ecmaVersion: "l
 const countLines = (text: string) => text.split("\n").length;
 
 /** Makes a script, or says what is wrong. `above` are the programs that this one can use: they run first, without printing. */
-export function toScript(source: string, above: string[] = [], { given = {}, swaps = {}, expected = [], questions = [], linked, bits = true }: Changes = {}): Script | { error: Problem } {
+export function toScript(source: string, above: string[] = [], { given = {}, swaps = {}, expected = [], questions = [], linked, bits = true, breakpoints }: Changes = {}): Script | { error: Problem } {
   const compiled = read(source, { bits, above });
   if ("error" in compiled) return { error: { message: compiled.error, ...(compiled.line && { line: compiled.line }) } };
   const { code: own, head } = linked ? joined(toJs(source), linked) : { code: toJs(source), head: "" };
@@ -89,12 +96,13 @@ export function toScript(source: string, above: string[] = [], { given = {}, swa
     }
   }
   const last = programs.pop()!;
-  const { code, lineOf } = applyEdits(last.code, last.edits);
+  const edited = applyEdits(last.code, last.edits), { lineOf } = edited;
+  const { code, lines } = breakpoints ? instrument(edited.code, parse(edited.code, { ecmaVersion: "latest", sourceType: "module", locations: true, preserveParens: true }), true) : { code: edited.code, lines: new Set<number>() };
 
   let start = "";
   for (const other of programs) start += `${applyEdits(other.code, other.edits).code}\nreturn (() => {`; // each in a function, so that a name can be made again further down
   const names = [...new Set(statementsOf(own).flatMap(namesOf))];
-  let prefix = `${worker}\n__jqRun(0,function(__jqReady){"use strict";${start}__jqReady();`;
+  let prefix = `${worker}\n__jqRun(0,function(__jqReady){"use strict";${start}__jqReady();${breakpoints ? `const __jq=__jqDebug(${JSON.stringify(stopsAt(breakpoints, lines))});` : ""}`;
   /** The line of the script where each of the other files begins. */
   const begins: { path: string; line: number; lines: number }[] = [];
   for (const { path, code: text, links } of linked?.files ?? []) {
@@ -112,6 +120,7 @@ export function toScript(source: string, above: string[] = [], { given = {}, swa
   };
   const ask = (list: string[]) => `[${list.map((item) => `() => (${toJs(`(${item})`).trim().replace(/;$/, "")})`).join(",")}]`;
   return {
+    lines,
     code: `${prefix.replace("\n__jqRun(0,", () => `\n__jqRun(${before},`)}${code}\nreturn {values:{${names.join(",")}},questions:${ask(questions)}};${"})();".repeat(programs.length)}},${ask(expected)});`,
     read: (data) => readResult(data, lineOf, placeOf),
   };
@@ -259,19 +268,19 @@ export const failed = (message: string, line?: number): ProgramResult => ({ outp
 function readResult(data: unknown, lineOf: (line: number) => number | undefined, placeOf: (line: number) => Pick<Problem, "line" | "path">): ProgramResult {
   if (data === "timeout") return failed("This program took too long, so we stopped it. Is there a loop that never ends?");
   if (data === "stopped") return failed("Stopped.");
-  const { output, values, scenes, expected, answers, error } = (typeof data === "object" && data !== null ? data : {}) as Record<string, any>;
+  const { output, values, scenes, expected, answers, error, recording } = (typeof data === "object" && data !== null ? data : {}) as Record<string, any>;
   if (typeof error === "string") return failed(error.slice(0, 300)); // the script itself could not start
   if (!Array.isArray(output) || !output.every((line) => typeof line === "string")) return failed("We couldn't run this program.");
-  const lines = output.slice(0, 201).map((line) => line.slice(0, 1000));
+  const lines = output.slice(0, 201).map((line) => line.slice(0, 1000)), recorded = readRecording(recording), steps = recorded && { recording: recorded };
   if (error !== undefined) {
     if (error?.above === true) return failed(`This program needs one of the programs above, and that one stops with an error: ${String(error.message).slice(0, 300)}`);
     const place = Number.isInteger(error?.line) ? placeOf(error.line) : {};
-    return { ...failed(""), error: { message: String(error?.message).slice(0, 300), ...place }, output: lines };
+    return { ...failed(""), error: { message: String(error?.message).slice(0, 300), ...place }, output: lines, ...steps };
   }
   if (![values, expected, answers].every(Array.isArray)) return failed("We couldn't run this program.");
   const valueOf = (item: any): Value => ({ text: String(item?.text).slice(0, 1000), ...(typeof item === "object" && item !== null && "value" in item && { value: item.value }) });
   return {
-    output: lines, scenes: readScenes(scenes, lineOf),
+    ...steps, output: lines, scenes: readScenes(scenes, lineOf),
     values: Object.fromEntries(values.filter((item: any) => typeof item?.[0] === "string").map(([name, item]: [string, unknown]) => [name, valueOf(item)])),
     expected: expected.map(valueOf),
     answers: answers.map((item: any) => ({ yes: item?.yes === true, text: String(item?.text).slice(0, 300), ...(typeof item?.error === "string" && { error: item.error.slice(0, 1000) }) })),

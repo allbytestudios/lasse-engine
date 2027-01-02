@@ -13,6 +13,7 @@ import { Session, type Item, type NotebookStore, type Progress } from "../sessio
 import { createCell, type Cell } from "./cell";
 import { readInline } from "../markdown";
 import type { Words } from "../words";
+import { rememberedDebugger } from "./debugger";
 import { mountCodeBox, type CodeBox, type CodeBoxOptions, type ProgramAbove } from "./code-box";
 import { inline, showText, type OpenLink, type ShowLater } from "./markdown";
 import "./notebook.css";
@@ -160,6 +161,7 @@ export async function mountNotebook(parent: HTMLElement, source: string, options
         return (await findTypeErrors({ source: code, above: sceneTypes(code, neededPrograms(code, session.aboveOf(item))) })).problems;
       },
       above: () => item.above.map(boxOf),
+      debugger: rememberedDebugger(`${about.id}#${item.key}`),
       onChange() {
         for (const other of session.dependingOn(item)) cells.get(other)?.markOld();
       },

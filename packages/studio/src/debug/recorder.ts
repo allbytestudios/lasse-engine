@@ -11,6 +11,10 @@ const LIMIT = 100_000;
  */
 export class Recorder {
   breakpoints: Breakpoints = new Set();
+  /** Stops at the very first step, whatever the breakpoints say. */
+  atOnce = false;
+  /** Says how many lines have been printed. */
+  printed: (() => number) | undefined;
   private steps: Step[] = [];
   /** How many old steps were dropped. Frames hold positions counted from the very first step. */
   private dropped = 0;
@@ -30,7 +34,7 @@ export class Recorder {
       enter: (name: string) => this.enter(name),
       exit: () => void this.frames.pop(),
       fail: (error: unknown) => this.fail(error),
-      step: (line: number, variables: object) => this.step(file, line, variables),
+      step: (line: number, variables: object, column: number) => this.step(file, line, variables, column),
       ret: <T>(line: number, variables: object, value: T): T => {
         this.record(file, line, variables, { value });
         return value;
@@ -47,8 +51,8 @@ export class Recorder {
     this.frames.push({ name, step: -1 });
   }
 
-  private step(file: string, line: number, variables: object): void {
-    this.record(file, line, variables);
+  private step(file: string, line: number, variables: object, column: number): void {
+    this.record(file, line, variables, { column });
     if (++this.count > LIMIT) throw new Error("Stopped after 100,000 steps. Is there an endless loop?");
   }
 
@@ -59,7 +63,7 @@ export class Recorder {
     if (this.frames.length === 1) this.failure!.escaped = true;
   }
 
-  private record(file: string, line: number, variables: object, returned?: { value: unknown }): void {
+  private record(file: string, line: number, variables: object, { column, ...returned }: { column?: number; value?: unknown }): void {
     if (this.truncated || this.describing) return;
     if (this.stop === undefined && this.steps.length >= 2 * KEEP) {
       this.steps.splice(0, KEEP);
@@ -78,16 +82,19 @@ export class Recorder {
         name: frame.name,
         variables: Object.entries(variables).map(([name, value]) => [name, describe(value)]),
         callers: this.frames.slice(0, -1).reverse().map((caller) => caller.step),
-        ...(returned && { returned: describe(returned.value) }),
+        ...(column !== undefined && { column }),
+        ...("value" in returned && { returned: describe(returned.value) }),
+        ...(this.printed && { printed: this.printed() }),
       });
     } finally {
       this.describing = false;
     }
     frame.step = this.dropped + this.steps.length - 1;
-    if (this.stop === undefined && isStop(this.steps, this.steps.length - 1, this.breakpoints)) this.stop = frame.step;
+    if (this.stop === undefined && (this.atOnce || isStop(this.steps, this.steps.length - 1, this.breakpoints))) this.stop = frame.step;
   }
 
-  private finish(): void {
+  /** It is over. For code that runs in one go, whoever runs it can say so. */
+  finish(): void {
     const { steps, dropped, failure, truncated } = this;
     const error = failure?.escaped ? failure.error : undefined;
     const start = this.stop ?? (failure?.escaped ? failure.step : undefined);

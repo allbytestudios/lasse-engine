@@ -47,6 +47,14 @@ export async function runProgram(runner: Runner, source: string, { above = [], s
   return (await runAll(runner, source, above, [{ bits }], signal))[0]!;
 }
 
+/** Runs a program and records what it does, from the first breakpoint on. Nothing can be stopped halfway, so stepping goes through the recording afterwards. */
+export async function debugProgram(runner: Runner, source: string, breakpoints: readonly number[], { above = [], signal, bits = true }: RunOptions = {}): Promise<{ result: ProgramResult; /** The lines that can hold a breakpoint. */ lines: ReadonlySet<number> }> {
+  const script = toScript(source, above, { bits, breakpoints });
+  if ("error" in script) return { result: { ...failed(script.error.message, script.error.line) }, lines: new Set() };
+  const [data] = await runner.run([script.code], signal);
+  return { result: script.read(data), lines: script.lines };
+}
+
 /** Runs a program for every case, and says which ones pass. With `types`, it also may not have type errors. */
 export async function runTest(runner: Runner, source: string, cases: Case[], { above = [], signal, types = false, file, bits = true, calls = callsIn(source) }: RunOptions & { types?: boolean; /** What the tested code calls. Default is what is in `source`. */ calls?: ReadonlySet<string>; /** It is a file of a project, so it may export things and import others. */ file?: FilesAround } = {}): Promise<TestResult> {
   const linked = file && await linkedFiles(source, file, { bits });

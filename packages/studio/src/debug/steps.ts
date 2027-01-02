@@ -8,6 +8,8 @@ export interface Value {
 export interface Step {
   file: string;
   line: number;
+  /** Where the statement begins on its line. */
+  column?: number;
   /** Name of the function being run. */
   name: string;
   variables: [name: string, value: Value][];
@@ -15,6 +17,8 @@ export interface Step {
   callers: number[];
   /** Present when the function is about to return. */
   returned?: Value;
+  /** How many lines had been printed by then, when that is known. */
+  printed?: number;
 }
 
 export interface Recording {
@@ -30,13 +34,13 @@ export interface Recording {
 /** Breakpoints, written as "file:line". */
 export type Breakpoints = ReadonlySet<string>;
 
-/** Does the code stop here? Several statements on one line count as one stop. */
+/** Does the code stop here? Several statements on one line count as one stop, unless a loop came back to it. */
 export function isStop(steps: Step[], index: number, breakpoints: Breakpoints): boolean {
   const step = steps[index]!;
   if (step.returned || !breakpoints.has(`${step.file}:${step.line}`)) return false;
   const previous = steps[index - 1];
   return !(previous && previous.file === step.file && previous.line === step.line && !previous.returned
-    && previous.callers.length === step.callers.length);
+    && previous.callers.length === step.callers.length && (step.column ?? 0) > (previous.column ?? -1));
 }
 
 export type Move = "continue" | "over" | "into" | "out" | "back";

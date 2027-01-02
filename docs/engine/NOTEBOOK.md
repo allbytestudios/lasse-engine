@@ -44,7 +44,7 @@ People and AI use the same notebooks, with the same results.
 | **N9** | It also runs without a page, with the same results: for tests, and for AI, which reads them as text |
 | **N10** | Chance comes from a seed that is shown, so that a run can be repeated |
 | **N11** | Code can be run again with other starting values, or with a function, object or class swapped for another one, without changing its text. Balancing tries out numbers this way, and a project can check code with it |
-| **N12** | Stepping through a run, forward and back, with its variables |
+| **N12** | Stepping through a run, forward and back, with its variables. **Debug**, beside Run, opens the debugger below the program: closed at first, and remembered on the device. A click left of a line number sets a breakpoint (F9), and without one it stops at the first line. F8 continues, F10 and F11 step over and into, Shift+F11 steps out. It is a recording (`debug.ts`, `view/debugger.ts`), so variables can't be changed, async functions aren't followed, and scenes don't open. Not yet: files of a project, and tests |
 | **N13** | A red line only where the code can't run. No warnings and no style advice |
 | **N14** | Works under a strict security policy and makes no requests to other sites. Heavy parts, such as the type checker, load only when a notebook needs them |
 | **N15** | A run gives its results as data too: the printed lines, the error with its line, and what the program's own variables hold at the end, maps included |

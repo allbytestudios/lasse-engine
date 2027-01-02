@@ -9,3 +9,9 @@
 .jq-box-list { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 8px 0; padding: 0; list-style: none; }
 .jq-box-list li { margin: 0; }
 .jq-box-list .jq-link { padding: 2px 8px; border: 1px solid var(--wa-color-surface-border); font: 13px ui-monospace, Consolas, Menlo, monospace; }
+/* The margin with breakpoints, while debugging. */
+.jq-box .jq-breakpoints { width: 18px; cursor: pointer; }
+.jq-box .jq-breakpoints .cm-gutterElement { display: grid; place-items: center; }
+.jq-box .jq-breakpoint { width: 10px; height: 10px; border-radius: 50%; background: #e5484d; }
+.jq-box .jq-current-line { background: #5c4a14; }
+@media (pointer: coarse) { .jq-box .jq-breakpoints { width: 32px; } }

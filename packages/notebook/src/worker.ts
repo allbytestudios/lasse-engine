@@ -1,5 +1,6 @@
 // Runs in a worker, inside a sandboxed frame or in Node. The program follows this code as a call to `__jqRun` (see script.ts).
-import { describe } from "@lasse-engine/studio/src/debug/recorder";
+import { describe, Recorder } from "@lasse-engine/studio/src/debug/recorder";
+import type { Recording } from "@lasse-engine/studio/src/debug/steps";
 
 const MAX_LINES = 200;
 const MAX_TEXT = 1000;
@@ -84,6 +85,29 @@ function need(path: string): Exports {
   return file.exports;
 }
 
+// ---- Debugging ----
+
+let recording: Recording | undefined;
+let recorder: { all: Recorder; program: ReturnType<Recorder["forFile"]> } | undefined;
+Object.assign(self, {
+  /** The program is about to begin, and says each step that it takes to what this gives. */
+  __jqDebug(breakpoints: string[]) {
+    const all = new Recorder((made) => (recording = made)), program = all.forFile("program");
+    all.breakpoints = new Set(breakpoints);
+    all.atOnce = breakpoints.length === 0;
+    all.printed = () => output.length;
+    recorder = { all, program };
+    program.enter("the program");
+    return program;
+  },
+});
+/** What was recorded, to send along. */
+function recorded(error?: { thrown: unknown }): { recording?: Recording } {
+  if (error) recorder?.program.fail(error.thrown);
+  recorder?.all.finish();
+  return recording ? { recording } : {};
+}
+
 interface Ended {
   values: Record<string, unknown>;
   /** The questions of a test, asked where the program's variables are. */
@@ -97,6 +121,7 @@ Object.assign(self, {
     try {
       const { values, questions } = program(() => (ready = true));
       send({
+        ...recorded(),
         scenes: [...scenes],
         output: [...output], // what a question prints doesn't count
         values: Object.entries(values).map(([name, value]) => [name, copy(value)]),
@@ -112,7 +137,7 @@ Object.assign(self, {
       });
     } catch (error) {
       const lines = error instanceof Error ? linesIn(error) : [], line = error instanceof Misuse ? lines.find((at) => at > 0) : lines[0];
-      send({ output, error: { message: messageOf(error), ...(!ready && { above: true }), ...(line !== undefined && { line }) } });
+      send({ ...recorded({ thrown: error }), output, error: { message: messageOf(error), ...(!ready && { above: true }), ...(line !== undefined && { line }) } });
     }
   },
 });

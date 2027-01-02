@@ -1,12 +1,13 @@
 import { indentWithTab } from "@codemirror/commands";
 import { javascript } from "@codemirror/lang-javascript";
 import { setDiagnostics } from "@codemirror/lint";
-import { EditorState, RangeSet, StateEffect, StateField, type Extension, type TransactionSpec } from "@codemirror/state";
+import { EditorState, StateEffect, StateField, type Extension, type TransactionSpec } from "@codemirror/state";
 import { oneDark } from "@codemirror/theme-one-dark";
-import { Decoration, EditorView, gutter, GutterMarker, hoverTooltip, keymap, type DecorationSet } from "@codemirror/view";
+import { Decoration, EditorView, hoverTooltip, keymap, type DecorationSet } from "@codemirror/view";
 import type { SourceFile } from "@lasse-engine/games/sources";
 import { basicSetup } from "codemirror";
 import type { Place } from "./guide/explain";
+import { breakpointMargin, breakpoints, currentLine, setCurrentLine } from "./debug/margin";
 import { redLine } from "./errors";
 import { nameTools } from "./name-tools";
 
@@ -21,48 +22,6 @@ export interface EditorEvents {
   /** The current value of a variable, while the game is paused in this file. */
   inspect(path: string, name: string): string | undefined;
 }
-
-const toggleBreakpoint = StateEffect.define<number>({ map: (at, changes) => changes.mapPos(at) });
-const setCurrentLine = StateEffect.define<number | undefined>();
-
-class Dot extends GutterMarker {
-  override toDOM() {
-    const dot = document.createElement("div");
-    dot.className = "jq-breakpoint";
-    return dot;
-  }
-}
-const DOT = new Dot();
-
-/** Breakpoints sit at the start of their line and move with it when the text above changes. */
-const breakpoints = StateField.define<RangeSet<GutterMarker>>({
-  create: () => RangeSet.empty,
-  update(set, transaction) {
-    set = set.map(transaction.changes);
-    for (const effect of transaction.effects) {
-      if (!effect.is(toggleBreakpoint)) continue;
-      let had = false;
-      set = set.update({ filter: (from) => from !== effect.value || !(had = true) });
-      if (!had) set = set.update({ add: [DOT.range(effect.value)] });
-    }
-    return set;
-  },
-});
-
-const currentLine = StateField.define<DecorationSet>({
-  create: () => Decoration.none,
-  update(set, transaction) {
-    set = set.map(transaction.changes);
-    for (const effect of transaction.effects) {
-      if (!effect.is(setCurrentLine)) continue;
-      set = effect.value === undefined
-        ? Decoration.none
-        : Decoration.set([Decoration.line({ class: "jq-current-line" }).range(effect.value)]);
-    }
-    return set;
-  },
-  provide: (field) => EditorView.decorations.from(field),
-});
 
 const setPassing = StateEffect.define<string[]>();
 const PASSING = Decoration.mark({ class: "jq-passed" });
@@ -214,24 +173,8 @@ export class CodeEditor {
   private createState(path: string, source: string): EditorState {
     const editing: Extension = this.editable.has(path)
       ? [
-          breakpoints,
           passing,
-          gutter({
-            class: "jq-breakpoints",
-            markers: (view) => view.state.field(breakpoints),
-            initialSpacer: () => DOT,
-            domEventHandlers: {
-              mousedown: (view, line) => (view.dispatch({ effects: toggleBreakpoint.of(line.from) }), true),
-            },
-          }),
-          keymap.of([{
-            key: "F9",
-            run: (view) => {
-              const { from } = view.state.doc.lineAt(view.state.selection.main.head);
-              view.dispatch({ effects: toggleBreakpoint.of(from) });
-              return true;
-            },
-          }]),
+          breakpointMargin,
           EditorView.updateListener.of((update) => {
             if (update.docChanged) this.events.onEdit(path);
             if (update.docChanged || update.startState.field(breakpoints) !== update.state.field(breakpoints)) {

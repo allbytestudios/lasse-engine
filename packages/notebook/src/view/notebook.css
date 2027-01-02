@@ -98,3 +98,22 @@
   .nb-control-name { flex: 1 0 100%; }
 }
 .nb-control :is(input, select):focus-visible { outline: 2px solid #8ab8ff; outline-offset: 1px; }
+
+/* The debugger of a program. */
+.nb-debug { padding: 8px 12px 10px; border-top: 1px solid var(--nb-line); }
+.nb-debug-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nb-debug-bar > :last-child { margin-left: auto; }
+.nb .nb-debug-says { margin: 6px 0; font-size: 14px; }
+.nb-debug-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 4px 20px; }
+.nb .nb-debug h3 { margin: 4px 0; color: var(--nb-quiet); font-size: 13px; }
+.nb-debug .jq-section { display: block; padding: 0; border: 0; }
+.nb-debug .jq-section-body { max-height: 40vh; overflow: auto; font: 14px/1.6 var(--nb-code-font); }
+.nb-debug .jq-variable { overflow-wrap: anywhere; }
+.nb-debug .jq-variable .jq-variable { margin-left: 16px; }
+.nb-debug summary { cursor: pointer; }
+.nb-debug .jq-name { color: #e5c07b; }
+.nb-debug .jq-value { color: #98c379; }
+.nb-debug .jq-note { color: var(--nb-quiet); font: 14px var(--nb-font, system-ui, sans-serif); }
+.nb-debug .jq-link { display: block; width: 100%; padding: 2px 6px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nb-debug .jq-link:hover, .nb-debug .jq-link[aria-current] { background: #2f3540; }
+@media (pointer: coarse) { .nb-debug .jq-link, .nb-debug summary { padding-block: 8px; } }
