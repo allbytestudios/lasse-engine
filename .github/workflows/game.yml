@@ -1,0 +1,30 @@
+# After each push, rebuilds a private test game that runs on the newest engine.
+# The build runs at AWS, with the newest commit of that game and of the engine, and is live in about half a minute.
+# This only starts it and waits, so a build that fails shows here. If it fails, the version before stays online.
+name: Rebuild the test game
+
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with: { role-to-assume: "${{ secrets.GAME_START_ROLE }}", aws-region: us-east-1 }
+      - name: Build and publish
+        env: { PROJECT: "${{ secrets.GAME_BUILD }}" }
+        run: |
+          id=$(aws codebuild start-build --project-name "$PROJECT" --query build.id --output text)
+          state=IN_PROGRESS
+          while [ "$state" = IN_PROGRESS ]; do
+            sleep 3
+            state=$(aws codebuild batch-get-builds --ids "$id" --query 'builds[0].buildStatus' --output text)
+          done
+          echo "$state"
+          [ "$state" = SUCCEEDED ]
