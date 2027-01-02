@@ -2,7 +2,7 @@
 // Start it with `npm run save -- <folder>`. Only pages from this computer can reach it, it only changes JSON files that are there already, and only in that folder.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
-import { readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
@@ -59,6 +59,7 @@ export async function saveCues(folder, { file, path, cues, before = [] }) {
   const beside = `${place}.${randomUUID()}.saving`;
   try {
     await writeFile(beside, changed, { flag: "wx" });
+    await chmod(beside, (await stat(place)).mode);
     await rename(beside, place);
   } catch (error) {
     await rm(beside, { force: true });

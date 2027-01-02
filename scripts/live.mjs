@@ -2,7 +2,7 @@
 // Start it with `npm run live -- <folder of the game>`. It also serves the page itself. Only this computer can reach it. See docs/engine/LIVE.md.
 import { createServer } from "node:http";
 import { watch } from "node:fs";
-import { lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -158,6 +158,8 @@ export class Folder {
       const beside = `${place}.${randomUUID()}.saving`;
       try {
         await writeFile(beside, begin + (there.includes("\r\n") ? text.replaceAll("\n", "\r\n") : text), { flag: "wx" });
+        const before = await stat(place).catch(() => undefined);
+        if (before) await chmod(beside, before.mode);
         await rename(beside, place);
       } catch (error) {
         await rm(beside, { force: true });
