@@ -237,7 +237,16 @@ In a picture of a deep hall or a hill, people get smaller and slower the further
 - In a script: `world.ground.at(place)` gives `{ size, pace }`. For a program, `look()` has the `size` of everything that the ground makes smaller.
 - A board gets the same depth with `corners`, its four corners in the picture (`INTERFACE.md`).
 
-The example is `board/hall.scene` at `#play`. Not yet: placing the corners in the editor.
+The example is `board/hall.scene` at `#play`.
+
+**Placing it by eye:** run the scene in a project, open **Nodes**, and choose the `Ground` (in the hall it is called `ground`). Then:
+
+- Drag a corner. Pieces that share it stay joined. A figure at each corner shows how large people are there, and everyone in the room changes at once.
+- **Size here** is for the corner that was chosen last. With the keyboard, arrows move a corner (10 at a time with Shift), and + and - change its size.
+- The blue point is where people lean toward, and **Lean** says how much.
+- **Copy for the file** gives the text for the scene's file. Until it is pasted there, Run begins with the old corners.
+
+On a page of your own, `showGroundHandles(view)` does the same with what `showGame` gave, and `destroy()` takes it away. `height` is how high people are at size 1. A handle outside the picture waits at its edge.
 
 ## 4. Changes over time
 

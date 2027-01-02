@@ -1387,6 +1387,9 @@ async function teachesLists() {
   await says(total, "Line 3: Cannot read properties of undefined");
   await says(total, "exists, but it doesn't have a value at that position"); // and the same in plain words
   await total.locator(".cm-lintRange-error").waitFor();
+  // The check a moment after typing finds nothing wrong, and leaves the line of the run red.
+  await page.waitForTimeout(1000);
+  assert.equal(await total.locator(".cm-lintRange-error").count() > 0, true, "the red line stays");
 
   // Words and signs explain themselves.
   await write(total, "const prices = [4, 10, 6];\nlet total = 0;\nfor (const price of prices) total = total + price;");
@@ -3260,6 +3263,62 @@ async function usesButtonsInAGame() {
   await page.close();
 }
 
+/** The depth of a room is placed by hand, over the running scene. */
+async function placesDepth() {
+  const { page, errors, shot } = await open({ wasm: true });
+  await page.goto(`${SITE}/#play`);
+  await page.getByRole("tab", { name: "rules.ts", exact: true }).waitFor();
+  const files = page.getByRole("navigation", { name: "Files" });
+  await files.getByRole("button", { name: "board" }).click();
+  await files.getByRole("button", { name: "hall.scene" }).click();
+  const panel = page.getByRole("tabpanel", { name: "hall.scene", exact: true }), frame = panel.frameLocator("iframe:not([data-starting]):not([data-closing])");
+  await panel.getByRole("button", { name: "Run", exact: true }).click();
+  await panel.getByText(/hall · build 1/).waitFor();
+  await panel.getByRole("button", { name: "Nodes", exact: true }).click();
+  await panel.getByRole("treeitem", { name: "ground Ground" }).click();
+  const corner = (n) => frame.getByRole("button", { name: new RegExp(`^Corner ${n},`) }), size = frame.getByRole("spinbutton", { name: "Size here" }), undo = frame.getByRole("button", { name: "Undo" });
+  await corner(4).waitFor();
+  assert.deepEqual([await undo.isDisabled(), await corner(4).getAttribute("aria-label")], [true, "Corner 4, size 1.082"]);
+  await shot("depth");
+  // On a low or narrow screen too, nothing lies over a corner.
+  for (const [width, height] of [[1280, 800], [1100, 420], [400, 800]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    for (const n of [1, 2, 3, 4]) await corner(n).click({ trial: true });
+  }
+  await shot("depth-narrow");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(300);
+  const at = async (one) => { const { x, y, width, height } = await one.boundingBox(); return [x + width / 2, y + height / 2]; };
+  // A corner goes with the mouse, and the game hears nothing of it.
+  const [x, y] = await at(corner(1));
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y + 20, { steps: 4 });
+  await page.mouse.up();
+  const [nowX, nowY] = await at(corner(1));
+  assert.ok(Math.abs(nowX - x - 40) < 8 && Math.abs(nowY - y - 20) < 3, `it went from ${x}, ${y} to ${nowX}, ${nowY}`);
+  await size.fill("0.5");
+  assert.equal(await corner(1).getAttribute("aria-label"), "Corner 1, size 0.5");
+  await size.fill("0");
+  assert.equal(await corner(1).getAttribute("aria-label"), "Corner 1, size 0.5", "nothing impossible");
+  await corner(1).focus();
+  await page.keyboard.press("+");
+  assert.equal(await corner(1).getAttribute("aria-label"), "Corner 1, size 0.51");
+  await page.keyboard.press("Shift+ArrowDown");
+  await shot("depth-changed");
+  // The text is what a file needs.
+  await frame.getByRole("button", { name: "Copy for the file" }).click();
+  await frame.getByRole("button", { name: "Copied" }).waitFor();
+  for (let i = 0; i < 4; i++) await undo.click();
+  assert.deepEqual([await undo.isDisabled(), await corner(1).getAttribute("aria-label")], [true, "Corner 1, size 0.286"]);
+  // Choosing something else takes them away.
+  await panel.getByRole("treeitem", { name: "board Grid" }).click();
+  await corner(1).waitFor({ state: "detached" });
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 /** The nodes of a running scene: in its own view, in a tab and in a notebook. */
 async function looksAtNodes() {
   const { page, errors, shot } = await open({ wasm: true });
@@ -4012,7 +4071,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [followsAFolder, showsTheStart, playsByProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, fillsATurnedPhone, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, playsWithoutWebgl, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
+  const parts = [followsAFolder, showsTheStart, playsByProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, fillsATurnedPhone, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, placesDepth, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, playsWithoutWebgl, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

@@ -1,5 +1,5 @@
 // Inside the closed frame: shows the page the nodes of the running scene, and marks the chosen one on the picture. While nobody looks, it does nothing at all.
-import { edgesWithin, listNodes, nodesAt, placeOf, setValue, valuesOf, type AnyNode, type GameView } from "@lasse-engine/world";
+import { edgesWithin, Ground, listNodes, nodesAt, placeOf, setValue, showGroundHandles, valuesOf, type AnyNode, type GameView, type GroundHandles } from "@lasse-engine/world";
 import type { FromFrame, ToFrame } from "./messages";
 
 /** How often it looks whether something has changed, in milliseconds. */
@@ -13,6 +13,8 @@ export class Inspector {
   private sent = { nodes: "", node: "" };
   private timer: ReturnType<typeof setInterval> | undefined;
   private frame = 0;
+  /** For a chosen `Ground`, whose corners can be dragged. */
+  private handles: { of: AnyNode; shown: GroundHandles } | undefined;
   private readonly cover = document.createElementNS(SVG, "svg");
   private readonly marks = [document.createElementNS(SVG, "path"), document.createElementNS(SVG, "path")] as const;
 
@@ -53,6 +55,7 @@ export class Inspector {
     this.sent = { nodes: "", node: "" };
     if (!is) {
       this.chosen = undefined;
+      this.holdGround();
       this.picking(false);
       return this.cover.remove();
     }
@@ -111,8 +114,16 @@ export class Inspector {
       if (file !== undefined) files[script] = file;
     }
     if (this.chosen?.removed) this.chosen = undefined;
+    this.holdGround();
     this.tell("nodes", { type: "nodes", nodes, files });
     this.tell("node", { type: "node", ...(this.chosen && { id: this.chosen.id }), values: this.chosen ? valuesOf(this.chosen) : [] });
+  }
+
+  private holdGround(): void {
+    const { chosen, handles } = this;
+    if (handles?.of === chosen) return;
+    handles?.shown.destroy();
+    this.handles = chosen instanceof Ground ? { of: chosen, shown: showGroundHandles(this.view, { ground: chosen }) } : undefined;
   }
 
   private tell(what: "nodes" | "node", message: FromFrame): void {

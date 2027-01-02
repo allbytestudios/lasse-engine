@@ -17,6 +17,7 @@ export { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, 
 export { browserSaves, readSaved, type Place, type Saved, type Saves } from "./saves";
 export { Script, type AnyScript, type ScriptClass, type Scripts } from "./script";
 export { defaultKeys } from "./default-keys";
+export { showGroundHandles, type GroundHandles, type GroundHandlesOptions } from "./ground-handles";
 export { edgesOf, edgesWithin, listNodes, nodesAt, placeOf, setValue, valuesOf, type CellOf, type Listed, type Simple, type Value } from "./inspect";
 export { lookAt, lookInside, pathOf, type Inside, type Look, type Says, type Seen } from "./look";
 export { type CueHeard } from "./cues";
