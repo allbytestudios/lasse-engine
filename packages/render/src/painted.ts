@@ -1,5 +1,5 @@
 import { Geometry, Mesh, Shader, Texture, type Container, type TextureSource } from "pixi.js";
-import { BANDS, bandsGone, driftGone, type Drift, type Gusts } from "./gusts";
+import { BANDS, bandsGone, BLADES, bladesGone, driftGone, type Drift, type Gusts } from "./gusts";
 import type { Moment } from "./sway";
 
 const vertex = `
@@ -38,10 +38,13 @@ uniform vec4 uForm;
 uniform vec2 uStrength;
 uniform vec3 uLightColor;
 uniform vec4 uOnly;
+uniform vec4 uBlades;
+uniform vec3 uBladesMore;
 uniform vec4 uDrift;
 uniform vec2 uDriftStrength;
 
 float chance(vec2 at) {
+  at = mod(at, ${BLADES}.0);
   vec3 p = fract(vec3(at.xyx) * 0.1031);
   p += dot(p, p.yzx + 33.33);
   return fract((p.x + p.y) * p.z);
@@ -56,7 +59,7 @@ float brightness(vec3 color) { return dot(color, vec3(0.299, 0.587, 0.114)); }
 void main() {
   vec4 color = texture(uTexture, vUv);
   vec3 more = vec3(1.0);
-  if (uStrength.x + uStrength.y > 0.0) {
+  if (uStrength.x + uStrength.y + uBladesMore.x > 0.0) {
     float width = uBands.x, every = uBands.y;
     float along = dot(vPlace, uForm.xy), across = dot(vPlace, vec2(-uForm.y, uForm.x));
     along += (cloudy(vec2(across / width, 3.0)) - 0.5) * 2.0 * uForm.z * width;
@@ -70,7 +73,12 @@ void main() {
       vec3 own = color.rgb / max(color.a, 0.001), hue = own - brightness(own), wanted = uOnly.rgb - brightness(uOnly.rgb);
       strong *= smoothstep(0.6, 0.9, dot(hue, wanted) / max(length(hue) * length(wanted), 0.0001)) * smoothstep(0.02, 0.1, length(hue));
     }
-    more += uLightColor * uStrength.x * strong * band((inside - middle) / half_);
+    float lit = strong * band((inside - middle) / half_), light = uStrength.x;
+    if (uBladesMore.x > 0.0 && lit > 0.0) {
+      float blade = cloudy(vec2(vPlace.x / uBlades.x - uBladesMore.z, vPlace.y / uBlades.y)) + (chance(floor(vPlace)) - 0.5) * uBladesMore.y;
+      light += uBladesMore.x * smoothstep(uBlades.z, uBlades.z + max(uBlades.w, 0.001), blade);
+    }
+    more += uLightColor * light * lit;
     more *= 1.0 - uStrength.y * strong * band((inside - middle + width) / half_);
   }
   vec3 added = vec3(0.0);
@@ -102,8 +110,8 @@ export class Painted {
       resources: {
         ...this.pictures,
         paint: {
-          uInRoom: { value: new Float32Array(9), type: "mat3x3<f32>" }, uFrame: four(), uBox: four(), uBands: four(), uForm: four(), uOnly: four(), uDrift: four(),
-          uStrength: { value: new Float32Array(2), type: "vec2<f32>" }, uDriftStrength: { value: new Float32Array(2), type: "vec2<f32>" }, uLightColor: { value: new Float32Array(3), type: "vec3<f32>" },
+          uInRoom: { value: new Float32Array(9), type: "mat3x3<f32>" }, uFrame: four(), uBox: four(), uBands: four(), uForm: four(), uOnly: four(), uBlades: four(), uDrift: four(),
+          uStrength: { value: new Float32Array(2), type: "vec2<f32>" }, uDriftStrength: { value: new Float32Array(2), type: "vec2<f32>" }, uLightColor: { value: new Float32Array(3), type: "vec3<f32>" }, uBladesMore: { value: new Float32Array(3), type: "vec3<f32>" },
         },
       },
     });
@@ -126,6 +134,9 @@ export class Painted {
     const { a, b, c, d, tx, ty } = node.localTransform;
     values.uInRoom!.set([a, b, 0, c, d, 0, tx, ty, 1]);
     values.uStrength!.set(gusts ? [gusts.light, gusts.dark] : [0, 0]);
+    const blades = gusts?.blades;
+    values.uBladesMore!.set(blades ? [blades.strength, blades.grain, bladesGone(gusts!, blades, moment)] : [0, 0, 0]);
+    if (blades) values.uBlades!.set([...blades.size, blades.threshold, blades.soft]);
     if (gusts) {
       const angle = (gusts.angle * Math.PI) / 180;
       values.uBands!.set([gusts.width, gusts.every, bandsGone(gusts, moment), 0]);

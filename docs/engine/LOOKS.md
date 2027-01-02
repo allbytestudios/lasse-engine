@@ -93,6 +93,7 @@ The project describes an effect, and any number of sprites have it. It only chan
 | `rough`, `patchy` | From 0 to 1: how wavy the edges are, and how much of a band is missing here and there. Default 0.5 |
 | `color` | The color of the light. Default white |
 | `only` | Only what has about this color changes. So in one picture of a whole village the grass gets gusts, and the houses don't |
+| `blades` | Small flecks that light up where a light band goes by, like single blades of grass: `{ "strength": 1, "size": [3, 12], "threshold": 0.75, "soft": 0.1, "grain": 0, "speed": 0 }`. These are the defaults, so `{}` is enough. A higher `threshold` means fewer, `grain` makes them uneven, and `speed` moves them to the right. With `"light": 0` only the flecks light up |
 
 | `drift` | |
 |---|---|

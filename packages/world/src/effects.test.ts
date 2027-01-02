@@ -30,6 +30,10 @@ it("reads gusts and pictures that drift", async () => {
   expect(world.effects.wind).toEqual({ kind: "gusts", light: 0.25, dark: 0.2, width: 80, every: 500, speed: 120, angle: 0, rough: 0.5, patchy: 0.5, color: [1, 128 / 255, 0], only: [0, 1, 0], always: false });
   expect(world.effects.clouds).toEqual({ kind: "drift", darkImage: "clouds", light: 0.2, dark: 0.2, speed: [10, 0], always: true });
   await expect(start({ wind: { kind: "gusts", width: 100, every: 150 } })).rejects.toThrow("at least twice the width, which is 200, not 150");
+  const grass = await start({ wind: { kind: "gusts", light: 0, blades: { strength: 2 } } }, "wind");
+  expect(grass.world.effects.wind).toMatchObject({ light: 0, blades: { strength: 2, size: [3, 12], threshold: 0.75, soft: 0.1, grain: 0, speed: 0 } });
+  await expect(start({ wind: { kind: "gusts", blades: { threshold: 2 } } })).rejects.toThrow("effect wind, blades, threshold: it has to be from 0 to 1, not 2");
+  await expect(start({ wind: { kind: "gusts", blades: { size: [3, 0] } } })).rejects.toThrow("two numbers above 0");
   await expect(start({ wind: { kind: "gusts", only: "green" } })).rejects.toThrow('like "#ff8080", not "green"');
   await expect(start({ clouds: { kind: "drift", speed: [1, 0] } })).rejects.toThrow("a lightImage or a darkImage");
   await expect(start({ clouds: { kind: "drift", darkImage: "clouds", speed: [1] } })).rejects.toThrow("expected two numbers, not 1");

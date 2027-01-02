@@ -20,7 +20,22 @@ export interface Gusts {
   color: readonly [number, number, number];
   /** Only what has about this color changes. */
   only?: readonly [number, number, number];
+  blades?: Blades;
   always: boolean;
+}
+/** Small flecks that light up where a light band goes by, like single blades of grass. */
+export interface Blades {
+  /** How much lighter they get. */
+  strength: number;
+  /** About how large one is, in the world. */
+  size: readonly [number, number];
+  /** From 0 to 1: the higher, the fewer there are. */
+  threshold: number;
+  /** From 0 to 1: how softly they begin, and how uneven they are. */
+  soft: number;
+  grain: number;
+  /** How fast they move to the right, in the world per second. */
+  speed: number;
 }
 /** One or two pictures that go over another one without end: the brighter they are, the lighter or darker it gets. */
 export interface Drift {
@@ -44,6 +59,10 @@ const timeOf = (effect: { always: boolean }, moment: Moment) => (effect.always ?
 
 /** How many bands have gone by. */
 export const bandsGone = (gusts: Gusts, moment: Moment): number => around((timeOf(gusts, moment) * gusts.speed) / gusts.every, BANDS);
+/** After this many blades the same ones come again. */
+export const BLADES = 1024;
+/** How many blades have gone by. */
+export const bladesGone = (gusts: Gusts, blades: Blades, moment: Moment): number => around((timeOf(gusts, moment) * blades.speed) / blades.size[0], BLADES);
 /** How far the pictures have gone, as a part of their size, from 0 to 1. */
 export function driftGone(drift: Drift, [width, height]: readonly [number, number], moment: Moment): [number, number] {
   const time = timeOf(drift, moment);
