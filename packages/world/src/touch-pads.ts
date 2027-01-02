@@ -1,5 +1,5 @@
 // Draws the places for the thumbs, as on a gamepad: a cross, four round buttons in a diamond, and smaller ones above and between them. It tells which actions they hold.
-import { buttonAt, diamond, layoutFor, meantBy, type Places, type Spot, type Touch } from "./touch";
+import { buttonAt, diamond, layoutFor, meantBy, Stick, type Places, type Spot, type Touch } from "./touch";
 
 interface Hands { touch(finger: string, actions: readonly string[], more?: { moves?: boolean; lifted?: boolean }): void; isDown(action: string): boolean }
 const SVG = "http://www.w3.org/2000/svg";
@@ -58,12 +58,13 @@ export class TouchPads {
     // Holding a finger down would open the browser's menu, and that lets go of everything.
     this.over.addEventListener("contextmenu", (event) => event.preventDefault());
 
-    const zone = { position: "absolute", touchAction: "none" } as const, { move } = places;
+    const zone = { position: "absolute", touchAction: "none" } as const, { move, stick } = places;
     const measured = (node: HTMLElement, mean: (x: number, y: number) => readonly string[]) => (event: PointerEvent) => {
       const box = node.getBoundingClientRect();
       return mean((event.clientX - box.left) / box.width * 2 - 1, (event.clientY - box.top) / box.height * 2 - 1);
     };
-    if (move.length > 0) {
+    if (stick) this.moving = this.withStick(new Stick(move, stick), move, zone);
+    else if (move.length > 0) {
       const arms = (["left", "right", "up", "down"] as const).slice(0, move.length).map((way, i) => {
         const [arm, arrow] = ARMS[way], made = drawn("g", {}, drawn("path", { d: arm, fill: GLASS, stroke: EDGE, "stroke-width": "1.5" }), drawn("path", { d: arrow, fill: "currentColor" }));
         this.lit.set(made, [move[i]!]);
@@ -139,6 +140,43 @@ export class TouchPads {
     this.watch.disconnect();
     this.over.remove();
     if (this.shown) this.leave();
+  }
+
+  /** A round place with a knob, which comes to wherever the thumb lands. */
+  private withStick(stick: Stick, move: readonly string[], zone: Partial<CSSStyleDeclaration>): HTMLDivElement {
+    const arrows = (["left", "right", "up", "down"] as const).map((way, i) => {
+      const arrow = drawn("g", {}, drawn("path", { d: ARMS[way][1], fill: "currentColor" }));
+      this.lit.set(arrow, [move[i]!]);
+      return arrow;
+    });
+    const knob = drawn("g", {}, drawn("path", { d: "M50 29a21 21 0 1 0 0 42 21 21 0 0 0 0-42z", fill: "#5b6579", stroke: EDGE, "stroke-width": "2" }));
+    this.lit.set(knob, move);
+    const base = drawn("g", {}, drawn("path", { d: "M50 3a47 47 0 1 0 0 94 47 47 0 0 0 0-94z", fill: GLASS, stroke: EDGE, "stroke-width": "1.5" }), ...arrows);
+    const picture = drawn("svg", { viewBox: "0 0 100 100", width: "100%", height: "100%" }, base, knob);
+    Object.assign(picture.style, { display: "block", overflow: "visible", pointerEvents: "none" });
+    // A little more than what is drawn catches the thumb.
+    const place = part(zone, part({ position: "absolute", inset: `-${GAP}px`, touchAction: "none" }), picture);
+    Object.assign(picture.style, { position: "relative" });
+    const show = (smooth: boolean) => {
+      for (const [node, { x, y }] of [[base, stick.middle], [knob, stick.knob]] as const) Object.assign(node.style, { transition: smooth ? "transform 0.12s ease-out" : "none", transform: `translate(${x * 50}px, ${y * 50}px)` });
+    };
+    let finger: number | undefined;
+    this.follow(place, "move", (event) => {
+      const lands = event.type === "pointerdown";
+      if (lands ? finger !== undefined : finger !== event.pointerId) return [];
+      finger = event.pointerId;
+      const box = place.getBoundingClientRect(), x = (event.clientX - box.left) / box.width * 2 - 1, y = (event.clientY - box.top) / box.height * 2 - 1;
+      const means = lands ? stick.land(x, y) : stick.slide(x, y);
+      show(false);
+      return means;
+    });
+    for (const what of ["pointerup", "pointercancel", "lostpointercapture"] as const) place.addEventListener(what, (event) => {
+      if (event.pointerId !== finger) return;
+      finger = undefined;
+      stick.lift();
+      show(true);
+    });
+    return place;
   }
 
   private follow(node: HTMLElement, name: string, means: (event: PointerEvent) => readonly string[]): void {

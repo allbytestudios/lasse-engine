@@ -40,6 +40,9 @@ export class Walk extends Script<Character> {
   player = true;
   /** While this is true the player can't walk, such as during a conversation. */
   locked = false;
+  /** The first words of its animations, such as `ready` for `ready-left` while it stands in a fight. */
+  standing = "stand";
+  going = "walk";
   private body!: AnimatedSprite;
   private trip: Trip | undefined;
 
@@ -74,6 +77,13 @@ export class Walk extends Script<Character> {
   }
   override removed(): void { this.leave(); }
 
+  /** For a board: it takes a step, or stands still again. */
+  goes(toward: Direction | undefined): void {
+    this.leave();
+    this.facing = toward ?? this.facing;
+    this.show(toward !== undefined);
+  }
+
   /** Looks somewhere. */
   face(direction: Direction): void {
     this.facing = direction;
@@ -82,6 +92,8 @@ export class Walk extends Script<Character> {
 
   override update(dt: number): void {
     if (this.trip) return this.travel(this.trip, dt);
+    // On a board it is the board that moves it, and a fight can show other animations.
+    if (this.world.standsOn.get(this.node)?.squareOf(this.node)) return;
     if (!this.player) return this.show(false);
     const toward: Point = this.locked ? { x: 0, y: 0 } : heldDirection(this.world.keys);
     this.facing = directionOf(toward) ?? this.facing;
@@ -126,7 +138,7 @@ export class Walk extends Script<Character> {
   }
 
   private show(moving: boolean): void {
-    this.body.play(`${moving ? "walk" : "stand"}-${this.facing}`);
+    this.body.play(`${moving ? this.going : this.standing}-${this.facing}`);
   }
 }
 

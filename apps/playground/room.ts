@@ -67,7 +67,10 @@ const project = { ...files, scenes: { room, yard, player, neighbour, table, ches
 const scripts = { Walk, Menu, Chest, Door, Neighbour, Pause };
 
 export async function mountRoom(host: HTMLElement): Promise<GameView> {
+  // With ?stick=4 or ?stick=8 a touch screen has a stick in place of the cross.
+  const stick = Number(new URLSearchParams(location.search).get("stick"));
   const view = await showGame(host, {
+    ...((stick === 4 || stick === 8) && { touch: { move: ["left", "right", "up", "down"], stick, buttons: [{ does: "use" }, { does: "cancel" }] } }),
     project, images, sounds, codes: { sheen }, start: "room", scripts, keep: "room", screen: { width: 800, height: 600, background: "#0d1628" },
     label: "A room. Walk with the arrow keys or W, A, S and D. Use things with E, and talk to people with it. Escape opens the menu.",
   });

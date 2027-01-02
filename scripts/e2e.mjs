@@ -2170,6 +2170,37 @@ async function playsWithThumbs() {
   await pads.waitFor({ state: "hidden" });
   assert.deepEqual(await settled(picture), first);
 
+  // A stick comes to the thumb, and holds one of four ways at a time.
+  await page.goto(`${SITE}/?stick=4#room`);
+  await page.waitForFunction(() => window.room?.loaded);
+  await page.evaluate(() => {
+    window.touchDown = () => ["left", "right", "up", "down", "use"].filter((action) => window.room.world.keys.isDown(action)).join(" ");
+    window.presses = [];
+    window.room.world.keys.on("press", (action) => window.presses.push(action));
+  });
+  await touch({ 1: inside(first, 0.9, 0.95) });
+  await touch({ 1: undefined });
+  await pads.waitFor();
+  const round = await settled(stick), from = inside(round, 0.7, 0.4), by = (x, y) => [from[0] + x, from[1] + y];
+  await page.evaluate(() => { window.presses.length = 0; });
+  await touch({ 1: from });
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => window.touchDown()), "", "the stick is where the thumb lands, so nothing is meant yet");
+  await touch({ 1: by(40, 3) });
+  await isDown("right");
+  await touch({ 1: by(32, 34) });
+  await isDown("right");
+  await shot("thumbs-stick");
+  await touch({ 1: by(5, 45) });
+  await isDown("down");
+  await touch({ 1: by(5, -200) });
+  await isDown("up");
+  await touch({ 1: by(5, -110) });
+  await isDown("down");
+  await touch({ 1: undefined });
+  await isDown("");
+  assert.deepEqual(await page.evaluate(() => window.presses), ["right", "down", "up", "down"], "each way is a new press");
+
   // In a project, as game.json says.
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${SITE}/#play`);

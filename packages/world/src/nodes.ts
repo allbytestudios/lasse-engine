@@ -486,7 +486,7 @@ export class Sound extends Node {
   music = false;
 }
 
-function turned({ x, y }: Point, degrees: number): Point {
+export function turned({ x, y }: Point, degrees: number): Point {
   if (degrees === 0) return { x, y };
   const angle = (degrees * Math.PI) / 180, across = Math.cos(angle), down = Math.sin(angle);
   return { x: x * across - y * down, y: x * down + y * across };

@@ -122,6 +122,7 @@ A game in which the player walks has the cross and two buttons, for `use` and `c
 
 - The buttons have the symbols of a gamepad. With `"text": "Jump"` one has words in place of its symbol.
 - `move` is two actions beside each other (left, right), or four (left, right, up, down) for the cross. Sliding goes from one to the other without lifting.
+- `"stick": 4` makes the cross a stick, which comes to wherever the thumb lands. It holds one of the four at a time, each change is a new press, and a thumb on a diagonal doesn't flicker. With `"stick": 8` two beside each other count as well, for someone who walks freely.
 - Each button holds its action for as long as a finger is on it. A thumb can slide from one of the four to another. `"touch": false` shows nothing.
 - A button can do several things at once, as a key can: `{ "does": ["cancel", "run"] }` goes back in a menu, and runs while it is held on the way. With `"does": []` it is there and pale, and does nothing yet.
 - **A button is where its action is on a gamepad**, so `use` is the lower one and `cancel` the right one. Others take the next free place, or the one that `at` names: `{ "does": "menu", "at": "PadStart" }`. The places are `PadSouth`, `PadEast`, `PadWest`, `PadNorth`, above the thumbs `PadL1`, `PadR1`, `PadL2`, `PadR2`, and in the middle `PadSelect` and `PadStart`.
@@ -276,6 +277,24 @@ board.walk(fox, board.way(fox, square)!, {
 - `before` is called ahead of each step and `after` on each square. The walk stands still until what they give is over: seconds, or anything that a story can wait for. With `false` it ends there.
 - It also ends when something else moves or removes the walker. `then` says whether it got to the end.
 - It gives a function that cancels it, and then `then` isn't called. In a story: `yield (then) => board.walk(fox, way, { then })`.
+
+### People of the room on a board
+
+For a fight in the middle of a room, the people who walk there become the pieces, and nothing is copied.
+
+```ts
+const square = board.nearest(player.worldPosition)!;        // free, and with `size` also for someone large
+board.take(player, square, { seconds: 0.6 });                // glides there, and is on the board from now on
+board.walk(player, way, { then });                           // turns and plays the animations of its `Walk`
+board.leave(player);                                         // stands where it is, and walks in the room again
+```
+
+- It stays the same node in the same place of the tree, with its scripts, children and effects. Furniture is still in front of it or behind it.
+- The player's keys don't move someone on a board, and the way they were on ends, with `then(false, true)`.
+- `Walk` shows each step: `walk-left` and so on, and `stand-left` at the end. `walk.standing = "ready"` makes that `ready-left`. Between steps it changes nothing, so the fight can play what it wants. A script of a game's own hears of steps too, if it has `goes(toward)`, where undefined means standing still.
+- If there is no way back from where a character stands, such as behind a wall, `leave` puts them where they came from. Solids don't stop anyone on a board, because its squares say where one can go.
+- Areas still notice them, but doors and events that begin by walking into something wait for the keys to be the player's.
+- When the board is removed, everyone who was taken is let go first.
 
 ### Turns
 

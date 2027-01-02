@@ -1,9 +1,9 @@
 // A board of squares, and two small drawings that go with it and with other things: an arrow and a dial. What may move where, and whose turn it is, belongs to the game.
-import type { Point } from "@lasse-engine/core";
+import { directionOf, type Direction, type Point } from "@lasse-engine/core";
 import { Kind } from "@lasse-engine/wasm";
 import { between, placesFrom, squaresIn, wayTo, type Ground, type Pose, type Size, type Spot, type Square, type StepsFrom } from "./board-ways";
 import { Drawn, type Piece } from "./interface";
-import type { AnyNode } from "./nodes";
+import { Character, turned, type AnyNode } from "./nodes";
 import type { Wait } from "./stories";
 import type { Curve, TweenOptions } from "./tweens";
 
@@ -59,6 +59,12 @@ export interface BoardWalkOptions {
   /** Calls when it is over, and says whether it got to the end. Not when it is cancelled. */
   then?(arrived: boolean): void;
 }
+/** A script that shows how its node goes over a board. `Walk` is one. */
+export interface Stepper {
+  /** It sets off in a direction, or goes on in another one. Undefined when it stands still again. */
+  goes(toward: Direction | undefined): void;
+}
+const isStepper = (script: object): script is Stepper => typeof (script as Partial<Stepper>).goes === "function";
 interface Mark { squares: Square[]; look: MarkLook }
 
 /** From one line inside a square to the next one, and how wide a line is. */
@@ -85,6 +91,9 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
   private readonly stand = new Map<AnyNode, { square: Square; size: Size }>();
   /** Ends the walks that are going on, as not arrived. */
   private readonly walks = new Map<AnyNode, () => void>();
+  /** Who stands on it without being inside it, and where they came from. */
+  private readonly guests = new Map<AnyNode, Point>();
+  private readonly slides = new Map<AnyNode, () => void>();
   private readonly marked = new Map<string, Mark>();
   private can: Square[] = [];
   private cursor: Square | undefined;
@@ -194,13 +203,53 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
     this.walks.get(node)?.();
     // It takes over from a move that is still going on, and is there already.
     this.glide(node, square, { seconds: 0, ...(size && { size }) })();
-    Object.assign(node, this.middleOf(square, this.stand.get(node)!.size));
+    Object.assign(node, this.goalOf(node));
+    this.step(node, undefined);
+  }
+
+  /**
+   * Takes someone from the room onto the board, such as for a fight: it glides to the square, and from then on `move`, `walk`, `reach` and everything else work with it as with a piece of the board.
+   * It stays the same node, where it is in the room, so it keeps its scripts and its size, and furniture is still in front of it or behind it. The player's keys don't move it meanwhile.
+   */
+  take(node: AnyNode, square: Square, options: TweenOptions & { seconds?: number; size?: Size } = {}): void {
+    this.check(square);
+    if (node.removed) throw new Error(`"${node.name}" was removed, so it can't come onto "${this.name}"`);
+    if (node.parent !== this && !this.guests.has(node)) {
+      this.world.standsOn.get(node)?.leave(node);
+      this.guests.set(node, node.worldPosition);
+      // Whatever way they were on is over.
+      this.step(node, undefined);
+    }
+    this.move(node, square, options);
+  }
+  /** Lets someone go who was taken: they stand where they are now, and can walk in the room again. If there is no way back from there, such as behind a wall, they are put where they came from. */
+  leave(node: AnyNode): void {
+    const from = this.guests.get(node);
+    if (!from) return;
+    this.walks.get(node)?.();
+    this.drop(node);
+    this.step(node, undefined);
+    if (node instanceof Character && !node.removed && !node.findWay(from, 1).found) node.worldPosition = from;
+  }
+  private drop(node: AnyNode): void {
+    this.slides.get(node)?.();
+    this.slides.delete(node);
+    this.guests.delete(node);
+    this.stand.delete(node);
+    if (this.world.standsOn.get(node) === this) this.world.standsOn.delete(node);
+  }
+  private step(node: AnyNode, toward: Direction | undefined): void {
+    if (!node.removed) for (const script of node.scripts) if (isStepper(script)) script.goes(toward);
   }
 
   /** Lets a node glide to a square. It counts as being there from now on, so rules never have to wait for the picture. `then` calls when it has arrived. */
   move(node: AnyNode, square: Square, options: TweenOptions & { seconds?: number; size?: Size } = {}): void {
     this.walks.get(node)?.();
-    this.glide(node, square, options);
+    const { then } = options;
+    this.glide(node, square, { ...options, then: (arrived, replaced) => {
+      if (arrived) this.step(node, undefined);
+      then?.(arrived, replaced);
+    } });
   }
 
   /**
@@ -215,6 +264,8 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
       over = true;
       cancel?.();
       if (this.walks.get(node) === broken) this.walks.delete(node);
+      // Someone who is cancelled still comes to the next square.
+      if (arrived !== undefined) this.step(node, undefined);
       if (arrived !== undefined) then?.(arrived);
     };
     const broken = () => end(false);
@@ -225,6 +276,7 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
       if (wanted === false) return end(false);
       if (wanted === undefined) return go();
       let inside = true;
+      this.step(node, undefined);
       const stop = this.world.stories.wait(wanted, () => {
         cancel = undefined;
         if (!over) go();
@@ -237,7 +289,7 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
       if (!to) return end(true);
       ask(before?.(at, to), () => {
         this.glide(node, to.square, { seconds, curve, size: to.size, then: (arrived) => {
-          if (over) return;
+          if (over) return arrived ? this.step(node, undefined) : undefined;
           if (!arrived) return end(false);
           at = to;
           ask(after?.(to), () => step(i + 1));
@@ -253,33 +305,49 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
     return () => end(undefined);
   }
   /** For the world: a node is gone. */
-  lost(node: AnyNode): void { this.walks.get(node)?.(); }
+  lost(node: AnyNode): void {
+    this.walks.get(node)?.();
+    if (this.stand.has(node)) this.drop(node);
+  }
 
   private glide(node: AnyNode, square: Square, { seconds = 0.2, size = this.stand.get(node)?.size ?? [1, 1], ...more }: TweenOptions & { seconds?: number; size?: Size }): () => void {
     for (const one of size) if (!Number.isInteger(one) || one < 1) throw new Error(`"${node.name}" can't cover ${size.join(" by ")} squares`);
     for (const one of squaresIn(square, size)) this.check(one);
-    const place = this.middleOf(square, size);
-    if (node.parent !== this) {
+    if (node.parent !== this && !this.guests.has(node)) {
       const { worldPosition } = node;
       this.add(node);
       node.worldPosition = worldPosition;
     }
     this.stand.set(node, { square: copy(square), size: copy(size) });
-    return this.world.tweens.add(node, node, place, seconds, more);
+    this.world.standsOn.set(node, this);
+    const goal = this.goalOf(node), toward = directionOf({ x: goal.x - node.x, y: goal.y - node.y });
+    if (toward && seconds > 0) this.step(node, toward);
+    const stop = this.world.tweens.add(node, node, goal, seconds, more);
+    this.slides.set(node, stop);
+    return stop;
   }
+  /** Where it has to be for its square, in what it is in. */
+  private goalOf(node: AnyNode): Point {
+    const { square, size } = this.stand.get(node)!, at = this.middleOf(square, size), { parent } = node;
+    if (parent === this) return at;
+    const goal = this.inWorld(at), room = parent?.worldPosition ?? { x: 0, y: 0 }, scale = parent?.worldScale ?? 1;
+    return turned({ x: (goal.x - room.x) / scale, y: (goal.y - room.y) / scale }, -(parent?.worldTurn ?? 0));
+  }
+  /** How it stands, if it is on this board. */
+  private at(node: AnyNode): { square: Square; size: Size } | undefined { return node.parent === this || this.guests.has(node) ? this.stand.get(node) : undefined; }
 
   /** The square that a node was put on or moves to. Of a large one it is the upper left. */
-  squareOf(node: AnyNode): Square | undefined { return node.parent === this ? this.stand.get(node)?.square : undefined; }
+  squareOf(node: AnyNode): Square | undefined { return this.at(node)?.square; }
   /** Every square that a node covers. */
   squaresOf(node: AnyNode): Square[] {
-    const at = node.parent === this ? this.stand.get(node) : undefined;
+    const at = this.at(node);
     return at ? squaresIn(at.square, at.size) : [];
   }
   /** Everything that is on a square. */
   nodesOn(square: Square): AnyNode[] { return this.things.filter(({ node }) => this.squaresOf(node).some((one) => same(one, square))).map(({ node }) => node); }
   /** Every node that is on a square. `size` is only there when it covers more than one. */
   get things(): { node: AnyNode; square: Square; size?: Size }[] {
-    return this.children.flatMap((node) => {
+    return [...this.children, ...this.guests.keys()].flatMap((node) => {
       const at = this.stand.get(node);
       return at ? [{ node, square: at.square, ...(at.size[0] * at.size[1] > 1 && { size: at.size }) }] : [];
     });
@@ -294,6 +362,26 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
     const goal = "square" in to ? to : { square: to };
     this.check(goal.square);
     return wayTo(this.walkable(node, options), { ...this.standOf(node), ...(facing !== undefined && { facing }) }, goal, steps);
+  }
+  /**
+   * The nearest place for something in the room, such as for someone who joins a fight, measured in the world to the middle of the squares it covers. Those have to be free of blocks and of everyone else.
+   * `free` can ask for more of each square. With `size` it is the upper left of them. Undefined when there is none.
+   */
+  nearest({ x, y }: Point, { size = [1, 1], free }: { size?: Size; free?: (square: Square) => boolean } = {}): Square | undefined {
+    const taken = new Set(this.things.flatMap(({ node }) => this.squaresOf(node)).map((square) => square.join()));
+    let best: Square | undefined, least = Infinity;
+    for (let row = 0; row < this.high; row++) for (let column = 0; column < this.wide; column++) {
+      const square: Square = [column, row], covered = squaresIn(square, size);
+      if (!covered.every((one) => this.has(one) && !this.kindAt(one).blocks && !taken.has(one.join()) && (!free || free(copy(one))))) continue;
+      const at = this.inWorld(this.middleOf(square, size)), far = Math.hypot(at.x - x, at.y - y);
+      // Of two that are as near, the first one counts, also when the last digits differ.
+      if (far < least - 1e-6) [best, least] = [square, far];
+    }
+    return best;
+  }
+  private inWorld({ x, y }: Point): Point {
+    const mine = this.worldPosition, out = turned({ x: x * this.worldScale, y: y * this.worldScale }, this.worldTurn);
+    return { x: mine.x + out.x, y: mine.y + out.y };
   }
   /** How many steps are between two things or squares, as if nothing was in the way. Of large ones it is from the nearest squares. With `firstDiagonalFree` all eight squares around one are at distance 1. */
   distance(a: AnyNode | Square, b: AnyNode | Square, { firstDiagonalFree = false } = {}): number {
@@ -328,7 +416,7 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
     return [this.check(what as unknown as Square)];
   }
   private standOf(node: AnyNode): { square: Square; size: Size } {
-    const at = node.parent === this ? this.stand.get(node) : undefined;
+    const at = this.at(node);
     if (!at) throw new Error(`"${node.name}" isn't on a square of "${this.name}"`);
     return at;
   }
@@ -413,6 +501,7 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
   }
 
   override remove(): void {
+    for (const node of [...this.guests.keys()]) this.leave(node);
     this.keys = false;
     super.remove();
   }
@@ -509,6 +598,7 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
     const kept = (squares: Square[]) => squares.filter((square) => this.has(square));
     for (const [node, { square, size }] of this.stand) {
       if (this.squareOf(node) && squaresIn(square, size).every((one) => this.has(one))) this.put(node, square);
+      else if (this.guests.has(node)) this.leave(node);
       else this.stand.delete(node);
     }
     for (const mark of this.marked.values()) mark.squares = kept(mark.squares);

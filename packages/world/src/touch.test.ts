@@ -1,5 +1,5 @@
-import { expect, it } from "vitest";
-import { buttonAt, layoutFor, meantBy, Touch, touchFor } from "./touch";
+import { describe, expect, it } from "vitest";
+import { buttonAt, layoutFor, meantBy, Stick, Touch, touchFor } from "./touch";
 
 const keys = ["left", "right", "up", "down", "use", "cancel"];
 
@@ -72,4 +72,43 @@ it("says once what a script changed about the looks, and forgets it in another r
   other.choose(JSON.parse(JSON.stringify(touch.chosen)));
   expect([other.chosen, new Touch().chosen]).toEqual([{ controls: false, swapped: true }, {}]);
   for (const wrong of [undefined, 5, null, { controls: "no", swapped: 1 }]) { other.choose(wrong); expect(other.chosen).toEqual({}); }
+});
+
+describe("a stick", () => {
+  const way = ["left", "right", "up", "down"], at = (stick: Stick, degrees: number, far = 0.5) => stick.slide(stick.middle.x + far * Math.cos(degrees * Math.PI / 180), stick.middle.y + far * Math.sin(degrees * Math.PI / 180)).join(" ");
+
+  it("is only for four ways", () => {
+    expect(touchFor({ move: way, stick: 4 }, keys, false)).toEqual({ move: way, stick: 4, buttons: [] });
+    expect(() => touchFor({ move: ["left", "right"], stick: 4 }, keys, false)).toThrow("needs four actions");
+    expect(() => touchFor({ move: way, stick: 5 as never }, keys, false)).toThrow("expected 4 or 8, not 5");
+  });
+
+  it("comes to the thumb, and has a quiet middle", () => {
+    const stick = new Stick(way, 4);
+    expect([stick.land(0.8, -0.3), stick.middle, stick.slide(0.9, -0.3), stick.slide(1, -0.3)]).toEqual([[], { x: 0.8, y: -0.3 }, [], ["right"]]);
+    // Once it counts, it counts a little closer too.
+    expect([stick.slide(0.9, -0.3), stick.slide(0.85, -0.3)]).toEqual([["right"], []]);
+  });
+
+  it("holds one of four, and doesn't flicker on a diagonal", () => {
+    const stick = new Stick(way, 4);
+    stick.land(0, 0);
+    expect([0, 44, 46, 52, 55, 46, 38, 35, 90, 180, 270, 0].map((degrees) => at(stick, degrees))).toEqual(["right", "right", "right", "right", "down", "down", "down", "right", "down", "left", "up", "right"]);
+  });
+
+  it("holds two beside each other with eight", () => {
+    const stick = new Stick(way, 8);
+    stick.land(0, 0);
+    expect([0, 45, 90, 135, 180, 225, 270, 315, 350].map((degrees) => at(stick, degrees))).toEqual(["right", "right down", "down", "left down", "left", "left up", "up", "right up", "right"]);
+  });
+
+  it("comes along beyond its rim, so turning back is quick", () => {
+    const stick = new Stick(way, 4);
+    stick.land(0, 0);
+    expect(stick.slide(3, 0)).toEqual(["right"]);
+    expect(stick.middle.x).toBeCloseTo(2.38);
+    expect(stick.slide(2.1, 0)).toEqual(["left"]);
+    stick.lift();
+    expect([stick.middle, stick.knob]).toEqual([{ x: 0, y: 0 }, { x: 0, y: 0 }]);
+  });
 });

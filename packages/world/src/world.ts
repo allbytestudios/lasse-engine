@@ -112,6 +112,8 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   readonly timers = new Timers();
   /** For the scripts: see `Script.tween`. */
   readonly tweens = new Tweens();
+  /** For boards: who is on which. */
+  readonly standsOn = new WeakMap<AnyNode, Grid>();
   /** What there is to hear, and how to play a sound. */
   readonly sound: Sounds;
   /** The conversation that is going on. A script starts one with `Script.talk`. */
