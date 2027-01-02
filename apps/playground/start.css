@@ -16,7 +16,6 @@
 .try-game { flex: 1; min-height: 0; }
 
 /* A phone held sideways: the game has all of it. Upright the bar is back. */
-@media (orientation: landscape) and (max-height: 500px) { .try-bar:not(:has(p:not(:empty))) { display: none; } }
 
 /* At the top, because thumbs are at the bottom. */
 .new-version { position: fixed; top: 4px; right: 8px; z-index: 50; }

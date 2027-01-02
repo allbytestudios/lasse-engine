@@ -2330,6 +2330,21 @@ async function showsTheStart() {
   await page.locator("#studio canvas").first().waitFor();
   await page.waitForTimeout(1500);
   assert.deepEqual([await page.locator("#studio canvas").count(), await page.locator(".try-bar").count()], [1, 0]);
+  // Held sideways there is only the game, and the bar comes back when asked for.
+  await page.goto(`${SITE}/#try/duel.scene`);
+  await page.locator(".player iframe:not([data-starting])").waitFor();
+  await page.setViewportSize({ width: 844, height: 390 });
+  const back = page.getByRole("button", { name: "Back to the tools" });
+  await back.waitFor();
+  assert.equal((await settled(page.locator(".try-game"))).height, 390);
+  await page.touchscreen.tap(60, 200);
+  await page.waitForFunction(() => document.fullscreenElement);
+  await shot("start-duel-turned");
+  await back.click();
+  await page.waitForFunction(() => !document.fullscreenElement);
+  await clickOn(page, page.getByRole("button", { name: "All games" }));
+  await start.waitFor();
+  await page.setViewportSize({ width: 390, height: 700 });
   await page.goto(`${SITE}/#try/nothing.scene`);
   await page.getByText("There is no game at nothing.scene.").waitFor();
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -3264,7 +3279,14 @@ async function fillsATurnedPhone() {
   await back.waitFor();
   assert.deepEqual(await size(), [0, 0, 844, 390]);
   await shot("turned");
+  // A tap in the game also hides the bar of the browser. The game is still on top, and taps reach it.
+  const isFull = (is) => page.waitForFunction((is) => (document.fullscreenElement !== null) === is, is);
+  await page.touchscreen.tap(60, 200);
+  await isFull(true);
+  const top = () => page.evaluate(() => document.elementFromPoint(422, 195)?.tagName);
+  assert.equal(await top(), "IFRAME");
   await back.click();
+  await isFull(false);
   await run.waitFor();
   assert.ok((await size())[3] < 390, "the tools are back");
   await shot("turned-tools");

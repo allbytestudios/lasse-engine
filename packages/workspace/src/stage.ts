@@ -35,6 +35,7 @@ export function createStage(bench: Bench, { title, amongTexts = false, openFile,
   };
   const player = new Player(place, {
     title, onAgain,
+    onTapped: () => turned.hideBar(),
     onInspect: (news) => nodes.hear(news),
     onLog: (message, seconds) => write("", seconds, message),
     onReport: (name, value, seconds) => write("ws-report", seconds, value === undefined ? name : `${name}: ${value}`),

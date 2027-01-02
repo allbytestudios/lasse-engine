@@ -6,8 +6,8 @@ export function fillSideways(element: HTMLElement, when: () => boolean = () => t
   if (!document.fullscreenEnabled || !("requestFullscreen" in element) || !matchMedia("(pointer: coarse)").matches) return () => {};
   const sideways = matchMedia("(orientation: landscape)");
   let own = false, left = false;
-  const fill = () => {
-    if (!sideways.matches || left || document.fullscreenElement || !when()) return;
+  const fill = (turning = false) => {
+    if (!(sideways.matches || turning) || left || document.fullscreenElement || !when()) return;
     void element.requestFullscreen({ navigationUI: "hide" }).then(() => (own = true), () => { /* It is tried again with the next tap. */ });
   };
   const turned = () => {
@@ -20,14 +20,19 @@ export function fillSideways(element: HTMLElement, when: () => boolean = () => t
   sideways.addEventListener("change", turned);
   document.addEventListener("fullscreenchange", changed);
   // A tap in a closed frame on this page only shows as the page losing the focus to it.
-  window.addEventListener("pointerup", fill);
-  window.addEventListener("blur", fill);
+  const tapped = () => fill();
+  window.addEventListener("pointerup", tapped);
+  window.addEventListener("blur", tapped);
+  // Chrome only takes the turning itself as a reason during this event, and the page has its new size a little later.
+  const turning = () => { if (screen.orientation.type.startsWith("landscape")) { left = false; fill(true); } };
+  (screen.orientation as ScreenOrientation | undefined)?.addEventListener("change", turning);
   fill();
   return () => {
     sideways.removeEventListener("change", turned);
     document.removeEventListener("fullscreenchange", changed);
-    window.removeEventListener("pointerup", fill);
-    window.removeEventListener("blur", fill);
+    (screen.orientation as ScreenOrientation | undefined)?.removeEventListener("change", turning);
+    window.removeEventListener("pointerup", tapped);
+    window.removeEventListener("blur", tapped);
     if (own && document.fullscreenElement === element) void document.exitFullscreen().catch(() => {});
   };
 }

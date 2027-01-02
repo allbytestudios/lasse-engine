@@ -32,6 +32,8 @@ export interface PlayerOptions {
   /** The run that is shown stands still at this mistake. */
   onMistake?(mistake: Mistake, seconds: number): void;
   onActive?(active: boolean): void;
+  /** Someone tapped the picture. */
+  onTapped?(): void;
   /** Someone pressed Ctrl+Enter in the scene. */
   onAgain?(): void;
   /** News about the nodes of the scene, while someone looks at them: see `Player.inspect`. */
@@ -186,6 +188,7 @@ export class Player {
     else if (message.type === "error") options.onMistake?.(mistakeIn(message), message.seconds);
     else if (message.type === "nodes" || message.type === "node" || message.type === "picked" || message.type === "refused") options.onInspect?.(message);
     else if (message.type === "again") options.onAgain?.();
+    else if (message.type === "tapped") options.onTapped?.();
     else if (message.type === "active") {
       this.node.toggleAttribute("data-active", message.active);
       options.onActive?.(message.active);

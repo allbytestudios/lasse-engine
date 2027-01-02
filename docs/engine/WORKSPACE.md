@@ -80,7 +80,7 @@ With the keyboard: arrows, Home and End go from tab to tab, Delete closes one, E
 
 `node scripts/check-notebooks.mjs --project project.json` checks all notebooks of a project, and that their ids and titles are the same in the list. It also runs their tests for the project's files. With `--finished folder`, which only needs the files that are different or new in the end, and an empty file for each one that should be gone, each of these tests must fail with the files that the project starts with, and pass with the finished ones.
 
-**On a phone held sideways** a running game takes the whole page (`turned.ts`), because there is no room for it and its tools. Turning the phone upright or the button in the corner brings the tools back, and another button in the bar fills the page again. In a notebook it only happens to a game that someone is playing. A mistake also brings the tools back. It goes by the height of the page, so a tablet keeps its tools. The bar of the browser itself stays.
+**On a phone held sideways** a running game takes the whole page (`turned.ts`), because there is no room for it and its tools. Turning the phone upright or the button in the corner brings the tools back, and another button in the bar fills the page again. In a notebook it only happens to a game that someone is playing. A mistake also brings the tools back. A tablet has room for both and keeps its tools. The bar of the browser goes when the phone turns, or else with the next tap. iPhones don't let a page do that: there a game only has no bar when the page was added to the home screen.
 
 ## 3. Files that move
 

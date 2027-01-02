@@ -14,6 +14,8 @@ export type FromFrame =
   | { type: "error"; message: string; path?: string; line?: number; seconds: number }
   /** Whether it has the keys now. */
   | { type: "active"; active: boolean }
+  /** Someone tapped it. The browser then lets the page do what it only may after a tap, such as filling the screen. */
+  | { type: "tapped" }
   /** Someone pressed Escape, which gives the keys back to the page. */
   | { type: "leave" }
   /** Someone pressed Ctrl+Enter in the scene. */
@@ -59,7 +61,7 @@ export function readFromFrame(data: unknown): FromFrame | undefined {
   if (!isObject(data)) return undefined;
   const seconds = typeof data.seconds === "number" && Number.isFinite(data.seconds) ? data.seconds : 0;
   switch (data.type) {
-    case "ready": case "leave": case "again": case "beat": case "closed": return { type: data.type };
+    case "ready": case "tapped": case "leave": case "again": case "beat": case "closed": return { type: data.type };
     case "active": return { type: "active", active: data.active === true };
     case "running": return isObject(data.settings) ? { type: "running", settings: plainSettings(data.settings) } : undefined;
     case "log": return typeof data.message === "string" ? { type: "log", message: data.message.slice(0, 2000), seconds } : undefined;

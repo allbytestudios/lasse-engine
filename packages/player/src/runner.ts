@@ -82,6 +82,7 @@ async function run({ build, scene, settings, title }: ToFrame & { type: "run" })
   };
   addEventListener("focus", active);
   addEventListener("blur", active);
+  document.addEventListener("pointerup", ({ pointerType }) => { if (pointerType !== "mouse") send({ type: "tapped" }); }, true);
   active();
   send({ type: "running", settings: Object.fromEntries([...world.settingsOf(game, game.root)].map(([name, { value }]) => [name, value])) as Settings });
 }
