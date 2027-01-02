@@ -1,6 +1,6 @@
 import type { Hold } from "./control";
 import type { NodeFile } from "./files";
-import { Button } from "./interface";
+import { Button, Slider } from "./interface";
 import { Node, type AnyNode } from "./nodes";
 import { Script } from "./script";
 
@@ -121,7 +121,7 @@ export class Menu extends Script<Node, { open: void; move: Button; choose: Butto
   /** Where an arrow goes from a button. Without a way there it is the same button. Rows and columns begin again at their other end. */
   next(from: Button, way: Way): Button {
     const back = way === "up" || way === "left", sideways = way === "left" || way === "right", step = back ? -1 : 1, can = (button: Button) => !this.skips || button.enabled, own = this.ways.find(([name, its]) => name === from.name && its === way)?.[2];
-    if (own === "") return from;
+    if (own === "" || (sideways && from instanceof Slider)) return from;
     if (own !== undefined) return this.named(own);
     if (this.columns === 0 && this.lines.length === 0) {
       const { x, y } = from.worldPosition, far = (other: Button) => {
@@ -160,10 +160,10 @@ export class Menu extends Script<Node, { open: void; move: Button; choose: Butto
   }
 
   /** For the world: a button of it was pressed, with the keys or a tap. */
-  pressed(button: Button): void {
+  pressed(button: Button, x?: number): void {
     this.choose(button);
     if (!button.enabled) return this.emit("refuse", button);
-    button.emit("tap", undefined);
+    button.press(x);
     this.emit("choose", button);
     this.calls.get(button)?.();
   }
@@ -199,7 +199,9 @@ export class Menu extends Script<Node, { open: void; move: Button; choose: Butto
   }
 
   private move(way: Way): void {
-    const { chosen } = this, to = chosen && this.next(chosen, way);
+    const { chosen } = this;
+    if (chosen instanceof Slider && (way === "left" || way === "right")) return void (chosen.enabled ? chosen.move(way === "left" ? -1 : 1) : this.emit("refuse", chosen));
+    const to = chosen && this.next(chosen, way);
     if (!to || to === chosen) this.emit("key", way);
     else this.choose(to);
   }

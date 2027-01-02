@@ -92,7 +92,7 @@ The mouse chooses a line by moving to it. A mouse that stays where it is changes
 | `world.keyMap.set("use", ["KeyK"])` | Others in their place, at once |
 | `world.keyMap.usedBy("KeyK")` | What a key does now, to warn of it |
 | `world.keyMap.reset()` | Back to the usual ones |
-| `world.keyMap.chosen` | Only what differs from the usual ones, as plain data to keep. Give it to `showGame` as `chosenKeys` next time |
+| `world.keyMap.chosen` | Only what differs from the usual ones, as plain data. `showGame` keeps it with `keep` (see "What belongs to the player") |
 | `this.nextKey((code) => …)` | Waits for the next key or button, which then does nothing else. The mouse and taps go on |
 | `world.device` | What was used last: `"keyboard"` (also the mouse), `"pad"` or `"touch"`, for showing the right pictures |
 
@@ -104,10 +104,11 @@ this.nextKey((code) => {
 });
 ```
 
-- What a player chose isn't part of a saved game. The game decides where it keeps it.
+- What a player chose isn't part of a saved game.
+- `keyMap.on("change", …)` tells when something else was chosen.
 - A recording has the chosen keys and each key that was waited for, so it plays the same again.
 - In a test, `play.pressCode("KeyK")` presses a key by its own name. For a program, `look().asksForKey` says that the game waits for one, and `press` takes its name then.
-- The example is "Keys" in the menu at `#room` in the playground (`room/pause.ts`).
+- A whole page for it is ready: `ControlsPage`, below.
 
 ## Touch screens
 
@@ -128,9 +129,71 @@ A game in which the player walks has a stick, **Use** and **Back** by itself. Ot
 | `world.touch.useful("jump", false)` | The button is pale, because it has nothing to do right now. It can be pressed all the same. Each room begins with everything useful |
 | `world.touch.controls = false` | The player would rather touch the game itself, so the controls go |
 | `world.touch.swapped = true` | Moving is on the right, for the other hand |
-| `world.touch.chosen` | What the player chose of the last two, as plain data to keep. Give it to `showGame` as `chosenTouch` next time |
+| `world.touch.chosen` | What the player chose of the last two, as plain data. `showGame` keeps it with `keep` |
 
 The examples are `run/catch.scene` at `#play`, and `#room`. The code is `touch.ts` and `touch-pads.ts`. Not yet: walking to where someone taps, and a ready-made page for choosing keys and touch.
+
+## What belongs to the player
+
+Volumes, keys, the controls on a touch screen, and what a game adds itself are one thing, `world.preferences`. They aren't part of a saved game. The project lists its own, each with its first value:
+
+```json
+"preferences": { "fastFights": false }
+```
+
+| In a script | What it does |
+|---|---|
+| `world.preferences.get("fastFights")`, `.set("fastFights", true)` | One of the game's own. A name that isn't in the project is a mistake, and so is another sort of value |
+| `world.preferences.volume("music")`, `.setVolume("music", 0.5)` | From 0 to 1, heard at once. The groups are `music`, `effects` and `surroundings` |
+| `world.preferences.on("change", (name) => …)` | `name` is one of the game's own, or `volumes`, `keys` or `touch` |
+| `world.preferences.chosen` | Only what differs from the start, as plain data |
+| `world.fullscreen.can`, `.is`, `.set(true)`, `.on("change", …)` | `is` is how it really is, also after the player left it with Escape. Some phones and pages don't allow it, and then `can` is false. Browsers refuse it right after a button of a gamepad |
+
+- **`showGame(host, { keep: "my-game" })` keeps all of it** in the browser, except fullscreen. If the browser doesn't allow that, everything has its first value each time. While a recording is shown, nothing is kept.
+- A recording has the keys, the touch controls and the game's own preferences, because they change what happens. Volumes don't.
+- Without a page, `chosen` in `Play.start` and `World.open` says what was chosen before.
+
+### Two pages that are ready
+
+`OptionsPage` and `ControlsPage` are scripts that every game has, for a node with a `Menu`. The node is in the middle of the first line.
+
+```json
+{ "name": "options", "y": -130, "scripts": { "Menu": {}, "OptionsPage": { "sound": "tick", "lines": [
+  ["Sound"], ["volume", "music", "Music volume"],
+  ["Game"], ["fullscreen", "Fullscreen"], ["check", "fastFights", "Combat speed-up"], ["button", "controls", "Controls"]
+] } } }
+```
+
+- A line with one text is a heading. `button` is for whatever the game does then: the `Menu` tells of it with `choose`, and `name` is the second text. Fullscreen isn't there where it isn't possible.
+- Left and right move a volume by `step` (default 0.05), and a mouse or a finger puts it somewhere. `sound` is heard after each change.
+
+```json
+{ "name": "controls", "y": -190, "scripts": { "Menu": {}, "ControlsPage": { "rows": 11, "actions": [["Walking"], ["up", "Up"], ["Doing"], ["use", "Use, talk"]] } } }
+```
+
+- It has a column for the keyboard and one for the gamepad. `+` adds a key, and a key can be changed or removed. A key that is taken is only used after a question. **No action ever stays without one:** the last key of a column can't be removed, and if another action takes it, they swap.
+- Someone who has only touched the screen sees a note in place of the keys, and below them whether there are controls on the screen and on which side.
+- Mouse buttons are shown, but can't be changed here. `"pictures": [["PadSouth", "buttons", 3]]` shows a cell of a sheet in place of a name.
+
+Both have these:
+
+| Setting | |
+|---|---|
+| `words` | Other words, such as `[["title", "Steering"]]`. `{key}` and `{action}` in them are filled in |
+| `looks` | How a part looks, as in a scene file: `[["key", { "frame": { "image": "key", "edge": 8 } }]]`. The parts are `title`, `group`, `label`, `button`, `window`, `question`, `answer`, and `slider` and `check` or `key` |
+| `width`, `gap`, `rows` | `rows` lines are seen at once. Children of the node called `before` and `after` show that there are more, and one called `pointer` goes to the chosen thing |
+| `open()`, `close()`, `isOpen` | For scripts. `opensWith` of the `Menu` works too |
+
+A wrong word, part or action is a mistake that says which ones there are. For another page of this sort, extend `Page`. Both are in the menu at `#room` in the playground (`room/pause.json`).
+
+### Sliders and check boxes
+
+They are buttons, so they work in a menu, and have the same frames. `text` isn't drawn: it tells programs and screen readers what they are for.
+
+- `{ "kind": "Slider", "text": "Size", "from": 0, "to": 10, "step": 1, "value": 5, "shows": "value" }`. `shows` writes the `value` or the `percent` beside it. `fill` is the color of the full part.
+- `{ "kind": "Check", "text": "Hard", "checked": true }`, with `checkedFrame` for a picture of it.
+- Both say `change` when a player changed them, and not when a script did.
+- Any button can have `called`, for when its words alone don't say enough to a program or a screen reader: a key `E` is called `Use: E`.
 
 ## Boards
 

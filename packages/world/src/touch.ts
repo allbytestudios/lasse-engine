@@ -14,6 +14,9 @@ export class Touch extends Emitter<{ change: void }> {
   private drawn = true;
   private readonly idle = new Set<string>();
 
+  /** `places` is what there is on a touch screen in this game, or nothing. */
+  constructor(readonly places?: Required<TouchFile>) { super(); }
+
   /** Whether the buttons are on the left and moving is on the right. */
   get swapped(): boolean { return this.sides; }
   set swapped(value) {
@@ -30,7 +33,7 @@ export class Touch extends Emitter<{ change: void }> {
     this.emit("change", undefined);
   }
 
-  /** Only what the player chose, as plain data to keep. Give it to `showGame` as `chosenTouch` next time. */
+  /** Only what the player chose, as plain data to keep. `world.preferences.chosen` has it too. */
   get chosen(): { controls?: boolean; swapped?: boolean } { return { ...(!this.drawn && { controls: false }), ...(this.sides && { swapped: true }) }; }
   /** Takes what `chosen` gave. It may come from an older version of the game, so what doesn't fit is left out. */
   choose(chosen: unknown): void {

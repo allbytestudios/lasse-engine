@@ -66,7 +66,7 @@ const scripts = { Walk, Menu, Chest, Door, Neighbour, Pause };
 
 export async function mountRoom(host: HTMLElement): Promise<GameView> {
   const view = await showGame(host, {
-    project, images, sounds, start: "room", scripts, screen: { width: 800, height: 600, background: "#0d1628" },
+    project, images, sounds, start: "room", scripts, keep: "room", screen: { width: 800, height: 600, background: "#0d1628" },
     label: "A room. Walk with the arrow keys or W, A, S and D. Use things with E, and talk to people with it. Escape opens the menu.",
   });
   // For the browser checks.

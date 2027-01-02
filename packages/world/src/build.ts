@@ -1,13 +1,13 @@
 // Makes the nodes that a scene file describes.
 import { FileError, list, named, number, object, only, point, text, wholeNumber, yesNo, type NodeFile, type Values } from "./files";
 import { Arrow, Dial, Grid, type Square, type SquareKind } from "./board";
-import { Bar, Box, Button, Text, type Align, type Frame } from "./interface";
+import { Bar, Box, Button, Check, Slider, Text, type Align, type Frame } from "./interface";
 import { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode } from "./nodes";
 import type { AnyScript } from "./script";
 import type { World } from "./world";
 
 /** The kinds a scene file can use. */
-export const kinds = { Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Text, Bar, Box, Button, Grid, Arrow, Dial };
+export const kinds = { Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Text, Bar, Box, Button, Slider, Check, Grid, Arrow, Dial };
 
 /** Where someone can look up a mistake, and which scenes this one is in. */
 interface Place {
@@ -224,7 +224,7 @@ function setProperties(world: World, node: AnyNode, file: NodeFile, where: strin
     set("fontSize", number, (value) => (node.fontSize = value));
     set("outline", number, (value) => (node.outline = value));
     set("outlineColor", text, (value) => (node.outlineColor = value));
-    if (file.text === undefined && file.scene === undefined) throw new FileError(where, `a ${node.kind} needs a text. It can be "" when a script sets it`);
+    if (file.text === undefined && file.scene === undefined && !(node instanceof Slider || node instanceof Check)) throw new FileError(where, `a ${node.kind} needs a text. It can be "" when a script sets it`);
   }
   if (node instanceof Text || node instanceof Bar || node instanceof Box || node instanceof Button) {
     set("width", number, (value) => (node.width = value));
@@ -247,10 +247,25 @@ function setProperties(world: World, node: AnyNode, file: NodeFile, where: strin
   }
   if (node instanceof Button) {
     set("enabled", yesNo, (value) => (node.enabled = value));
+    set("called", text, (value) => (node.called = value));
     set("padding", number, (value) => (node.padding = value));
     set("chosenFrame", frame, (value) => (node.chosenFrame = value));
     set("offFrame", frame, (value) => (node.offFrame = value));
   }
+  if (node instanceof Slider) {
+    let { from, to, step } = node;
+    set("from", number, (value) => (from = value));
+    set("to", number, (value) => (to = value));
+    set("step", number, (value) => (step = value));
+    node.setRange(from, to, step);
+    set("value", number, (value) => (node.value = value));
+    set("shows", text, (value) => (node.shows = value as Slider["shows"]));
+  }
+  if (node instanceof Check) {
+    set("checked", yesNo, (value) => (node.checked = value));
+    set("checkedFrame", frame, (value) => (node.checkedFrame = value));
+  }
+  if (node instanceof Slider || node instanceof Check) set("fill", text, (value) => (node.fill = value));
   if (node instanceof Backdrop) {
     set("pace", point, ({ x, y }) => ([node.paceX, node.paceY] = [x, y]));
     set("repeat", point, ({ x, y }) => ([node.repeatX, node.repeatY] = [x, y]));

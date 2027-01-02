@@ -8,7 +8,7 @@ export { FileError, type AnimationFile, type NodeFile, type ProjectFile, type Sh
 export { Arrow, Dial, Grid, type BoardWalkOptions, type MarkLook, type Pose, type Size, type Spot, type Square, type SquareKind, type Step, type StepsFrom, type WayOptions } from "./board";
 export { type Touch, type TouchFile } from "./touch";
 export { Turns, type TurnsState } from "./turns";
-export { Bar, Box, Button, Drawn, Text, type Align, type Frame, type Piece } from "./interface";
+export { Bar, Box, Button, Check, Drawn, Slider, Text, type Align, type Frame, type Piece } from "./interface";
 export { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode, type Limits, type Way } from "./nodes";
 export { browserSaves, readSaved, type Place, type Saved, type Saves } from "./saves";
 export { Script, type AnyScript, type ScriptClass, type Scripts } from "./script";
@@ -17,6 +17,10 @@ export { edgesOf, edgesWithin, listNodes, nodesAt, placeOf, setValue, valuesOf, 
 export { lookAt, lookInside, pathOf, type Inside, type Look, type Says, type Seen } from "./look";
 export { type CueHeard } from "./cues";
 export { Menu, type Item } from "./menu";
+export { ControlsPage, keyName } from "./controls-page";
+export { OptionsPage } from "./options-page";
+export { Page, pageLooks, type Part, type Row } from "./page";
+export { browserPreferences, type Chosen, type Fullscreen, type Preference, type Preferences } from "./preferences";
 export { Hands } from "./hands";
 export { Offers, type Offer, type OfferOptions } from "./offers";
 export { Play, PlayError, type PlayOptions } from "./play";

@@ -178,7 +178,7 @@ export class Box extends Drawn {
 }
 
 /** Something to tap, with words on it. Only the topmost one under a finger hears of it, and then `world.taps` doesn't. */
-export class Button extends Worded<{ tap: void }> {
+export class Button extends Worded<{ tap: void; /** A player changed it. Only what can be changed says so: a `Slider` and a `Check`. */ change: void }> {
   static override readonly kind = Kind.Button;
   private words = "";
   private letters = 18;
@@ -228,11 +228,16 @@ export class Button extends Worded<{ tap: void }> {
   get chosen(): boolean { return this.picked; }
   set chosen(value) { if (value !== this.picked) this.picked = this.changed(value); }
 
-  /** What is written on it in one line, for a program: its text, or that of what is on it. */
+  /** What programs and screen readers call it, where its words don't say enough, such as a key among others. */
+  called = "";
+  /** What it is in one line, for a program: `called`, its text, or that of what is on it. */
   get label(): string {
-    const words = this.words || this.children.flatMap((child) => (child instanceof Text && child.visible ? [child.text] : [])).join(" ");
+    const words = this.called || this.words || this.children.flatMap((child) => (child instanceof Text && child.visible ? [child.text] : [])).join(" ");
     return words.replace(/\s+/g, " ").trim();
   }
+
+  /** For the world: someone pressed it, with a key or at a place, measured from its middle. */
+  press(_x?: number): void { this.emit("tap", undefined); }
 
   override get says(): string { return `button ${JSON.stringify(this.label)}${this.works ? "" : ", off"}${this.picked ? ", chosen" : ""}`; }
   protected override make(): Piece[] {
@@ -243,6 +248,108 @@ export class Button extends Worded<{ tap: void }> {
       ...(frame ? [{ kind: "frame", ...place, ...frame } satisfies Piece] : []),
       ...(frame && !bright ? [] : [{ kind: "box", ...place, color: frame ? "#00000000" : back + pale, round: frame ? 0 : round, edge: bright ? "#ffd166" : ink + (this.works ? "59" : "26") } satisfies Piece]),
       ...(this.words === "" ? [] : [{ kind: "words", x, y: 0, text: this.words, size: this.letters, color: ink + pale, ...(pale === "" && this.around), align: this.side, width: 0, ...(font !== undefined && { font }) } satisfies Piece]),
+    ];
+  }
+}
+
+/** What `value` is, as it is shown beside a slider. */
+type Shows = "" | "value" | "percent";
+
+/** A bar that a player moves: with the left and right arrows in a menu, or by tapping the place. It says `change` when they did. Its `text` isn't drawn: it tells programs and screen readers what it is for. */
+export class Slider extends Button {
+  private now = 0;
+  private least = 0;
+  private most = 1;
+  private jump = 0.1;
+  private beside: Shows = "";
+  private full = "#5fd39b";
+
+  override get kind(): string { return "Slider"; }
+  /** It always stays between `from` and `to`, and on a `step`. */
+  get value(): number { return this.now; }
+  set value(value) {
+    if (!Number.isFinite(value)) throw new Error(`"${this.name}" can't have ${value} as its value`);
+    const { least, most, jump } = this, on = Math.min(most, Math.max(least, least + Math.round((value - least) / jump) * jump)), clean = Number(on.toFixed(6));
+    if (clean !== this.now) this.now = this.changed(clean);
+  }
+  get from(): number { return this.least; }
+  get to(): number { return this.most; }
+  get step(): number { return this.jump; }
+  /** All three at once, because they only make sense together. */
+  setRange(from: number, to: number, step: number): void {
+    if (!(from < to && step > 0 && step <= to - from && to - from < Infinity)) throw new Error(`"${this.name}" can't go from ${from} to ${to} in steps of ${step}`);
+    [this.least, this.most, this.jump] = this.changed([from, to, step] as const);
+    this.value = this.now;
+  }
+  get shows(): Shows { return this.beside; }
+  set shows(value) {
+    if (!["", "value", "percent"].includes(value)) throw new Error(`"${this.name}" can't show ${JSON.stringify(value)}. There is "value", "percent", and "" for nothing`);
+    this.beside = this.changed(value);
+  }
+  /** The color of the part up to the value. */
+  get fill(): string { return this.full; }
+  set fill(value) { this.full = this.paint(value, "fill"); }
+
+  private get part(): number { return (this.now - this.least) / (this.most - this.least); }
+  private get shown(): string { return this.beside === "percent" ? `${Math.round(this.part * 100)}%` : String(this.now); }
+  override get label(): string { return `${this.text} ${this.shown}`.trim(); }
+  override get says(): string { return `slider ${JSON.stringify(this.text)} ${this.now} from ${this.least} to ${this.most}${this.enabled ? "" : ", off"}${this.chosen ? ", chosen" : ""}`; }
+
+  /** For a menu: one step to the left or the right. */
+  move(steps: number): void { this.put(this.now + steps * this.jump); }
+  override press(x?: number): void {
+    if (x !== undefined) this.put(this.least + (x / this.width + 0.5) * (this.most - this.least));
+    super.press(x);
+  }
+  private put(value: number): void {
+    const before = this.now;
+    this.value = value;
+    if (this.now !== before) this.emit("change", undefined);
+  }
+
+  protected override make(): Piece[] {
+    const { width, height, part } = this, font = this.world.project.talk?.font, track = Math.max(4, height * 0.4), pale = this.enabled ? "" : "66", at = (part - 0.5) * width, knob = Math.min(height * 0.6, 14);
+    const frame = !this.enabled ? (this.offFrame ?? this.frame) : this.chosen ? (this.chosenFrame ?? this.frame) : this.frame, bright = this.chosen && !this.chosenFrame;
+    return [
+      ...(frame ? [{ kind: "frame", x: 0, y: 0, width, height: track, ...frame } satisfies Piece] : [{ kind: "box", x: 0, y: 0, width, height: track, color: this.background.slice(0, 7) + pale, round: track / 2, edge: this.color.slice(0, 7) + "59" } satisfies Piece]),
+      ...(part > 0 ? [{ kind: "box", x: (at - width / 2) / 2, y: 0, width: part * width, height: track, color: this.fill.slice(0, 7) + pale, round: Math.min(track / 2, (part * width) / 2) } satisfies Piece] : []),
+      { kind: "box", x: at, y: 0, width: knob, height, color: this.color.slice(0, 7) + pale, round: Math.min(4, knob / 3), ...(bright && { edge: "#ffd166" }) },
+      ...(this.beside === "" ? [] : [{ kind: "words", x: width / 2 + knob, y: 0, text: this.shown, size: this.fontSize, color: this.color.slice(0, 7) + pale, ...this.around, align: "left", width: 0, ...(font !== undefined && { font }) } satisfies Piece]),
+    ];
+  }
+}
+
+/** A box that is checked or not. A tap or `use` changes it, and then it says `change`. Its `text` isn't drawn: it tells programs and screen readers what it is for. */
+export class Check extends Button {
+  private isOn = false;
+  private marked: Frame | undefined;
+  private ink = "#5fd39b";
+
+  override get kind(): string { return "Check"; }
+  get checked(): boolean { return this.isOn; }
+  set checked(value) { if (value !== this.isOn) this.isOn = this.changed(value); }
+  /** The color of what is in it when it is checked. */
+  get fill(): string { return this.ink; }
+  set fill(value) { this.ink = this.paint(value, "fill"); }
+  /** A picture for the whole of it while it is checked. */
+  get checkedFrame(): Frame | undefined { return this.marked; }
+  set checkedFrame(value) { this.marked = this.framed(value); }
+
+  override get label(): string { return `${this.text} ${this.isOn ? "on" : "off"}`.trim(); }
+  override get says(): string { return `check box ${JSON.stringify(this.text)} ${this.isOn ? "on" : "off"}${this.enabled ? "" : ", can't be changed"}${this.chosen ? ", chosen" : ""}`; }
+  override press(x?: number): void {
+    this.checked = !this.isOn;
+    super.press(x);
+    this.emit("change", undefined);
+  }
+
+  protected override make(): Piece[] {
+    const { width, height } = this, pale = this.enabled ? "" : "66", usual = !this.enabled ? (this.offFrame ?? this.frame) : this.chosen ? (this.chosenFrame ?? this.frame) : this.frame, frame = this.isOn ? (this.marked ?? usual) : usual;
+    const edge = this.chosen && (!this.chosenFrame || frame === this.marked) ? "#ffd166" : this.color.slice(0, 7) + "59", round = Math.min(6, height / 4);
+    return [
+      ...(frame ? [{ kind: "frame", x: 0, y: 0, width, height, ...frame } satisfies Piece] : []),
+      ...(frame && edge !== "#ffd166" ? [] : [{ kind: "box", x: 0, y: 0, width, height, color: frame ? "#00000000" : this.background.slice(0, 7) + pale, round: frame ? 0 : round, edge } satisfies Piece]),
+      ...(this.isOn && !this.marked ? [{ kind: "box", x: 0, y: 0, width: width * 0.5, height: height * 0.5, color: this.fill.slice(0, 7) + pale, round: round / 2 } satisfies Piece] : []),
     ];
   }
 }

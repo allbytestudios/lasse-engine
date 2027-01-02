@@ -1,4 +1,5 @@
 {
+  "preferences": { "fastWalk": false },
   "layers": ["walls", "people"],
   "sheets": {
     "floor": { "image": "floor" },

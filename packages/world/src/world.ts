@@ -14,10 +14,12 @@ import { Stage } from "./events/stage";
 import { FileError, list, named, number, object, only, text, wholeNumber, yesNo, type AnimationFile, type ProjectFile, type SheetFile, point as pairOf } from "./files";
 import { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Sound, type AnyNode } from "./nodes";
 import { CueTrack, readCues, type Cued, type CueHeard } from "./cues";
-import { usualFor } from "./default-keys";
+import { defaultKeys, usualFor } from "./default-keys";
 import { Script, type AnyScript, type Scripts } from "./script";
 import { Button, covers, Drawn, outOf, within, type Piece, type Placed } from "./interface";
-import { Touch } from "./touch";
+import { Touch, touchFor, type TouchFile } from "./touch";
+import { Fullscreen, Preferences, type Chosen } from "./preferences";
+import { defaultScripts } from "./default-scripts";
 import { lookOf, plain, type Change as FromOutside, type Plain, type Recording } from "./recording";
 import { readSaved, type Place, type Saved } from "./saves";
 import { Offers, type Offer } from "./offers";
@@ -42,6 +44,7 @@ export interface WorldOptions {
   project: ProjectFile;
   /** The scene to begin with. */
   start: string;
+  /** Besides `Walk`, `Menu`, `ControlsPage` and `OptionsPage`, which every game has. One of its own with such a name takes its place. */
   scripts?: Scripts;
   /** Values for the scene it begins with: the settings of the scripts on its first node, such as `{ enemy: "bear" }`. */
   settings?: Readonly<Record<string, Plain>>;
@@ -64,6 +67,12 @@ export interface WorldOptions {
   saved?: Saved;
   /** Keeps what lasts longer than a saved game: `browserKeeper("my-game")`. Without it, that is forgotten with this world. */
   keeper?: Keeper;
+  /** What is on a touch screen for the thumbs. Without it, a game in which someone walks has a stick, and buttons for `use` and `cancel`. `false` is nothing. */
+  touch?: TouchFile | false;
+  /** What the player chose another time: `world.preferences.chosen`. */
+  chosen?: unknown;
+  /** Whether the game can fill the screen where it is shown. */
+  canFillScreen?: boolean;
   /** A name for this playthrough. A saved game has its own; otherwise it is a new one. */
   playthrough?: string;
 }
@@ -113,7 +122,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   private readonly controls: Controls;
   private readonly control: Control;
   private readonly holds = new Map<AnyScript, Set<Hold>>();
-  private readonly begun: Pick<Recording, "start" | "seed" | "memory" | "playthrough" | "place" | "settings" | "keys">;
+  private readonly begun: Pick<Recording, "start" | "seed" | "memory" | "playthrough" | "place" | "settings" | "keys" | "touch" | "preferences" | "fullscreen" | "places" | "actions">;
   private readonly marks: Recording["marks"] = [];
   private seconds = 0;
   private inStep = false;
@@ -124,7 +133,11 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   /** Which keys and buttons do what. A script can change it while the game runs. */
   readonly keyMap: KeyMap;
   /** How the controls on a touch screen look. */
-  readonly touch = new Touch();
+  readonly touch: Touch;
+  /** What belongs to the player and not to a saved game: volumes, controls, and what the project lists as its `preferences`. */
+  readonly preferences: Preferences;
+  /** Whether the game fills the screen, and a way to ask for it. */
+  readonly fullscreen: Fullscreen;
   /** What the player used last, to show the right pictures of keys or buttons. */
   get device(): Device { return this.controls.device; }
   /** Whether a script waits for the next key: see `Script.nextKey`. */
@@ -160,7 +173,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   private constructor(readonly core: Core, options: WorldOptions, private readonly replay?: Recording) {
     super();
     this.project = options.project;
-    this.scripts = options.scripts ?? {};
+    this.scripts = { ...defaultScripts, ...options.scripts };
     this.screen = options.screen ?? { width: 0, height: 0 };
     this.random = new Random(options.seed ?? crypto.randomUUID());
     const saved = options.saved && readSaved(options.saved, this.project), start = saved?.room ?? options.start, place = saved?.player ?? replay?.place;
@@ -173,10 +186,15 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     this.settings = plain(options.settings ?? {});
     const { settings } = this;
     const { keys = noKeys } = options;
-    this.keyMap = keys.codes?.map ?? new KeyMap(usualFor(keys.actions));
-    if (replay) this.keyMap.choose(replay.keys);
-    const chosen = this.keyMap.chosen;
-    this.begun = { start, ...(Object.keys(chosen).length > 0 && { keys: chosen }), ...(Object.keys(settings).length > 0 && { settings: plain(settings) }), seed: this.random.seed, playthrough: run, memory: plain(Object.fromEntries(memory)) as Recording["memory"], ...(place && { place: plain(place) }) };
+    this.keyMap = keys.codes?.map ?? new KeyMap(replay?.actions ?? usualFor(keys.actions));
+    const places = replay ? replay.places : options.touch, { usual } = this.keyMap, isUsual = JSON.stringify(usual) === JSON.stringify(defaultKeys);
+    const { scenes } = this.project, walks = (node: NodeFile): boolean => (node.scripts?.Walk !== undefined && node.scripts.Walk.player !== false) || (Array.isArray(node.children) && node.children.some(walks));
+    this.touch = new Touch(touchFor(places, this.keyMap.actions, Object.values(scenes).some(walks)));
+    this.preferences = new Preferences(this.project.preferences ?? {}, this.keyMap, this.touch);
+    this.preferences.choose(replay ? { volumes: (options.chosen as Chosen | undefined)?.volumes, keys: replay.keys ?? {}, touch: replay.touch ?? {}, own: replay.preferences } : options.chosen);
+    this.fullscreen = new Fullscreen(replay ? (replay.fullscreen ?? false) : (options.canFillScreen ?? false));
+    const { keys: chosen = {}, touch: fingers, own } = this.preferences.chosen;
+    this.begun = { start, ...(Object.keys(chosen).length > 0 && { keys: chosen }), ...(fingers && { touch: fingers }), ...(own && { preferences: own }), ...(this.fullscreen.can && { fullscreen: true }), ...(places !== undefined && { places }), ...(!isUsual && { actions: plain(usual) as Record<string, string[]> }), ...(Object.keys(settings).length > 0 && { settings: plain(settings) }), seed: this.random.seed, playthrough: run, memory: plain(Object.fromEntries(memory)) as Recording["memory"], ...(place && { place: plain(place) }) };
     this.controls = new Controls(keys, options.taps, options.points, replay?.entries);
     const { controls } = this;
     controls.begin(0);
@@ -222,7 +240,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
    * The same game as in the recording: each `update` does one of its steps, while `replaying` is true. After that the player goes on from there. `differs` says where
    * it isn't the same any more, which means that the project has changed since, or that something in the game doesn't come from its steps, keys and seed.
    */
-  static async replay(options: Pick<WorldOptions, "project" | "scripts" | "commands" | "triggers" | "conditions" | "keys" | "taps" | "points">, recording: Recording): Promise<World> {
+  static async replay(options: Pick<WorldOptions, "project" | "scripts" | "commands" | "triggers" | "conditions" | "keys" | "taps" | "points" | "chosen">, recording: Recording): Promise<World> {
     const { start, seed, screen, memory, playthrough, settings } = recording;
     return new World(await Core.open(), { ...options, start, seed, screen, memory, ...(settings && { settings }), ...(playthrough !== undefined && { playthrough }) }, plain(recording));
   }
@@ -402,15 +420,21 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
         if (!its) continue;
         // It is in a menu under this one, which makes room for it.
         for (let top = this.menu; top && top !== its; top = this.menu) top.close();
-        if (its.active) its.pressed(button!);
+        if (its.active) its.pressed(button!, this.placeOn(button!, at));
       } else if (button) {
-        if (button.enabled) button.emit("tap", undefined);
+        if (button.enabled) button.press(this.placeOn(button, at));
       } else {
         const on = this.squareOn(at);
         if (on) on.grid.tapped(on.square);
         else this.taps.emit("tap", this.fromScreen(at));
       }
     }
+  }
+
+  /** How far to the right of its middle a button was tapped. */
+  private placeOn(button: Button, at: Point): number | undefined {
+    const placed = this.interface.find(({ node }) => node.id === button.id);
+    return placed && within(placed, this.fromScreen(at)).x;
   }
 
   /** The square of the topmost board at a place on the screen. */
@@ -673,6 +697,8 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   private carryOut(change: FromOutside): void {
     if (change.do === "set") changeNode(this, change.node === "" ? this.root : this.root.find(change.node), change.values, change.node || this.root.name);
     else if (change.do === "remember") this.memory.set(change.key, plain(change.value));
+    else if (change.do === "prefer") this.preferences.set(change.name, change.value);
+    else if (change.do === "fullscreen") this.fullscreen.tell(change.is);
     else if (change.do === "settings") {
       // They also count when this scene begins anew.
       if (this.current === this.begun.start) applySettings(this, this.top, change.values, `settings of ${this.current}`);

@@ -78,6 +78,8 @@ export interface ProjectFile {
   /** Who speaks, and what they say. A script starts a dialogue by its name, with `Script.speak`. */
   people?: Record<string, PersonFile>;
   dialogues?: Record<string, DialogueFile>;
+  /** What the player can choose about the game besides volumes and controls, each with its first value: `world.preferences`. */
+  preferences?: Record<string, number | string | boolean>;
   /** What happens in the rooms, step by step. */
   events?: Record<string, EventFile>;
   scenes: Record<string, NodeFile>;

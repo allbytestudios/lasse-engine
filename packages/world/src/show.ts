@@ -4,12 +4,12 @@ import { Emitter, GameLoop, gamepads, KeyInput, KeyMap, PointerInput, type KeyBi
 import { createRenderer, type FramePicture, type RendererOptions } from "@lasse-engine/render";
 import { ButtonKeys } from "./button-keys";
 import { defaultKeys } from "./default-keys";
-import type { NodeFile } from "./files";
 import { Hands } from "./hands";
 import { framesIn } from "./needs";
 import type { CellOf } from "./inspect";
 import type { Recording } from "./recording";
-import { touchFor, type TouchFile } from "./touch";
+import { browserPreferences } from "./preferences";
+import { soundGroups } from "./sounds";
 import { TouchPads } from "./touch-pads";
 import { TalkBox } from "./talk-box";
 import { World, type WorldOptions } from "./world";
@@ -18,7 +18,7 @@ export interface GameView {
   readonly world: World;
   /** The clock: pause, single steps, and slower or faster. */
   readonly loop: GameLoop;
-  /** For volumes and mute: `audio.setVolume("music", 0.5)`. The sorts are in `soundGroups`. */
+  /** For mute and pausing. The player's volumes are in `world.preferences`. */
   readonly audio: AudioPlayer;
   /** Who has the controls, and how a program presses keys. */
   readonly hands: Hands;
@@ -32,7 +32,7 @@ export interface GameView {
   destroy(): void;
 }
 
-export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "points" | "screen"> {
+export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "points" | "screen" | "canFillScreen"> {
   images: AssetManifest["images"];
   sounds?: AssetManifest["sounds"];
   /** Fonts by name, each with where to download it. A project uses them for its text. */
@@ -41,12 +41,8 @@ export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "point
   /** What the picture is and how to play, for people who can't see it. */
   label: string;
   keys?: KeyBindings<string>;
-  /** What is on a touch screen for the thumbs. Without it, a game in which someone walks has a stick, and buttons for `use` and `cancel`. `false` is nothing. */
-  touch?: TouchFile | false;
-  /** What the player chose about it: `world.touch.chosen` from another time. */
-  chosenTouch?: unknown;
-  /** What the player chose in place of them: `world.keyMap.chosen` from another time. */
-  chosenKeys?: unknown;
+  /** Keeps what the player chose in this browser, under this name: volumes, keys, touch controls, and the game's own preferences. Without it, all of it lasts until the page is closed. */
+  keep?: string;
   /** Whether a right-click on the game opens the browser's own menu. Without this it does, unless `keys` uses `MouseRight`. */
   browserMenu?: boolean;
   /** Goes on while the game can't be seen. Default false. */
@@ -60,13 +56,13 @@ export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "point
 }
 
 /** Opens a game on a page and starts it. The keys work while the page has the focus. */
-export async function showGame(host: HTMLElement, { images, sounds = {}, fonts = {}, screen, label, keys: bindings = defaultKeys, chosenKeys, touch, chosenTouch, browserMenu, background = false, onLost, onError, replay, ...options }: GameOptions): Promise<GameView> {
+export async function showGame(host: HTMLElement, { images, sounds = {}, fonts = {}, screen, label, keys: bindings = defaultKeys, keep, chosen, browserMenu, background = false, onLost, onError, replay, ...options }: GameOptions): Promise<GameView> {
   // Pixel art is kept at its own size, so that its pixels can be enlarged without blurring them.
   const sharp = new Set(Object.values(options.project.sheets).filter(({ smooth }) => !(smooth ?? !screen.pixelArt)).map(({ image }) => image));
   // Only a drawing in lines gets sharper when it is loaded larger.
   const detail = (image: string) => (sharp.has(image) || "url" in (images[image] ?? {}) ? 1 : 2);
   const assets = new AssetLibrary({ images, sounds }, detail), audio = new AudioPlayer(sounds);
-  const keys = new KeyInput(window, new KeyMap(bindings, chosenKeys));
+  const keys = new KeyInput(window, new KeyMap(bindings));
   if (matchMedia("(pointer: coarse)").matches) keys.device = "touch";
   let pointer: PointerInput | undefined;
   // Taps are only known once there is a picture, which needs the world first.
@@ -76,12 +72,18 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
   // A game without its font still works, with a usual one.
   const letters = Object.entries(fonts).map(([name, { url, features }]) => new FontFace(name, `url(${JSON.stringify(url)})`, features === undefined ? {} : { featureSettings: features }));
   const noLetters = () => { for (const font of letters) document.fonts.delete(font); };
-  const walks = (node: NodeFile): boolean => (node.scripts?.Walk !== undefined && node.scripts.Walk.player !== false) || (node.children ?? []).some(walks);
   try {
-    const places = touchFor(touch, keys.actions, Object.values(options.project.scenes).some(walks));
+    const kept = keep === undefined ? undefined : browserPreferences(keep), known = chosen ?? kept?.read(), canFillScreen = document.fullscreenEnabled === true && "requestFullscreen" in host;
     await Promise.all(letters.map((font) => font.load().then(() => document.fonts.add(font), reportError)));
-    const world = await (replay ? World.replay({ ...options, keys: hands.keys, taps: hands.taps, points: hands.points }, replay) : World.open({ ...options, keys: hands.keys, taps: hands.taps, points: hands.points, screen }));
-    world.touch.choose(chosenTouch);
+    const world = await (replay ? World.replay({ ...options, chosen: known, keys: hands.keys, taps: hands.taps, points: hands.points }, replay) : World.open({ ...options, chosen: known, canFillScreen, keys: hands.keys, taps: hands.taps, points: hands.points, screen }));
+    const { preferences, fullscreen, touch: { places } } = world;
+    const setVolumes = () => { for (const group of soundGroups) audio.setVolume(group, preferences.volume(group)); };
+    setVolumes();
+    preferences.on("change", (what) => {
+      if (what === "volumes") setVolumes();
+      // Whoever watches a recording keeps their own.
+      if (!replay) kept?.write(preferences.chosen);
+    });
     renderer = await createRenderer(screen);
     const { canvas } = renderer;
     canvas.setAttribute("role", "img");
@@ -226,6 +228,20 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       canvas.style.cursor = button?.enabled || (on && on.grid.canChoose(on.square)) ? "pointer" : "";
     });
     if (places) pads = new TouchPads(host, canvas, screen.width / screen.height, places, keys, world.touch);
+    // The picture grows with the screen, and keeps its form.
+    const usual = { display: host.style.display, placeContent: host.style.placeContent, background: host.style.background }, ratio = screen.width / screen.height;
+    const filled = () => {
+      const is = document.fullscreenElement === host;
+      Object.assign(host.style, is ? { display: "grid", placeContent: "center", background: screen.background ?? "#000000" } : usual);
+      canvas.style.width = is ? `min(100vw, ${ratio * 100}vh)` : `${screen.width}px`;
+      if (fullscreen.is !== is && !world.replaying) world.prepare({ do: "fullscreen", is });
+    };
+    document.addEventListener("fullscreenchange", filled);
+    fullscreen.connect((on) => {
+      if (world.replaying) return;
+      // A browser refuses it without a key, a click or a tap just before, such as with a gamepad. Then nothing changes.
+      void (on ? host.requestFullscreen({ navigationUI: "hide" }) : document.exitFullscreen()).catch(() => {});
+    });
     loop.start();
     return {
       world, loop, audio, hands, canvas,
@@ -242,6 +258,9 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
         loop.stop();
         for (const what of ["pointerdown", "pointerup", "keydown"] as const) window.removeEventListener(what, unlock);
         document.removeEventListener("visibilitychange", hidden);
+        document.removeEventListener("fullscreenchange", filled);
+        if (document.fullscreenElement === host) void document.exitFullscreen().catch(() => {});
+        Object.assign(host.style, usual);
         window.removeEventListener("gamepadconnected", padComes);
         audio.destroy();
         keys.destroy();

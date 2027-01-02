@@ -10,8 +10,6 @@ import { World, type WorldOptions } from "./world";
 export interface PlayOptions extends Omit<WorldOptions, "keys" | "taps" | "points"> {
   /** What can be pressed. The default is walking and `use`. */
   actions?: readonly string[];
-  /** What the player chose in place of the usual keys: `world.keyMap.chosen` from another time. */
-  chosenKeys?: unknown;
 }
 
 /** Something wasn't as a test expected. It says when and where, and brings the recording along, so that the game can be watched up to there. */
@@ -38,12 +36,12 @@ export class Play {
   private readonly named = new Emitter<{ code: string }>();
   private readonly codes: { -readonly [Key in keyof CodeKeys]: CodeKeys[Key] };
 
-  private constructor(private readonly actions: readonly string[], chosenKeys?: unknown) {
-    this.codes = { map: new KeyMap(usualFor(actions), chosenKeys), device: "keyboard", catching: false, on: this.named.on.bind(this.named) };
+  private constructor(private readonly actions: readonly string[]) {
+    this.codes = { map: new KeyMap(usualFor(actions)), device: "keyboard", catching: false, on: this.named.on.bind(this.named) };
   }
 
-  static async start({ actions = Object.keys(defaultKeys), chosenKeys, ...options }: PlayOptions): Promise<Play> {
-    const play = new Play(actions, chosenKeys), { held, pressed, taps } = play;
+  static async start({ actions = Object.keys(defaultKeys), ...options }: PlayOptions): Promise<Play> {
+    const play = new Play(actions), { held, pressed, taps } = play;
     play.world = await World.open({ screen: { width: 800, height: 600 }, ...options, taps, points: taps, keys: { actions, isDown: (action) => held.has(action), on: pressed.on.bind(pressed), codes: play.codes } });
     return play;
   }

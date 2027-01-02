@@ -72,7 +72,7 @@ A project names its sounds: `"sounds": { "wind": { "file": "wind", "group": "sur
 - `{ "kind": "Sound", "sound": "wind" }` goes on while the room is there. With `reach` it is loudest where the node is, comes from that side, and can't be heard further away.
 - `"music": true` makes it the music of the room. It fades over. The same music goes on in the next room, and so it does in a room without music.
 - Scripts use `this.world.sound`: `play("bell", { from: this.node })`, `playMusic("battle", { fade: 2 })`, `stopMusic()`.
-- The player's volumes: `view.audio.setVolume("music", 0.5)`. The groups are `music`, `effects` and `surroundings`.
+- The player's volumes: `world.preferences.setVolume("music", 0.5)`. The groups are `music`, `effects` and `surroundings`.
 
 The world only says what there is to hear, so a game without a page has the same sounds, and `lookAt(world).hears` lists them. Browsers allow sound only after a key or a click.
 

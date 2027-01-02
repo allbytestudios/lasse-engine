@@ -28,7 +28,7 @@ const scripts = { Menu, Keys, Waits };
 const start = (more: object = {}) => { heard.length = 0; return Play.start({ project, scripts, start: "start", seed: 1, ...more }); };
 
 it("lets a player choose a key, which does nothing else meanwhile, and plays it again the same way", async () => {
-  const play = await start({ chosenKeys: { cancel: ["KeyC", "Escape"] } }), { world } = play, menu = world.root.find("menu").script(Menu);
+  const play = await start({ chosen: { keys: { cancel: ["KeyC", "Escape"] } } }), { world } = play, menu = world.root.find("menu").script(Menu);
   play.pressCode("KeyC");
   play.press("use");
   expect([world.asksForKey, play.look().asksForKey]).toEqual([true, true]);

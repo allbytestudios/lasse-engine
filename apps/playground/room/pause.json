@@ -7,7 +7,7 @@
         { "kind": "Box", "name": "window", "y": 48, "width": 190, "height": 180, "frame": { "image": "frame", "edge": 12 } },
         { "kind": "Button", "name": "on", "text": "Go on", "width": 150, "height": 28, "fontSize": 14 },
         { "kind": "Button", "name": "found", "text": "What I found", "width": 150, "height": 28, "fontSize": 14 },
-        { "kind": "Button", "name": "keys", "text": "Keys", "width": 150, "height": 28, "fontSize": 14 },
+        { "kind": "Button", "name": "options", "text": "Options", "width": 150, "height": 28, "fontSize": 14 },
         { "kind": "Button", "name": "map", "text": "Map", "enabled": false, "width": 150, "height": 28, "fontSize": 14 }
       ]
     },
@@ -16,6 +16,22 @@
       "children": [
         { "kind": "Box", "name": "window", "y": 48, "width": 190, "height": 180, "frame": { "image": "frame", "edge": 12 } },
         { "kind": "Text", "name": "about", "text": "", "x": -75, "y": 90, "width": 150, "fontSize": 11, "color": "#3b2a1a", "align": "left", "down": true }
+      ]
+    },
+    {
+      "name": "options", "y": -65, "scale": 0.5, "scripts": { "Menu": {}, "OptionsPage": {
+        "lines": [["Sound"], ["volume", "surroundings", "Water"], ["volume", "effects", "Steps and doors"], ["Game"], ["fullscreen", "Fullscreen"], ["check", "fastWalk", "Walk faster"], ["button", "controls", "Controls"]], "looks": [["window", { "background": "#f3e6c8", "color": "#6b4a2b" }], ["question", { "color": "#3b2a1a" }]]
+      } },
+      "children": [{ "kind": "Box", "name": "window", "y": 145, "width": 560, "height": 380, "background": "#1c2436" }]
+    },
+    {
+      "name": "controls", "y": -95, "scale": 0.5, "scripts": { "Menu": {}, "ControlsPage": {
+        "actions": [["Walking"], ["up", "Up"], ["down", "Down"], ["left", "Left"], ["right", "Right"], ["Doing"], ["use", "Use, talk"], ["cancel", "Back, menu"]], "rows": 11, "looks": [["window", { "background": "#f3e6c8", "color": "#6b4a2b" }], ["question", { "color": "#3b2a1a" }]]
+      } },
+      "children": [
+        { "kind": "Box", "name": "window", "y": 180, "width": 780, "height": 440, "background": "#1c2436" },
+        { "kind": "Text", "name": "before", "text": "▲", "y": -25, "fontSize": 12 },
+        { "kind": "Text", "name": "after", "text": "▼", "y": 388, "fontSize": 12 }
       ]
     }
   ]

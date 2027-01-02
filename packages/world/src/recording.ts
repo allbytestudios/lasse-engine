@@ -1,7 +1,8 @@
 import type { Random } from "@lasse-engine/core";
 import { Draw } from "@lasse-engine/wasm";
-import { FileError, list, number, object, only, point, text, wholeNumber, type Values } from "./files";
+import { FileError, list, number, object, only, point, text, wholeNumber, yesNo, type Values } from "./files";
 import type { AnyNode } from "./nodes";
+import type { TouchFile } from "./touch";
 import { checkPlace, type Place, type Saved } from "./saves";
 
 /** A value that can be written to a file. */
@@ -18,6 +19,10 @@ export type Change =
   | { do: "remember"; key: string; value: Plain }
   /** Other values for what the scene was started with, such as `{ enemy: "bear" }`. */
   | { do: "settings"; values: { [key: string]: Plain } }
+  /** One of the game's own preferences. */
+  | { do: "prefer"; name: string; value: string | number | boolean }
+  /** The game fills the screen now, or doesn't any more. */
+  | { do: "fullscreen"; is: boolean }
   /** `kept` is what was remembered of its playthrough besides the saved game, if that is another one. The world fills it in. */
   | { do: "load"; saved: Saved; kept?: { [key: string]: Plain } };
 
@@ -40,6 +45,15 @@ export interface Recording {
   settings?: { [key: string]: Plain };
   /** The keys that the player had chosen, where they weren't the usual ones. */
   keys?: { [action: string]: string[] };
+  /** What the player had chosen for the controls on a touch screen, and for the game's own preferences. Volumes change nothing in a game. */
+  touch?: { controls?: boolean; swapped?: boolean };
+  preferences?: { [name: string]: string | number | boolean };
+  /** Whether the game could fill the screen, so that it could offer that. */
+  fullscreen?: boolean;
+  /** What there is on a touch screen, if the game said so itself. */
+  places?: TouchFile | false;
+  /** All it can be told, with the usual keys, if they aren't `defaultKeys`. */
+  actions?: { [action: string]: string[] };
   /** Where the player stood, if it began with a saved game. */
   place?: Place;
   /** How many steps it has. */
@@ -61,7 +75,7 @@ export function readRecording(source: string): Recording {
   }
   const file = object(read, "recording");
   if (file.recording !== 1) throw new FileError("recording", `this is version ${JSON.stringify(file.recording)}, and only version 1 can be read`);
-  only(file, ["recording", "start", "seed", "screen", "memory", "playthrough", "place", "settings", "keys", "steps", "entries", "marks"], "recording");
+  only(file, ["recording", "start", "seed", "screen", "memory", "playthrough", "place", "settings", "keys", "touch", "preferences", "fullscreen", "places", "actions", "steps", "entries", "marks"], "recording");
   text(file.start, "recording, start");
   if (typeof file.seed !== "string") number(file.seed, "recording, seed");
   const screen = object(file.screen, "recording, screen");
@@ -70,6 +84,14 @@ export function readRecording(source: string): Recording {
   if (file.playthrough !== undefined) text(file.playthrough, "recording, playthrough");
   if (file.settings !== undefined) object(file.settings, "recording, settings");
   if (file.keys !== undefined) for (const codes of Object.values(object(file.keys, "recording, keys"))) for (const code of list(codes, "recording, keys")) text(code, "recording, keys");
+  if (file.actions !== undefined) for (const codes of Object.values(object(file.actions, "recording, actions"))) for (const code of list(codes, "recording, actions")) text(code, "recording, actions");
+  if (file.places !== undefined && file.places !== false) {
+    const { move = [], buttons = [] } = object(file.places, "recording, places");
+    list(move, "recording, places"), list(buttons, "recording, places").forEach((button) => object(button, "recording, places"));
+  }
+  if (file.touch !== undefined) object(file.touch, "recording, touch");
+  if (file.preferences !== undefined) object(file.preferences, "recording, preferences");
+  if (file.fullscreen !== undefined) yesNo(file.fullscreen, "recording, fullscreen");
   if (file.place !== undefined) checkPlace(file.place, "recording, place");
   const steps = wholeNumber(file.steps, "recording, steps", 0);
   let last = 0;
@@ -92,6 +114,8 @@ function checkChange(change: Values, where: string): void {
   if (change.do === "set") text(change.node, where), object(change.values, where);
   else if (change.do === "go") text(change.room, where), change.at !== undefined && text(change.at, where);
   else if (change.do === "remember") text(change.key, where);
+  else if (change.do === "prefer") text(change.name, where);
+  else if (change.do === "fullscreen") yesNo(change.is, where);
   else if (change.do === "settings") object(change.values, where);
   else if (change.do === "load") {
     object(change.saved, where);

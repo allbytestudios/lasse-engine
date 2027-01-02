@@ -2024,10 +2024,15 @@ async function choosesKeys() {
   });
   await page.goto(`${SITE}/?pad#room`);
   await page.waitForFunction(() => window.room?.world.keysOf === "player");
-  const see = (what) => page.evaluate((what) => { const { world } = window.room, { menu } = world; return { menu: menu?.chosen?.text, x: world.player.x, asks: world.asksForKey, device: world.device }[what]; }, what);
+  const see = (what) => page.evaluate((what) => { const { world } = window.room, { menu } = world; return { menu: menu?.chosen?.text, name: menu?.chosen?.name, water: world.preferences.volume("surroundings"), effects: world.preferences.volume("effects"), x: world.player.x, asks: world.asksForKey, device: world.device }[what]; }, what);
   const steps = (count = 3) => page.evaluate(async (count) => { const { world } = window.room, end = world.steps + count; while (world.steps < end) await new Promise(requestAnimationFrame); }, count);
   const pad = async (down, axes = [0, 0, 0, 0]) => { await page.evaluate((now) => Object.assign(window.pad, now), { down, axes }); await steps(); };
   const push = async (button) => { await pad([button]); await pad([]); };
+  /** Where a node is on the page, and how wide. */
+  const onScreen = async (path) => {
+    const box = await settled(page.locator("canvas")), { x, y, width } = await page.evaluate((path) => { const { world } = window.room, { view } = world, node = world.root.find(path), at = world.interface.find((one) => one.node === node); return { x: (at.x - view.x) * view.zoom + 400, y: (at.y - view.y) * view.zoom + 300, width: node.width * at.scale * view.zoom }; }, path), size = box.width / 800;
+    return { x: box.x + x * size, y: box.y + y * size, width: width * size };
+  };
   // Walks with the stick, and opens the menu by keyboard.
   const x = await see("x");
   await pad([], [1, 0, 0, 0]); await steps(20);
@@ -2042,23 +2047,48 @@ async function choosesKeys() {
   await page.mouse.move(...at("What I found")); await steps();
   assert.deepEqual([await see("menu"), await see("device")], ["What I found", "keyboard"]);
   await push(13);
-  assert.equal(await see("menu"), "Keys");
+  assert.equal(await see("menu"), "Options");
   await push(0);
-  assert.match(await see("menu"), /^up: /);
-  await push(0);
-  assert.equal(await see("asks"), true);
-  await shot("keys");
-  await page.keyboard.press("KeyI"); await steps();
-  assert.deepEqual([await see("asks"), await see("menu")], [false, "up: KeyI"]);
+  // A volume: the gamepad moves it a step, and a click puts it in its place.
+  assert.equal(await see("name"), "surroundings");
+  await push(14); await push(14);
+  assert.equal(await see("water"), 0.9);
+  const track = await onScreen("pause/options/effects");
+  await page.mouse.click(track.x - track.width * 0.25, track.y); await steps();
+  assert.equal(await see("effects"), 0.25);
   await page.keyboard.press("ArrowDown"); await steps();
+  assert.equal(await see("name"), "fullscreen");
+  await shot("options");
+  await page.keyboard.press("KeyE");
+  await page.waitForFunction(() => window.room.world.fullscreen.is && document.fullscreenElement);
+  const whole = await settled(page.locator("canvas")), view = await page.evaluate(() => [innerWidth, innerHeight]);
+  assert.ok(Math.abs(whole.width / whole.height - 4 / 3) < 0.02 && (Math.abs(whole.width - view[0]) < 2 || Math.abs(whole.height - view[1]) < 2), `it fills the screen: ${JSON.stringify([whole, view])}`);
+  await shot("fullscreen");
+  await page.evaluate(() => document.exitFullscreen());
+  await page.waitForFunction(() => !window.room.world.fullscreen.is);
+  assert.equal(await page.evaluate(() => window.room.world.root.find("pause/options/fullscreen").checked), false, "also when the browser left it by itself");
+  await page.keyboard.press("ArrowDown"); await page.keyboard.press("KeyE"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("KeyE"); await steps();
+  // The controls: another key for walking up, and one that is taken.
+  assert.equal(await see("name"), "up ArrowUp");
+  await shot("controls");
+  await push(0); await push(0);
+  assert.equal(await see("asks"), true);
   await page.keyboard.press("KeyI"); await steps();
-  assert.equal(await see("menu"), "up: KeyI", "the new key moves the choice");
-  await push(1); await push(1);
+  assert.deepEqual([await see("asks"), await see("menu"), await see("name")], [false, "I", "up KeyI"]);
+  await push(0); await push(0);
+  await page.keyboard.press("KeyE"); await steps();
+  assert.match(await page.evaluate(() => window.room.world.root.find("pause/controls/ask/question").text), /^E is already for “Use, talk”/);
+  await shot("taken");
+  await push(1); await push(1); await push(1); await push(1);
   const y = await page.evaluate(() => window.room.world.player.y);
   await holdKeys(page, () => window.room, ["KeyI"], 0.3);
   assert.ok(await page.evaluate(() => window.room.world.player.y) < y - 5, "and walks");
   const { differs } = await page.evaluate(() => window.room.again());
   assert.equal(differs, undefined, "played again, it is the same game");
+  // All of it is still there when the page opens again.
+  await page.reload();
+  await page.waitForFunction(() => window.room?.world.keysOf === "player");
+  assert.deepEqual(await page.evaluate(() => window.room.world.preferences.chosen), { volumes: { surroundings: 0.9, effects: 0.25 }, keys: { up: ["KeyI", "KeyW", "PadUp", "StickUp"] }, own: { fastWalk: true } });
   assert.deepEqual(errors, []);
   await page.close();
 }
@@ -2419,18 +2449,23 @@ async function playsByProgram() {
     }
     // The menu, with the chest that was opened.
     await call("press", { keys: ["cancel"] });
-    assert.deepEqual((await call("look")).menu.items.map(({ button, on }) => [button, on]), [["Go on", true], ["What I found", true], ["Keys", true], ["Map", false]]);
+    assert.deepEqual((await call("look")).menu.items.map(({ button, on }) => [button, on]), [["Go on", true], ["What I found", true], ["Options", true], ["Map", false]]);
     assert.equal((await call("choose", { item: "What I found" })).ok, true);
     const { menu, buttons } = await call("look");
     assert.deepEqual([menu.items.map(({ button }) => button), buttons.length], [["A shell", "Back"], 2]);
     await shot("menu");
     await call("choose", { item: "Back" });
     // A program can choose a key as well.
-    await call("choose", { item: "Keys" });
-    await call("choose", { item: "use: PadSouth" });
+    await call("choose", { item: "Options" });
+    await call("choose", { item: "Water 100%" });
+    await call("press", { keys: ["left"] });
+    assert.equal((await call("look")).menu.items[0].button, "Water 95%");
+    await call("choose", { item: "Controls" });
+    await call("choose", { item: "Use, talk: + (Keyboard)" });
     assert.equal((await call("look")).asksForKey, true);
     assert.equal((await call("press", { keys: ["KeyK"] })).ok, true);
     assert.deepEqual(await page.evaluate(() => window.room.world.keyMap.usedBy("KeyK")), ["use"]);
+    await call("choose", { item: "Back" });
     await call("choose", { item: "Back" });
     await call("choose", { item: "Go on" });
     assert.equal((await call("state")).keys, "player");
