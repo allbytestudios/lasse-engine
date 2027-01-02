@@ -4,10 +4,13 @@ import { Emitter, GameLoop, gamepads, KeyInput, KeyMap, PointerInput, type KeyBi
 import { createRenderer, type FramePicture, type RendererOptions } from "@lasse-engine/render";
 import { ButtonKeys } from "./button-keys";
 import { defaultKeys } from "./default-keys";
+import type { NodeFile } from "./files";
 import { Hands } from "./hands";
 import { framesIn } from "./needs";
 import type { CellOf } from "./inspect";
 import type { Recording } from "./recording";
+import { touchFor, type TouchFile } from "./touch";
+import { TouchPads } from "./touch-pads";
 import { TalkBox } from "./talk-box";
 import { World, type WorldOptions } from "./world";
 
@@ -38,6 +41,10 @@ export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "point
   /** What the picture is and how to play, for people who can't see it. */
   label: string;
   keys?: KeyBindings<string>;
+  /** What is on a touch screen for the thumbs. Without it, a game in which someone walks has a stick, and buttons for `use` and `cancel`. `false` is nothing. */
+  touch?: TouchFile | false;
+  /** What the player chose about it: `world.touch.chosen` from another time. */
+  chosenTouch?: unknown;
   /** What the player chose in place of them: `world.keyMap.chosen` from another time. */
   chosenKeys?: unknown;
   /** Whether a right-click on the game opens the browser's own menu. Without this it does, unless `keys` uses `MouseRight`. */
@@ -53,7 +60,7 @@ export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "point
 }
 
 /** Opens a game on a page and starts it. The keys work while the page has the focus. */
-export async function showGame(host: HTMLElement, { images, sounds = {}, fonts = {}, screen, label, keys: bindings = defaultKeys, chosenKeys, browserMenu, background = false, onLost, onError, replay, ...options }: GameOptions): Promise<GameView> {
+export async function showGame(host: HTMLElement, { images, sounds = {}, fonts = {}, screen, label, keys: bindings = defaultKeys, chosenKeys, touch, chosenTouch, browserMenu, background = false, onLost, onError, replay, ...options }: GameOptions): Promise<GameView> {
   // Pixel art is kept at its own size, so that its pixels can be enlarged without blurring them.
   const sharp = new Set(Object.values(options.project.sheets).filter(({ smooth }) => !(smooth ?? !screen.pixelArt)).map(({ image }) => image));
   // Only a drawing in lines gets sharper when it is loaded larger.
@@ -65,13 +72,16 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
   // Taps are only known once there is a picture, which needs the world first.
   const taps = new Emitter<{ tap: Point; point: Point | undefined }>();
   const hands = new Hands(keys.actions, { keys: { isDown: (action) => keys.isDown(action as never), on: (what, listener) => keys.on(what, listener), codes: keys }, taps, points: taps });
-  let renderer, box: TalkBox | undefined, buttons: ButtonKeys | undefined;
+  let renderer, pads: TouchPads | undefined, box: TalkBox | undefined, buttons: ButtonKeys | undefined;
   // A game without its font still works, with a usual one.
   const letters = Object.entries(fonts).map(([name, { url, features }]) => new FontFace(name, `url(${JSON.stringify(url)})`, features === undefined ? {} : { featureSettings: features }));
   const noLetters = () => { for (const font of letters) document.fonts.delete(font); };
+  const walks = (node: NodeFile): boolean => (node.scripts?.Walk !== undefined && node.scripts.Walk.player !== false) || (node.children ?? []).some(walks);
   try {
+    const places = touchFor(touch, keys.actions, Object.values(options.project.scenes).some(walks));
     await Promise.all(letters.map((font) => font.load().then(() => document.fonts.add(font), reportError)));
     const world = await (replay ? World.replay({ ...options, keys: hands.keys, taps: hands.taps, points: hands.points }, replay) : World.open({ ...options, keys: hands.keys, taps: hands.taps, points: hands.points, screen }));
+    world.touch.choose(chosenTouch);
     renderer = await createRenderer(screen);
     const { canvas } = renderer;
     canvas.setAttribute("role", "img");
@@ -186,6 +196,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
         dark = over;
         box?.draw();
         buttons?.draw();
+        pads?.draw(hands.holder === "person" && keys.device === "touch" && world.touch.controls);
         audio.setPaused(loop.paused);
         audio.setLoops(world.sound.around.map(({ by, sound, volume, side }) => ({ key: by, name: fileOf(sound), volume, side, group: groupOf(sound), speed: speedOf(sound) })));
       }),
@@ -200,10 +211,10 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
     playMusic();
     world.sound.on("music", playMusic);
     world.sound.on("play", ({ sound, volume, side, wait = 0 }) => audio.play(fileOf(sound), volume, { side, wait, group: groupOf(sound), speed: speedOf(sound) }));
-    // Browsers only allow sound once someone has done something.
+    // Browsers only allow sound once someone has done something. A finger has only done something when it is lifted.
     const unlock = () => audio.unlock();
     const hidden = () => { if (!loop.background) audio.setPaused(document.hidden || loop.paused); };
-    for (const what of ["pointerdown", "keydown"] as const) window.addEventListener(what, unlock);
+    for (const what of ["pointerdown", "pointerup", "keydown"] as const) window.addEventListener(what, unlock);
     document.addEventListener("visibilitychange", hidden);
     host.append(canvas);
     box = new TalkBox(canvas, world, (image) => images[image] && urlOf(images[image]), world.project.talk ?? {});
@@ -214,6 +225,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       const button = world.buttonAt(at), on = button ? undefined : world.squareAt(at);
       canvas.style.cursor = button?.enabled || (on && on.grid.canChoose(on.square)) ? "pointer" : "";
     });
+    if (places) pads = new TouchPads(host, canvas, screen.width / screen.height, places, keys, world.touch);
     loop.start();
     return {
       world, loop, audio, hands, canvas,
@@ -228,7 +240,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       destroy() {
         closed = true;
         loop.stop();
-        for (const what of ["pointerdown", "keydown"] as const) window.removeEventListener(what, unlock);
+        for (const what of ["pointerdown", "pointerup", "keydown"] as const) window.removeEventListener(what, unlock);
         document.removeEventListener("visibilitychange", hidden);
         window.removeEventListener("gamepadconnected", padComes);
         audio.destroy();
@@ -236,6 +248,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
         pointer?.destroy();
         box?.destroy();
         buttons?.destroy();
+        pads?.destroy();
         noLetters();
         drawn.destroy();
       },

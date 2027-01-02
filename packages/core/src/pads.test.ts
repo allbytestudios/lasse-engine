@@ -67,3 +67,28 @@ it("keeps what was chosen as plain data, and leaves out what doesn't fit", () =>
   expect(next.chosen).toEqual({});
   expect(new KeyMap(map.usual, null).chosen).toEqual({});
 });
+
+it("holds what fingers are on, several at once, and lets go like keys", () => {
+  const { keys, heard, send } = setup(), down = () => ["left", "right", "use"].filter((action) => keys.isDown(action));
+  keys.touch("a", ["left"]);
+  keys.touch("b", ["use"]);
+  keys.touch("a", ["left"], { moves: true });
+  expect([heard, down(), keys.device]).toEqual([["left", "use"], ["left", "use"], "touch"]);
+  // Sliding to the other side presses that one, and the other finger stays.
+  keys.touch("a", ["right"], { moves: true });
+  expect([heard, down()]).toEqual([["left", "use", "right"], ["right", "use"]]);
+  keys.touch("b", [], { lifted: true });
+  expect(down()).toEqual(["right"]);
+  // Leaving the page lets go. A finger that is still there has to be lifted first.
+  send("blur", {});
+  keys.touch("a", ["left"], { moves: true });
+  expect([heard.length, down()]).toEqual([3, []]);
+  keys.touch("a", [], { lifted: true });
+  keys.touch("a", ["left"]);
+  expect([heard.length, down()]).toEqual([4, ["left"]]);
+  // The browser forgot to say that it was lifted.
+  send("touchend", { touches: [{}] });
+  expect(down()).toEqual(["left"]);
+  send("touchend", { touches: [] });
+  expect(down()).toEqual([]);
+});

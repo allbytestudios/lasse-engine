@@ -15,6 +15,9 @@
     { "id": "jump-script", "title": "jump.ts", "path": "board/jump.ts" },
     { "id": "march", "title": "March", "path": "board/march.scene" },
     { "id": "march-script", "title": "march.ts", "path": "board/march.ts" },
+    { "id": "catch", "title": "Catch", "path": "run/catch.scene" },
+    { "id": "runner", "title": "runner.ts", "path": "run/runner.ts" },
+    { "id": "run-game", "title": "run/game.json", "path": "run/game.json" },
     { "id": "game", "title": "game.json", "path": "game.json" }
   ]
 }

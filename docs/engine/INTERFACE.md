@@ -109,6 +109,29 @@ this.nextKey((code) => {
 - In a test, `play.pressCode("KeyK")` presses a key by its own name. For a program, `look().asksForKey` says that the game waits for one, and `press` takes its name then.
 - The example is "Keys" in the menu at `#room` in the playground (`room/pause.ts`).
 
+## Touch screens
+
+On a touch screen a game has controls for two thumbs, beside or below the picture, which they never cover. They show while `world.device` is `"touch"`, and go when a key, a mouse or a gamepad is used. A script asks for actions as always: `world.keys.isDown("left")` and the press events work the same for a key, a gamepad and a thumb. Recordings and programs only know the actions too.
+
+A game in which the player walks has a stick, **Use** and **Back** by itself. Others say what they want, in `game.json` or for `showGame`:
+
+```json
+"touch": { "move": ["left", "right"], "buttons": [{ "does": "jump", "text": "Jump" }] }
+```
+
+- `move` is two actions beside each other (left, right), or four (left, right, up, down) for a stick. Sliding goes from one to the other without lifting.
+- Each button holds its action for as long as a finger is on it. `"touch": false` shows nothing.
+- Everything is let go when the page loses the focus, and under a menu or during a conversation nothing counts as held, as with keys.
+
+| In a script | What it does |
+|---|---|
+| `world.touch.useful("jump", false)` | The button is pale, because it has nothing to do right now. It can be pressed all the same. Each room begins with everything useful |
+| `world.touch.controls = false` | The player would rather touch the game itself, so the controls go |
+| `world.touch.swapped = true` | Moving is on the right, for the other hand |
+| `world.touch.chosen` | What the player chose of the last two, as plain data to keep. Give it to `showGame` as `chosenTouch` next time |
+
+The examples are `run/catch.scene` at `#play`, and `#room`. The code is `touch.ts` and `touch-pads.ts`. Not yet: walking to where someone taps, and a ready-made page for choosing keys and touch.
+
 ## Boards
 
 A `Grid` is a board of squares, in `packages/world/src/board.ts`. The example is `board/jump.scene` at `#play` in the playground. A square is `[column, row]`, counted from 0 at the upper left, and y goes down as everywhere.

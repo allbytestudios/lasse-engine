@@ -62,11 +62,11 @@ function partsOf(files: Iterable<[string, Exports]>) {
 
 async function run({ build, scene, settings, title }: ToFrame & { type: "run" }): Promise<void> {
   ({ folder, scenes } = build);
-  const { start: _, images = {}, recordings = {}, screen = { width: 800, height: 600, background: "#10151f" }, keys, sheets = {}, ...project } = build.game;
+  const { start: _, images = {}, recordings = {}, screen = { width: 800, height: 600, background: "#10151f" }, keys, touch, sheets = {}, ...project } = build.game;
   const parts = partsOf(await modules.load(build.scripts));
   document.documentElement.style.setProperty("--ratio", String(screen.width / screen.height));
   view = await world.showGame(document.body, {
-    project: { ...project, sheets, scenes: build.scenes }, images, sounds: recordings, screen, label: title, start: scene, settings, ...parts, ...(keys && { keys }),
+    project: { ...project, sheets, scenes: build.scenes }, images, sounds: recordings, screen, label: title, start: scene, settings, ...parts, ...(keys && { keys }), ...(touch !== undefined && { touch }),
     // It goes on behind another tab of the project. While nobody can see the browser's own tab, it stands still.
     background: !document.hidden, onError: fail,
   });

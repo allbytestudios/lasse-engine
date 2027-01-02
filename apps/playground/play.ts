@@ -14,9 +14,12 @@ import fight from "./play/fight.ts?raw";
 import game from "./play/game.json?raw";
 import list from "./play/project.json";
 import notes from "./play/notes.jnote?raw";
+import catchScene from "./play/run/catch.scene?raw";
+import runGame from "./play/run/game.json?raw";
+import runner from "./play/run/runner.ts?raw";
 import rules from "./play/rules.ts?raw";
 
-const texts: Record<string, string> = { "notes.jnote": notes, "rules.ts": rules, "fight.ts": fight, "duel.scene": duel, "duel.ts": duelScript, "field.scene": field, "animals/bear.scene": bear, "board/jump.scene": jump, "board/jump.ts": jumpScript, "board/march.scene": march, "board/march.ts": marchScript, "game.json": game };
+const texts: Record<string, string> = { "notes.jnote": notes, "rules.ts": rules, "fight.ts": fight, "duel.scene": duel, "duel.ts": duelScript, "field.scene": field, "animals/bear.scene": bear, "board/jump.scene": jump, "board/jump.ts": jumpScript, "board/march.scene": march, "board/march.ts": marchScript, "run/game.json": runGame, "run/catch.scene": catchScene, "run/runner.ts": runner, "game.json": game };
 
 export async function mountPlay(page: HTMLElement): Promise<{ destroy(): void }> {
   const project = readProject(list), paths = placesIn(project).flatMap(({ file: { path } }) => path ?? []);

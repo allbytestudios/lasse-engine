@@ -6,7 +6,7 @@ import type { GameOptions, NodeFile, ProjectFile } from "@lasse-engine/world";
 export const endings = { code: ".ts", scene: ".scene", settings: "game.json" } as const;
 
 /** What a `game.json` can have: everything of a project except its scenes, which have their own files. All of it can be left out. */
-export interface GameFile extends Partial<Omit<ProjectFile, "scenes">>, Partial<Pick<GameOptions, "images" | "screen" | "keys">> {
+export interface GameFile extends Partial<Omit<ProjectFile, "scenes">>, Partial<Pick<GameOptions, "images" | "screen" | "keys" | "touch">> {
   /** The sounds themselves. `sounds` gives them their names and says how loud they are, as in every project. */
   recordings?: NonNullable<GameOptions["sounds"]>;
   /** The scene that Run starts when none was chosen yet. */

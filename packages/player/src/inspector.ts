@@ -21,7 +21,7 @@ export class Inspector {
     const { cover, marks: [back, front] } = this, { width, height } = view.world.screen;
     cover.setAttribute("viewBox", `0 0 ${width} ${height}`);
     cover.setAttribute("aria-hidden", "true");
-    Object.assign(cover.style, { position: "fixed", inset: "0", width: "100%", height: "100%", pointerEvents: "none" });
+    Object.assign(cover.style, { position: "fixed", pointerEvents: "none" });
     // Two lines on top of each other can be seen on any picture.
     for (const [path, color, size] of [[back, "#10151f", "5"], [front, "#ffd166", "2"]] as const) {
       for (const [name, value] of Object.entries({ fill: "none", stroke: color, "stroke-width": size, "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round" })) path.setAttribute(name, value);
@@ -59,6 +59,9 @@ export class Inspector {
     document.body.append(this.cover);
     this.timer = setInterval(() => this.look(), LOOK);
     const draw = () => {
+      // The picture is smaller while there are controls for the thumbs beside it.
+      const { left, top, width, height } = this.view.canvas.getBoundingClientRect();
+      Object.assign(this.cover.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
       this.mark();
       this.frame = requestAnimationFrame(draw);
     };
@@ -90,8 +93,8 @@ export class Inspector {
 
   /** Clicking the same place again goes on to what is behind. */
   private pickAt(x: number, y: number): void {
-    const { world, cellOf } = this.view, { width, height } = world.screen, size = Math.min(innerWidth / width, innerHeight / height);
-    const found = nodesAt(world, { x: (x - innerWidth / 2) / size + width / 2, y: (y - innerHeight / 2) / size + height / 2 }, cellOf);
+    const { world, cellOf, canvas } = this.view, { width, height } = world.screen, box = canvas.getBoundingClientRect(), size = Math.min(box.width / width, box.height / height);
+    const found = nodesAt(world, { x: (x - box.left - box.width / 2) / size + width / 2, y: (y - box.top - box.height / 2) / size + height / 2 }, cellOf);
     const next = found[(this.chosen ? found.indexOf(this.chosen) + 1 : 0) % found.length];
     if (!next) return;
     this.chosen = next;

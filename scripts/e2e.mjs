@@ -64,8 +64,8 @@ async function settled(locator) {
 const pagesOfPart = new AsyncLocalStorage();
 
 /** Opens the playground in its own page, with helpers for using it. */
-async function open({ wasm = false, relay = undefined } = {}) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+async function open({ wasm = false, relay = undefined, phone = false } = {}) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: phone });
   pagesOfPart.getStore()?.push(page);
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
@@ -2063,6 +2063,121 @@ async function choosesKeys() {
   await page.close();
 }
 
+/** Two thumbs on a touch screen: a stick in the room, and a pad with two halves in a project. */
+async function playsWithThumbs() {
+  const { page, errors, shot } = await open({ wasm: true, phone: true });
+  const cdp = await page.context().newCDPSession(page), fingers = new Map();
+  /** Puts fingers down, moves them, and lifts those without a place. */
+  const touch = async (now) => {
+    const isNew = Object.keys(now).some((id) => now[id] && !fingers.has(id)), isGone = Object.values(now).some((at) => !at);
+    // For a lift, Edge wants to know which fingers were lifted, and otherwise all that are down.
+    const gone = [...fingers].filter(([id]) => id in now && !now[id]);
+    for (const [id, at] of Object.entries(now)) at ? fingers.set(id, at) : fingers.delete(id);
+    await cdp.send("Input.dispatchTouchEvent", { type: isNew ? "touchStart" : isGone ? "touchEnd" : "touchMove", touchPoints: (isGone ? gone : [...fingers]).map(([id, [x, y]]) => ({ x, y, id: Number(id) })) });
+  };
+  const inside = (box, x, y) => [box.x + box.width * x, box.y + box.height * y], overlap = (a, b) => a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1;
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto(`${SITE}/#room`);
+  await page.waitForFunction(() => window.room?.loaded);
+  const picture = page.locator("canvas"), pads = page.locator(".game-touch"), stick = pads.locator("> div").first().locator("> div"), use = pads.getByText("Use", { exact: true });
+  await page.evaluate(() => { window.touchDown = () => ["left", "right", "up", "down", "use"].filter((action) => window.room.world.keys.isDown(action)).join(" "); });
+  const isDown = (wanted) => page.waitForFunction((wanted) => window.touchDown() === wanted, wanted).catch(async () => assert.equal(await page.evaluate(() => window.touchDown()), wanted));
+  // A tap shows them, if they weren't there yet.
+  const first = await settled(picture);
+  await touch({ 1: inside(first, 0.9, 0.95) });
+  await touch({ 1: undefined });
+  await pads.waitFor();
+  const [whole, left, right] = [await settled(picture), await settled(stick), await settled(use)];
+  assert.ok(!overlap(whole, left) && !overlap(whole, right) && !overlap(left, right), JSON.stringify([whole, left, right]));
+  assert.ok(Math.abs(whole.width / whole.height - 4 / 3) < 0.02, "the picture keeps its form");
+  assert.ok(left.y + left.height <= 701 && left.width > 90, JSON.stringify(left));
+  await shot("thumbs-room");
+  // Walking, sliding to another direction, and using something with the other thumb meanwhile.
+  await touch({ 1: inside(left, 0.9, 0.5) });
+  await isDown("right");
+  await touch({ 2: inside(right, 0.5, 0.5) });
+  await isDown("right use");
+  await touch({ 1: inside(left, 0.5, 1.4) });
+  await isDown("down use");
+  await touch({ 2: undefined });
+  await isDown("down");
+  await touch({ 1: undefined });
+  await isDown("");
+  // Leaving the page lets go, and the same finger doesn't begin again.
+  await touch({ 1: inside(left, 0.9, 0.5) });
+  await isDown("right");
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await touch({ 1: inside(left, 0.95, 0.5) });
+  await isDown("");
+  await touch({ 1: undefined });
+  // Someone who would rather touch the game itself has the whole screen for it.
+  await page.evaluate(() => { window.room.world.touch.controls = false; });
+  await pads.waitFor({ state: "hidden" });
+  await page.evaluate(() => { window.room.world.touch.controls = true; });
+  await pads.waitFor();
+  // For the other hand, and sideways.
+  await page.evaluate(() => { window.room.world.touch.swapped = true; });
+  assert.ok((await settled(stick)).x > (await settled(use)).x);
+  await page.evaluate(() => { window.room.world.touch.swapped = false; });
+  await page.setViewportSize({ width: 740, height: 360 });
+  const sideways = [await settled(picture), await settled(stick), await settled(use)];
+  assert.ok(sideways[1].x + sideways[1].width <= sideways[0].x + 1 && sideways[2].x >= sideways[0].x + sideways[0].width - 1, JSON.stringify(sideways));
+  await shot("thumbs-sideways");
+  // A key takes them away, and the picture is as large as before.
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.keyboard.press("KeyQ");
+  await pads.waitFor({ state: "hidden" });
+  assert.deepEqual(await settled(picture), first);
+
+  // In a project, as game.json says.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${SITE}/#play`);
+  await page.getByRole("tab", { name: "rules.ts", exact: true }).waitFor();
+  const files = page.getByRole("navigation", { name: "Files" });
+  await files.getByRole("button", { name: "run", exact: true }).click();
+  await files.getByRole("button", { name: "catch.scene", exact: true }).click();
+  const panel = page.getByRole("tabpanel", { name: "catch.scene", exact: true });
+  await panel.getByRole("button", { name: "Run", exact: true }).click();
+  await panel.getByText(/catch · build 1/).waitFor();
+  const frame = panel.frameLocator("iframe:not([data-starting]):not([data-closing])"), jump = frame.locator(".game-touch").getByText("Jump", { exact: true });
+  await page.setViewportSize({ width: 390, height: 700 });
+  // The fingers of the test tool stop at the edge of a closed frame, unlike real ones. So here they are made inside it.
+  const finger = (id, type, x, y) => frame.locator("body").evaluate((_, [id, type, x, y]) => {
+    window.fingers ??= new Map();
+    Object.assign(Element.prototype, { setPointerCapture(id) { window.fingers.set(id, this); }, hasPointerCapture(id) { return window.fingers.get(id) === this; } });
+    const on = window.fingers.get(id) ?? document.elementFromPoint(x, y);
+    on.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", button: type === "pointermove" ? -1 : 0, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    if (type === "pointerup") window.fingers.delete(id);
+  }, [id, type, x, y]);
+  await finger(1, "pointerdown", 100, 100);
+  await finger(1, "pointerup", 100, 100);
+  await jump.waitFor();
+  const run = await settled(frame.locator(".game-touch > div").first().locator("> div")), button = await settled(jump), small = await settled(frame.locator("canvas"));
+  assert.ok(!overlap(small, run) && !overlap(small, button) && !overlap(run, button), JSON.stringify([small, run, button]));
+  assert.ok(Math.abs(small.width / small.height - 1.5) < 0.02, JSON.stringify(small));
+  // Running gets the fox to the patch, where the button lights up. Places in the frame are counted from its own corner.
+  const pane = await panel.locator("iframe:not([data-starting]):not([data-closing])").boundingBox(), at = (box, x, y) => { const [left, top] = inside(box, x, y); return [left - pane.x, top - pane.y]; };
+  const now = () => jump.evaluate((node) => `${node.style.opacity} ${node.style.color}`), pale = "0.4 rgb(255, 255, 255)", lit = "1 rgb(255, 255, 255)";
+  const becomes = async (wanted) => { for (let i = 0; i < 60 && (await now()) !== wanted; i++) await page.waitForTimeout(30); assert.equal(await now(), wanted); };
+  await becomes(pale);
+  await finger(1, "pointerdown", ...at(run, 0.8, 0.5));
+  await becomes(lit);
+  await finger(1, "pointerup", ...at(run, 0.8, 0.5));
+  await finger(2, "pointerdown", ...at(button, 0.5, 0.5));
+  await becomes("1 rgb(255, 209, 102)");
+  await shot("thumbs-project");
+  // The other thumb slides back beyond the patch, while this one still holds its button.
+  await finger(1, "pointerdown", ...at(run, 0.8, 0.5));
+  await finger(1, "pointermove", ...at(run, 0.2, 0.5));
+  await page.waitForTimeout(900);
+  await finger(2, "pointerup", ...at(button, 0.5, 0.5));
+  await becomes(pale);
+  await finger(1, "pointerup", ...at(run, 0.2, 0.5));
+  assert.equal(await panel.getByText("stands still").count(), 0);
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 /** The sounds of an animation are placed with sliders, heard at their time, and saved in a file. */
 async function placesSounds() {
   const folder = await mkdtemp(join(tmpdir(), "lasse-sounds-")), file = join(folder, "animations.json"), port = PORT + 4000, relay = `http://127.0.0.1:${port}`;
@@ -2456,7 +2571,7 @@ async function changesAGame() {
   // Any scene runs alone from its own file, with the same code. It opens beside the code, where the keys were last.
   // The list shows the real names, in folders that open.
   const files = page.getByRole("navigation", { name: "Files" });
-  assert.deepEqual((await files.getByRole("listitem").filter({ visible: true }).allInnerTexts()).map((text) => text.trim()), ["animals", "board", "duel.scene", "duel.ts", "field.scene", "fight.ts", "game.json", "notes.jnote", "rules.ts"]);
+  assert.deepEqual((await files.getByRole("listitem").filter({ visible: true }).allInnerTexts()).map((text) => text.trim()), ["animals", "board", "run", "duel.scene", "duel.ts", "field.scene", "fight.ts", "game.json", "notes.jnote", "rules.ts"]);
   await files.getByRole("button", { name: "animals" }).click();
   await files.getByRole("button", { name: "bear.scene" }).click();
   const bear = panel("bear.scene");
@@ -2841,10 +2956,10 @@ async function looksAtNodes() {
   assert.equal(await value("left").inputValue(), "20");
   await frame.getByRole("button", { name: "Attack" }).click({ force: true });
   await page.waitForFunction(() => [...document.querySelectorAll(".ws-values label")].some((label) => label.textContent === "left" && label.querySelector("input").value !== "20"));
-  // Choosing in the picture isn't playing.
+  // Choosing in the picture isn't playing. What is clicked lies exactly over the picture.
   const left = await value("left").inputValue(), box = await settled(picture);
   await panel.getByRole("button", { name: "Choose in the picture" }).click();
-  await frame.locator("svg").click({ position: { x: box.x - (await panel.locator(".ws-stage iframe").last().boundingBox()).x + box.width * (1 / 2 - 80 / 640), y: box.y - (await panel.locator(".ws-stage iframe").last().boundingBox()).y + box.height / 2 + (130 / 640) * box.width } });
+  await frame.locator("svg").click({ position: { x: box.width * (1 / 2 - 80 / 640), y: box.height / 2 + (130 / 640) * box.width } });
   await panel.getByRole("group", { name: "Values of attack" }).waitFor();
   assert.equal(await item("attack Button").getAttribute("aria-selected"), "true");
   await item(/^duel/).click();
@@ -3470,7 +3585,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [playsByProgram, placesSounds, choosesKeys, looksAtNodes, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
+  const parts = [playsByProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

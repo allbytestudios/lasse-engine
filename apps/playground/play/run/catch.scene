@@ -1,0 +1,9 @@
+{
+  "scripts": { "Runner": {} },
+  "children": [
+    { "kind": "Box", "name": "ground", "y": 130, "width": 480, "height": 60, "background": "#5f8f52" },
+    { "kind": "Box", "name": "patch", "x": 120, "y": 104, "width": 120, "height": 8, "background": "#ffd166" },
+    { "kind": "Sprite", "name": "fox", "sheet": "fox", "y": 75 },
+    { "kind": "Text", "name": "count", "text": "Jump on the yellow patch.", "y": -130 }
+  ]
+}

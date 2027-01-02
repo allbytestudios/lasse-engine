@@ -17,6 +17,7 @@ import { CueTrack, readCues, type Cued, type CueHeard } from "./cues";
 import { usualFor } from "./default-keys";
 import { Script, type AnyScript, type Scripts } from "./script";
 import { Button, covers, Drawn, outOf, within, type Piece, type Placed } from "./interface";
+import { Touch } from "./touch";
 import { lookOf, plain, type Change as FromOutside, type Plain, type Recording } from "./recording";
 import { readSaved, type Place, type Saved } from "./saves";
 import { Offers, type Offer } from "./offers";
@@ -122,6 +123,8 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   readonly keys: Keys;
   /** Which keys and buttons do what. A script can change it while the game runs. */
   readonly keyMap: KeyMap;
+  /** How the controls on a touch screen look. */
+  readonly touch = new Touch();
   /** What the player used last, to show the right pictures of keys or buttons. */
   get device(): Device { return this.controls.device; }
   /** Whether a script waits for the next key: see `Script.nextKey`. */
@@ -724,6 +727,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     }
     this.top = top;
     old.remove();
+    this.touch.begin();
     this.current = scene;
     this.setStage();
     this.startMusic();

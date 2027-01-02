@@ -14,7 +14,9 @@ export const walkingKeys = {
 } as const satisfies KeyBindings<string>;
 
 /** A key let go in another window, in another tab or while a menu is open sends no `keyup` here, and would stay held for good. */
-const LEAVING = ["blur", "contextmenu", "visibilitychange"];
+const LEAVING = ["blur", "contextmenu", "visibilitychange", "pagehide"];
+/** Some phones forget to say that a finger was lifted. When the last one leaves the screen, none can be left. */
+const LIFTING = ["touchend", "touchcancel"];
 const POINTING = ["pointerdown", "pointermove"];
 const BUTTONS = ["MouseLeft", "MouseMiddle", "MouseRight"];
 
@@ -23,6 +25,8 @@ export class KeyInput<Action extends string> extends Emitter<{ press: Action; /*
   private readonly held = new Set<string>();
   /** What is held on the gamepads, also when it does nothing. */
   private pads: ReadonlySet<string> = new Set();
+  /** What each finger on the controls of a touch screen holds. */
+  private readonly fingers = new Map<string, readonly string[]>();
   private picture?: EventTarget;
   private browserMenu: boolean | undefined;
   /** While it is, keys and buttons do nothing but say their `code`, for a player who chooses one. The mouse goes on as always. */
@@ -42,6 +46,7 @@ export class KeyInput<Action extends string> extends Emitter<{ press: Action; /*
     target.addEventListener("mouseup", this.onButtonUp);
     for (const what of POINTING) target.addEventListener(what, this.onPointer);
     for (const what of LEAVING) target.addEventListener(what, this.onLeaving);
+    for (const what of LIFTING) target.addEventListener(what, this.onLifted);
   }
 
   /** Everything that has a key. */
@@ -49,7 +54,7 @@ export class KeyInput<Action extends string> extends Emitter<{ press: Action; /*
 
   isDown(action: Action): boolean {
     // A script can ask for something that this game has no key for.
-    return this.map.codes(action).some((code) => this.held.has(code));
+    return this.map.codes(action).some((code) => this.held.has(code)) || [...this.fingers.values()].some((actions) => actions.includes(action));
   }
 
   /**
@@ -71,8 +76,21 @@ export class KeyInput<Action extends string> extends Emitter<{ press: Action; /*
     if (hasFocus) for (const code of now) if (!before.has(code)) this.goesDown(code);
   }
 
+  /** A finger holds these actions from now on. With `moves` it is one that was there already, so one that was let go by leaving the page stays so until it is lifted. Without actions it is in the middle. */
+  touch(finger: string, actions: readonly string[], { moves = false, lifted = false }: { moves?: boolean; lifted?: boolean } = {}): void {
+    const before = this.fingers.get(finger);
+    if (lifted) return void this.fingers.delete(finger);
+    if (this.catching || (moves && !before)) return;
+    this.device = "touch";
+    this.fingers.set(finger, actions);
+    for (const action of actions) if (!before?.includes(action)) this.emit("press", action as Action);
+  }
+
   /** Lets go of everything. */
-  readonly release = (): void => this.held.clear();
+  readonly release = (): void => {
+    this.held.clear();
+    this.fingers.clear();
+  };
 
   destroy(): void {
     this.target.removeEventListener("keydown", this.onDown);
@@ -80,6 +98,7 @@ export class KeyInput<Action extends string> extends Emitter<{ press: Action; /*
     this.target.removeEventListener("mouseup", this.onButtonUp);
     for (const what of POINTING) this.target.removeEventListener(what, this.onPointer);
     for (const what of LEAVING) this.target.removeEventListener(what, this.onLeaving);
+    for (const what of LIFTING) this.target.removeEventListener(what, this.onLifted);
     this.picture?.removeEventListener("mousedown", this.onButtonDown);
     this.picture?.removeEventListener("contextmenu", this.onMenu);
     this.release();
@@ -112,8 +131,13 @@ export class KeyInput<Action extends string> extends Emitter<{ press: Action; /*
     if (code === undefined || !this.uses(code)) return;
     // Otherwise the page starts to scroll along with the mouse. The other buttons also give the page the focus, so they keep what they do.
     if (code === "MouseMiddle") event.preventDefault();
+    const { device } = this;
     this.goesDown(code);
+    // After a tap, the browser also tells of a mouse that isn't there.
+    if (device === "touch") this.device = device;
   };
+
+  private readonly onLifted = (event: Event): void => { if ((event as TouchEvent).touches.length === 0) this.fingers.clear(); };
 
   private readonly onButtonUp = (event: Event): void => void this.held.delete(BUTTONS[(event as MouseEvent).button] ?? "");
 

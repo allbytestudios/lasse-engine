@@ -1,0 +1,10 @@
+{
+  "start": "catch",
+  "screen": { "width": 480, "height": 320, "background": "#24405c" },
+  "keys": { "left": ["ArrowLeft", "KeyA"], "right": ["ArrowRight", "KeyD"], "jump": ["Space", "ArrowUp"] },
+  "touch": { "move": ["left", "right"], "buttons": [{ "does": "jump", "text": "Jump" }] },
+  "images": {
+    "fox": { "svg": "<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'><path d='M4 2l14 12h14L46 2v24L25 48 4 26z' fill='#e0763a'/><path d='M12 30l13 18 13-18-13 8z' fill='#fff'/><circle cx='17' cy='24' r='3'/><circle cx='33' cy='24' r='3'/></svg>" }
+  },
+  "sheets": { "fox": { "image": "fox" } }
+}
