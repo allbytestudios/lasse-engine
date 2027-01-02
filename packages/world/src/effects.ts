@@ -232,7 +232,7 @@ export function readEffects(files: Readonly<Record<string, EffectFile>>): Record
       own: (): Own => {
         only(values, ["kind", "code", "values", "pictures", "room", "moves", "amount", "clock"], where);
         const checkName = (key: string, at: string) => {
-          if (!/^[a-z][a-zA-Z\d]*$/.test(key) || /^(time|amount|place|effect|pictureAt|onePoint|onePixel|texture|chance|cloudy|brightness|main|u[A-Z].*|v[A-Z].*|gl.*)$/.test(key)) throw new FileError(at, "its code can't use this name. It has to begin with a small letter, and can't be one that is there already");
+          if (!/^[a-z][a-zA-Z\d]*$/.test(key) || /^(time|amount|place|effect|pictureAt|onePoint|onePixel|texture|chance|cloudy|brightness|main|finalColor|engine[A-Z].*|u[A-Z].*|v[A-Z].*|gl.*)$/.test(key)) throw new FileError(at, "its code can't use this name. It has to begin with a small letter, and can't be one that is there already");
         };
         const given = Object.fromEntries(Object.entries(object(values.values ?? {}, `${where}, values`)).map(([key, value]) => {
           const at = `${where}, values, ${key}`;

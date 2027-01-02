@@ -72,22 +72,22 @@ float cloudy(vec2 at) {
   vec2 first = floor(at), part = at - first, soft = part * part * (3.0 - 2.0 * part);
   return mix(mix(chance(first), chance(first + vec2(1.0, 0.0)), soft.x), mix(chance(first + vec2(0.0, 1.0)), chance(first + 1.0), soft.x), soft.y);
 }
-float band(float from) { return 1.0 - smoothstep(0.0, 1.0, abs(from)); }
+float engineBand(float from) { return 1.0 - smoothstep(0.0, 1.0, abs(from)); }
 float brightness(vec3 color) { return dot(color, vec3(0.299, 0.587, 0.114)); }
 
-vec3 toHsv(vec3 color) {
+vec3 engineToHsv(vec3 color) {
   vec4 p = color.g < color.b ? vec4(color.bg, -1.0, 2.0 / 3.0) : vec4(color.gb, 0.0, -1.0 / 3.0);
   vec4 q = color.r < p.x ? vec4(p.xyw, color.r) : vec4(color.r, p.yzx);
   float range = q.x - min(q.w, q.y);
   return vec3(abs(q.z + (q.w - q.y) / (6.0 * range + 1e-6)), range / (q.x + 1e-6), q.x);
 }
-vec3 fromHsv(vec3 color) {
+vec3 engineFromHsv(vec3 color) {
   vec3 p = abs(fract(color.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
   return color.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), color.y);
 }
-vec3 recolored(vec3 before) {
-  vec3 hsv = toHsv(before), now = before;
-  if (uRecolor.x != 0.0) now = fromHsv(vec3(fract(hsv.x + uRecolor.x / 360.0), hsv.yz));
+vec3 engineRecolored(vec3 before) {
+  vec3 hsv = engineToHsv(before), now = before;
+  if (uRecolor.x != 0.0) now = engineFromHsv(vec3(fract(hsv.x + uRecolor.x / 360.0), hsv.yz));
   now = mix(vec3(brightness(now)), now, uRecolor.y) * uRecolor.z;
   now = mix(now, vec3(1.0), uRecolor.w) * uTintTo.rgb;
   float part = uTintTo.a;
@@ -99,7 +99,7 @@ vec3 recolored(vec3 before) {
   return clamp(mix(before, now, part), 0.0, 1.0);
 }
 /** Whether this point is still there. */
-bool isLeft() {
+bool engineIsLeft() {
   vec2 grid = uPieces.xy, at = vOwn * grid, piece = floor(at);
   bool dots = uGlow.a < 3.0;
   float from = mod(uGlow.a, 3.0), own = chance(piece + 5.0), high = dots ? vOwn.y : (piece.y + 0.5) / grid.y;
@@ -110,10 +110,10 @@ bool isLeft() {
 //OWN
 
 void main() {
-  if (uPieces.z > 0.0 && !isLeft()) discard;
+  if (uPieces.z > 0.0 && !engineIsLeft()) discard;
   vec4 color = texture(uTexture, vUv);
   if (uRoom > 1.0) color *= step(0.0, vOwn.x) * step(vOwn.x, 1.0) * step(0.0, vOwn.y) * step(vOwn.y, 1.0);
-  if (uTintTo.a > 0.0 && color.a > 0.0) color.rgb = recolored(color.rgb / color.a) * color.a;
+  if (uTintTo.a > 0.0 && color.a > 0.0) color.rgb = engineRecolored(color.rgb / color.a) * color.a;
   vec3 more = vec3(1.0);
   if (uStrength.x + uStrength.y + uBladesMore.x > 0.0) {
     float width = uBands.x, every = uBands.y;
@@ -129,13 +129,13 @@ void main() {
       vec3 own = color.rgb / max(color.a, 0.001), hue = own - brightness(own), wanted = uOnly.rgb - brightness(uOnly.rgb);
       strong *= smoothstep(0.6, 0.9, dot(hue, wanted) / max(length(hue) * length(wanted), 0.0001)) * smoothstep(0.02, 0.1, length(hue));
     }
-    float lit = strong * band((inside - middle) / half_), light = uStrength.x;
+    float lit = strong * engineBand((inside - middle) / half_), light = uStrength.x;
     if (uBladesMore.x > 0.0 && lit > 0.0) {
       float blade = cloudy(vec2(vPlace.x / uBlades.x - uBladesMore.z, vPlace.y / uBlades.y)) + (chance(floor(vPlace)) - 0.5) * uBladesMore.y;
       light += uBladesMore.x * smoothstep(uBlades.z, uBlades.z + max(uBlades.w, 0.001), blade);
     }
     more += uLightColor * light * lit;
-    more *= 1.0 - uStrength.y * strong * band((inside - middle + width) / half_);
+    more *= 1.0 - uStrength.y * strong * engineBand((inside - middle + width) / half_);
   }
   vec3 added = vec3(0.0);
   if (uDriftStrength.x + uDriftStrength.y > 0.0) {

@@ -2491,6 +2491,33 @@ async function playsByProgram() {
   }
 }
 
+/** Some browsers have no WebGL. The game goes on there, without painted effects. */
+async function playsWithoutWebgl() {
+  const { page, errors } = await open({ wasm: true });
+  await page.addInitScript(() => {
+    for (const kind of [HTMLCanvasElement, OffscreenCanvas]) {
+      const { getContext } = kind.prototype;
+      kind.prototype.getContext = function (name, ...rest) { return /webgl|webgpu/.test(name) ? null : getContext.call(this, name, ...rest); };
+    }
+    Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined });
+  });
+  // The page is open already, and only a new one gets this.
+  await page.goto("about:blank");
+  await page.goto(`${SITE}/#room`);
+  await page.waitForFunction(() => window.room?.world.ready);
+  assert.deepEqual(await page.evaluate(() => {
+    const { world, loop, picture, canvas } = window.room, { children: [player] } = world.root.find("things/player");
+    loop.advance(1);
+    const before = picture(), hasCard = canvas.getContext("2d") === null;
+    player.effects = ["sheen", "gone"];
+    player.effect("gone").amount = 1;
+    loop.advance(0.1);
+    return [hasCard, before.length > 20000, picture() !== before];
+  }), [false, true, true]);
+  assert.deepEqual(errors, []);
+  await page.context().close();
+}
+
 async function walksInARoom() {
   const { page, errors, shot } = await open({ wasm: true });
   await page.goto(`${SITE}/#room`);
@@ -3806,7 +3833,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [followsAFolder, showsTheStart, playsByProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
+  const parts = [followsAFolder, showsTheStart, playsByProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, playsWithoutWebgl, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

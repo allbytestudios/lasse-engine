@@ -1,7 +1,7 @@
 import { AssetLibrary, urlOf, type AssetManifest } from "@lasse-engine/assets";
 import { AudioPlayer } from "@lasse-engine/audio";
 import { Emitter, GameLoop, gamepads, KeyInput, KeyMap, PointerInput, type KeyBindings, type Point } from "@lasse-engine/core";
-import { createRenderer, type FramePicture, type RendererOptions } from "@lasse-engine/render";
+import { createRenderer, type Renderer, type FramePicture, type RendererOptions } from "@lasse-engine/render";
 import { ButtonKeys } from "./button-keys";
 import { defaultKeys } from "./default-keys";
 import { Hands } from "./hands";
@@ -72,7 +72,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
   // Taps are only known once there is a picture, which needs the world first.
   const taps = new Emitter<{ tap: Point; point: Point | undefined }>();
   const hands = new Hands(keys.actions, { keys: { isDown: (action) => keys.isDown(action as never), on: (what, listener) => keys.on(what, listener), codes: keys }, taps, points: taps });
-  let renderer, pads: TouchPads | undefined, box: TalkBox | undefined, buttons: ButtonKeys | undefined;
+  let renderer: Renderer | undefined, pads: TouchPads | undefined, box: TalkBox | undefined, buttons: ButtonKeys | undefined;
   // A game without its font still works, with a usual one.
   const letters = Object.entries(fonts).map(([name, { url, features }]) => new FontFace(name, `url(${JSON.stringify(url)})`, features === undefined ? {} : { featureSettings: features }));
   const noLetters = () => { for (const font of letters) document.fonts.delete(font); };
@@ -260,7 +260,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
         // Only right after drawing is there something to read.
         dark = "";
         loop.advance(0);
-        return canvas.toDataURL("image/png");
+        return drawn.picture();
       },
       get loaded() { return loaded; },
       cellOf: (sheet) => layer.cellOf(world.sheets.indexOf(sheet)),

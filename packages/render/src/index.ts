@@ -5,7 +5,7 @@ import { Copies, ENOUGH } from "./copies";
 import { goesOn, type Effect, type Worn } from "./looks";
 import { mistakeIn, Painted, paintOf, type OwnCode, type Wearing } from "./painted";
 import { leanOf, type Moment } from "./sway";
-import { Application, Container, Graphics, NineSliceSprite, Rectangle, Sprite, Text, Texture, type WebGLRenderer } from "pixi.js";
+import { Application, Container, Graphics, NineSliceSprite, Rectangle, RendererType, Sprite, Text, Texture, type WebGLRenderer } from "pixi.js";
 
 export type { Drift, Gusts } from "./gusts";
 export type { Effect, Worn } from "./looks";
@@ -86,6 +86,8 @@ export interface Renderer {
   line(style: { width: number; color: string }): Line;
   /** `onMissing` hears of a sheet without a picture that should be drawn. `pictureOf` gives the pictures of frames, as soon as they are there. `codes` are the game's own effects, in GLSL. */
   layer(sheets: readonly Sheet[], onMissing?: (sheet: number) => void, pictureOf?: (image: string) => FramePicture | undefined, codes?: Readonly<Record<string, string>>): Layer;
+  /** What is on the screen, as a PNG. Only right after `render`. */
+  picture(): string;
   /** What is wrong with the code of an effect, or nothing. */
   mistakeIn(code: OwnCode): string | undefined;
   /** One color over the whole screen, to let it go dark. */
@@ -107,6 +109,19 @@ function drawsWithoutCard(): boolean {
   return without;
 }
 
+/** Reads the points themselves: some browsers give a canvas of a graphics card upside down or with holes, when asked for its picture. */
+function pictureFrom(gl: WebGLRenderingContext): string {
+  const { drawingBufferWidth: width, drawingBufferHeight: height } = gl, points = new Uint8ClampedArray(width * height * 4), canvas = Object.assign(document.createElement("canvas"), { width, height }), image = new ImageData(width, height), bound = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(points.buffer));
+  gl.bindFramebuffer(gl.FRAMEBUFFER, bound);
+  // The lowest row comes first. Nothing is behind the game, so there is nothing to see through to.
+  for (let y = 0; y < height; y++) image.data.set(points.subarray((height - 1 - y) * width * 4, (height - y) * width * 4), y * width * 4);
+  for (let i = 3; i < image.data.length; i += 4) image.data[i] = 255;
+  canvas.getContext("2d")!.putImageData(image, 0, 0);
+  return canvas.toDataURL("image/png");
+}
+
 export async function createRenderer(options: RendererOptions): Promise<Renderer> {
   const app = new Application(), slow = drawsWithoutCard();
   await app.init({
@@ -120,6 +135,8 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
     autoStart: false,
     sharedTicker: false,
   });
+  // Some browsers have no WebGL. They draw the same pictures, without what needs code of a graphics card.
+  const gl = app.renderer.type === RendererType.WEBGL ? (app.renderer as WebGLRenderer).gl : undefined;
   const textures = new Map<HTMLCanvasElement, Texture>();
   const cutOut = new Set<Texture>();
   /** Lets go of what the painted pictures of each layer use. */
@@ -190,7 +207,9 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
       };
     },
 
-    mistakeIn: (code) => mistakeIn((app.renderer as WebGLRenderer).gl, code),
+    mistakeIn: (code) => (gl ? mistakeIn(gl, code) : undefined),
+
+    picture: () => (gl ? pictureFrom(gl) : app.canvas.toDataURL("image/png")),
 
     layer(sheets, onMissing, pictureOf, codes = {}) {
       const frameOf = (image: string) => {
@@ -292,7 +311,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
             }
             // What the camera can't see costs nothing more, also when it moves.
             const isHere = look !== undefined && isSeen(look, x, y, rows[at + 4]!, rows[at + 5]!, most, wearing?.own?.effect.room ?? 1);
-            const isPainted = isHere && wearing !== undefined, paint = painted.get(i);
+            const isPainted = isHere && gl !== undefined && wearing !== undefined, paint = painted.get(i);
             if (sprite.visible !== isHere) sprite.visible = isHere;
             if (paint) paint.node.visible = false;
             shownNow.push(isHere);
@@ -315,6 +334,8 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
             sprite.scale.set(rows[at + 4]! / look.detail, rows[at + 5]! / look.detail);
             sprite.tint = rows[at + 8]!;
             put(sprite, at, look, lean);
+            // What should have vanished can't stay.
+            if (wearing?.dissolve) sprite.alpha *= 1 - wearing.dissolve.amount;
           }
           const sharp = app.renderer.resolution * zoomed;
           let group = 0;

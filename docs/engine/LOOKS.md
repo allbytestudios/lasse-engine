@@ -173,6 +173,8 @@ vec4 effect(vec4 color, vec2 at) {
 - With `room` above 1, up to 4, `at` goes below 0 and above 1, so that it can draw around the picture.
 - With `"moves": false` nothing is drawn again while nothing changes.
 - A mistake in the code stops the game at the start, with its line.
+- **Names that are taken**, for values, pictures and your own functions: everything in the table above, `effect`, `main`, `texture`, `finalColor`, and what begins with `engine`, `gl`, or `u` or `v` and a capital letter. The words of GLSL itself, such as `mix`, aren't for values either.
+- In a browser without WebGL the game goes on without any effect that has to be painted, also the ready-made ones. Only swaying stays, and what dissolves gets fainter. So don't let an effect be the only sign of something that a player has to know.
 - `if` and loops with a fixed end work. It is the GLSL of WebGL 1, so that it runs on old phones too: no `fwidth`, no whole numbers in `%`.
 
 ## 3. Backdrops
