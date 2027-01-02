@@ -4,6 +4,7 @@ import { button, element } from "@lasse-engine/studio/src/parts";
 import { Pause, Play, StepForward } from "lucide";
 import type { Bench } from "./bench";
 import { createNodes } from "./nodes";
+import { fillWhenTurned } from "./turned";
 
 const MAX_LINES = 300;
 
@@ -11,11 +12,13 @@ interface StageOptions {
   title: string;
   /** Shows a line of a file of the project. */
   openFile(path: string, at?: string): void;
+  /** Among texts it only takes the whole page of a phone once someone plays it. */
+  amongTexts?: boolean;
   /** Someone pressed Ctrl+Enter in the scene. */
   onAgain(): void;
 }
 
-export function createStage(bench: Bench, { title, openFile, onAgain }: StageOptions) {
+export function createStage(bench: Bench, { title, amongTexts = false, openFile, onAgain }: StageOptions) {
   const { files } = bench;
   const place = element("div", "ws-stage"), output = element("div", "ws-output"), about = element("p", "ws-about"), changed = element("p", "ws-changed"), wrong = element("div", "ws-mistake");
   output.setAttribute("role", "log");
@@ -36,15 +39,21 @@ export function createStage(bench: Bench, { title, openFile, onAgain }: StageOpt
     onLog: (message, seconds) => write("", seconds, message),
     onReport: (name, value, seconds) => write("ws-report", seconds, value === undefined ? name : `${name}: ${value}`),
     onClosed: () => {
+      turned.end();
       tell({ message: "This scene was closed, because many others are open. Run starts it again." });
       nodes.began();
       update();
     },
     onMistake: (mistake) => {
+      turned.end();
       tell(mistake, "The scene stands still.");
       bench.show(mistake);
     },
   });
+
+  const turned = fillWhenTurned(place, { ready: () => player.current !== undefined && wrong.childElementCount + wrong.textContent!.length === 0 && (!amongTexts || player.node.hasAttribute("data-active")) });
+  const played = new MutationObserver(() => { if (player.node.hasAttribute("data-active")) turned.update(); });
+  played.observe(player.node, { attributeFilter: ["data-active"] });
 
   const nodes = createNodes({ title, player, openFile }), view = element("div", "ws-view", element("div", "ws-sides", place, nodes.place));
 
@@ -119,6 +128,8 @@ export function createStage(bench: Bench, { title, openFile, onAgain }: StageOpt
     }
     tell(mistake, mistake && keep());
     update();
+    if (mistake) turned.end();
+    else turned.update();
     return mistake;
   }
 
@@ -126,7 +137,7 @@ export function createStage(bench: Bench, { title, openFile, onAgain }: StageOpt
   update();
   return {
     /** The picture, with the nodes next to it. */
-    view, output, wrong, buttons: [pause, resume, step, nodes.toggle], news: element("div", "ws-news-line", about, changed), player, run,
+    view, output, wrong, buttons: [pause, resume, step, nodes.toggle, turned.button], news: element("div", "ws-news-line", about, changed), player, run,
     /** Lets it stand still while nobody can see it. */
     see(is: boolean) {
       if (is === seen) return;
@@ -136,6 +147,8 @@ export function createStage(bench: Bench, { title, openFile, onAgain }: StageOpt
     },
     destroy() {
       for (const off of offs) off();
+      played.disconnect();
+      turned.destroy();
       player.destroy();
     },
   };

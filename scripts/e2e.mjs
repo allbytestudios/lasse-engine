@@ -3245,6 +3245,47 @@ async function looksAtNodes() {
   await page.close();
 }
 
+/** On a phone held sideways, a game in the workspace takes the whole page, with a way back. */
+async function fillsATurnedPhone() {
+  const { page, errors, shot } = await open({ wasm: true, phone: true });
+  const upright = { width: 390, height: 844 }, sideways = { width: 844, height: 390 };
+  await page.goto(`${SITE}/#play`);
+  await page.getByRole("tab", { name: "rules.ts", exact: true }).waitFor();
+  await page.locator('li[data-path="duel.scene"] > .ws-row').click();
+  const panel = page.getByRole("tabpanel", { name: "duel.scene", exact: true }), stage = panel.locator(".ws-stage"), back = panel.getByRole("button", { name: "Back to the tools" }), fill = panel.getByRole("button", { name: "Fill the page" }), run = panel.getByRole("button", { name: "Run", exact: true });
+  const size = async () => { const { x, y, width, height } = await settled(stage); return [x, y, width, height]; };
+  await run.click();
+  await panel.getByText(/duel · build 1/).waitFor();
+  await page.setViewportSize(upright);
+  const frame = await (await page.waitForSelector(".ws-stage iframe:not([data-starting])")).evaluateHandle((node) => node);
+  const before = await size();
+  assert.ok(before[3] < 800 && !(await fill.isVisible()), "upright the tools are there");
+  await page.setViewportSize(sideways);
+  await back.waitFor();
+  assert.deepEqual(await size(), [0, 0, 844, 390]);
+  await shot("turned");
+  await back.click();
+  await run.waitFor();
+  assert.ok((await size())[3] < 390, "the tools are back");
+  await shot("turned-tools");
+  await fill.click();
+  assert.deepEqual(await size(), [0, 0, 844, 390]);
+  await page.setViewportSize(upright);
+  await run.waitFor();
+  assert.deepEqual(await size(), before);
+  // It is the same game all the time.
+  assert.ok(await frame.evaluate((node) => node.isConnected && node === document.querySelector(".ws-stage iframe")));
+  // A game that is started sideways fills it at once, and a large screen never does.
+  await page.setViewportSize(sideways);
+  await back.click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await run.click();
+  await page.waitForFunction(() => document.querySelector(".ws-stage iframe:not([data-starting])"));
+  assert.equal(await back.isVisible(), false);
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 /** Making, renaming, moving and deleting files of a project, with everything that names them. */
 async function arrangesFiles() {
   const { page, errors, shot } = await open({ wasm: true });
@@ -3833,7 +3874,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [followsAFolder, showsTheStart, playsByProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, playsWithoutWebgl, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
+  const parts = [followsAFolder, showsTheStart, playsByProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, fillsATurnedPhone, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, playsWithoutWebgl, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

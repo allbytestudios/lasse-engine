@@ -71,7 +71,7 @@ export const scenes = (bench: Bench, words: Words = {}): Kind => ({ name: "scene
 
 /** What `scene("battle/fight")` shows in the notebook `from`. The name is seen from the notebook, or else from the project. */
 export const scenesIn = (bench: Bench, from: () => string, openFile: FileContext["openFile"]): OpenScene => (place, { title, onAgain }) => {
-  const stage = createStage(bench, { title, onAgain, openFile: (path, at) => void openFile(path, at) });
+  const stage = createStage(bench, { title, amongTexts: true, onAgain, openFile: (path, at) => void openFile(path, at) });
   place.className = "ws-inline wa-dark";
   place.append(stage.wrong, stage.view, element("div", "ws-bar", ...stage.buttons, stage.news), stage.output);
   // Only what can be seen plays.
