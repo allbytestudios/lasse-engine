@@ -1,0 +1,75 @@
+# Puts the playground online after each push, as the place to try the engine. Open pages notice it by themselves (apps/playground/version.ts).
+name: Publish the playground
+
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+
+concurrency:
+  group: playground-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # These two run code from npm, so they get no access to AWS.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: VITE_BUILD="${GITHUB_SHA::7}" npm run build
+      - run: echo "{\"build\":\"${GITHUB_SHA::7}\"}" > apps/playground/dist/version.json
+      - name: Each game alone, and code that tries to get out of its frame
+        run: node scripts/e2e.mjs showsTheStart keepsCodeInside
+      - uses: actions/upload-artifact@v4
+        with: { name: playground, path: apps/playground/dist, if-no-files-found: error, retention-days: 7 }
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # No checkout here, and nothing from npm.
+    permissions: { id-token: write }
+    env:
+      BUCKET: ${{ secrets.PLAY_BUCKET }}
+      DISTRIBUTION: ${{ secrets.PLAY_DISTRIBUTION }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: playground, path: dist }
+      - uses: aws-actions/configure-aws-credentials@v4
+        with: { role-to-assume: "${{ secrets.PLAY_ROLE }}", aws-region: us-east-1 }
+      - name: Files that never change, first
+        run: aws s3 cp dist/assets "s3://$BUCKET/assets" --recursive --only-show-errors --cache-control "public, max-age=31536000, immutable"
+      - name: Then the page
+        run: aws s3 cp dist "s3://$BUCKET" --recursive --only-show-errors --exclude "assets/*" --exclude version.json --cache-control "no-cache"
+      - name: Show the new version
+        run: |
+          id=$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*" --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION" --id "$id"
+          curl -fsS https://play.lasseengine.com/ | cmp - dist/index.html
+      - name: Tell the open pages, now that it is there
+        run: |
+          aws s3 cp dist/version.json "s3://$BUCKET/version.json" --only-show-errors --cache-control "no-store"
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/version.json" --query Invalidation.Id --output text
+      - name: Remove files that nobody has needed for a week
+        # A page that is still open may ask for files of its own version. Everything of this version was just written, so it is never that old.
+        run: |
+          aws s3api list-objects-v2 --bucket "$BUCKET" --prefix assets/ --query "Contents[?LastModified<'$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%S)'].[Key]" --output text | { grep '^assets/' || true; } |
+            while IFS= read -r key; do aws s3 rm "s3://$BUCKET/$key" --only-show-errors; done

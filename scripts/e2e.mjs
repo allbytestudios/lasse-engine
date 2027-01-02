@@ -2284,6 +2284,15 @@ async function showsTheStart() {
   await page.goto(`${SITE}/#`);
   await start.waitFor();
   await shot("start");
+  // The published page follows new versions: the first page loads one by itself, and a game offers it.
+  if (await page.getByText(/· build \w+/).count() > 0) {
+    await page.route("**/version.json", (route) => route.fulfill({ json: { build: "newer" } }));
+    await page.evaluate(() => (window.old = true));
+    await page.waitForFunction(() => !window.old, null, { timeout: 15_000 });
+    await start.waitFor();
+    await page.goto(`${SITE}/#try/board/jump.scene`);
+    await page.getByRole("button", { name: "Load the new version" }).waitFor({ timeout: 15_000 });
+  }
   assert.deepEqual(errors, []);
   await page.close();
 }

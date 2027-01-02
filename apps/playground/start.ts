@@ -1,5 +1,6 @@
 import { button, element, icon } from "@lasse-engine/studio/src/ui";
 import { ArrowRight, Code, Gamepad2, Hash, NotebookText, PencilRuler, Play, type IconNode } from "lucide";
+import { build } from "./version";
 import "./start.css";
 
 interface Card { title: string; about: string; to: string; button: string; icon: IconNode }
@@ -24,7 +25,6 @@ export function mountStart(page: HTMLElement): { destroy(): void } {
     element("section", "start-card", element("h3", "", icon(sign), title), element("p", "", about), button({ icon: to.startsWith("try/") || to === "room" ? Play : ArrowRight, label, variant: "brand", onClick: () => (location.hash = to) }))));
   const link = element("a", "", "The engine's code");
   link.href = "https://github.com/allbytestudios/lasse-engine";
-  const build = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_BUILD;
   const root = element("div", "jq-home start wa-dark", element("h1", "", "Lasse Engine: try it out"),
     element("p", "", "Small games for testing the engine, and the tools they're made with. Things here change often and may be broken."),
     element("h2", "", "Play"), cards(games), element("h2", "", "Make"), cards(tools),

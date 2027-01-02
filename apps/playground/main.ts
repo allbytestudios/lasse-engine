@@ -9,6 +9,7 @@ import { mountRoom } from "./room";
 import { mountStart } from "./start";
 import { mountSwing } from "./swing";
 import { mountTry } from "./try";
+import { followVersion } from "./version";
 
 const page = document.querySelector<HTMLElement>("#studio")!;
 let shown: { destroy(): void } | undefined;
@@ -40,3 +41,4 @@ async function show(): Promise<void> {
 
 addEventListener("hashchange", show);
 void show();
+followVersion(() => location.hash.length < 2);
