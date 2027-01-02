@@ -59,7 +59,7 @@ and the example at `#room` and `#editor` in `apps/playground`.
 | Text, bars and buttons as nodes (`INTERFACE.md`) | Built and tested. The editor doesn't show them yet |
 | The frame for a project, with notebooks as tabs (`WORKSPACE.md`) | Built and tested, with code and running scenes as tabs, and up to three splits with their own tabs. The editor isn't in it yet |
 | Scenes that run alone from their own files, builds, settings and reports, taps, and stopping endless loops (`PLAYER.md`) | Built and tested, also scenes in notebooks with sliders. A scene's nodes as a tree, with their values, picked and changed while it runs |
-| The interface for programs, over MCP (`MCP.md`) | Built and tested, with the room at `?mcp#room` in the playground. Autoplay on top of it comes next |
+| The interface for programs, over MCP (`MCP.md`) | Built and tested, with the room at `?mcp#room` in the playground. Autoplay on top of it has its first step: exploring any game (`AUTOPLAY.md`) |
 | Placing the sounds of an animation with sliders, and saving them in the game's files (`LOOKS.md`, section 2) | Built and tested, at `#sounds` in the playground. Not yet inside the editor at `#editor`, which has no sounds |
 | An open page and a folder that stay the same, in both directions (`LIVE.md`) | Built and tested, on one computer. Not online yet |
 | Menus: lists, arrows, scrolling, menus in menus, the game stands still, pictures as frames (`INTERFACE.md`) | Built and tested, with Escape at `#room` in the playground |

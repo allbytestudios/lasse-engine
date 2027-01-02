@@ -1,0 +1,44 @@
+# Autoplay: a program that plays any game
+
+State on 2027-01-02: the first step is built and tested, in `packages/autoplay`. Where it stands among the layers is in `LAYERS.md`.
+
+It stands for a player. It knows nothing of the game, and only has what a player can notice and do: `look`, the actions, and the log. It is no AI.
+
+## Exploring
+
+```ts
+import { openWithoutPage } from "@lasse-engine/interface";
+import { describeTour, explore } from "@lasse-engine/autoplay";
+
+const game = await openWithoutPage({ project, scripts, start: "yard", seed: "a" });
+const tour = await explore(game, { goals: [{ name: "outside", reached: ({ room }) => room === "meadow" }] });
+console.log(describeTour(tour));
+```
+
+- `openWithoutPage` opens a game without pictures, and as fast as the computer can.
+- `explore` does everything at least once: uses things, talks and gives each answer, goes through menus, boards, buttons and doors. It prefers what it hasn't done, and remembers which door leads where.
+- It ends when every goal is reached, when nothing new has come for 60 actions (`patience`), or after 1000 actions (`most`). Another `seed` takes other turns. The same one plays the same.
+- **Only the game knows its goals.** They are given along, and each is asked after every action. So no game's rules are in the engine.
+
+## What it finds
+
+| `what` | Meaning |
+|---|---|
+| `error` | The game stopped with an error |
+| `hangs` | An action never ended |
+| `stuck` | The game takes input, and nothing can be done. It says why not for each thing |
+| `no way out` | Nothing in a room leads out of it, though there is more to do elsewhere |
+| `endless talk` | A conversation goes on and on with what was said before |
+| `out of reach` | Something could be used, and the player never got there |
+| `no effect` | It was done, and the game did nothing |
+
+Each finding has the room, the step and the last eight actions. `game.recording` has all of it, for watching it with `showGame` or checking it after a correction (`PLAYING.md`, section 3). `left` lists what was seen and never done, with the reason. That can be right, such as a locked door.
+
+**A finding is a question and not a verdict.** A room without a way out can be the end of a story.
+
+## What it can't do yet
+
+- It only finds what the game tells of with `offer`, as buttons, in menus, on boards or in conversations. It doesn't search for places that nobody mentions.
+- It doesn't play well. In a fight it takes each choice in turn, without a plan. Play styles and goals on the way belong to the next step.
+- No adapter for a game on a page or over MCP is there yet. What it needs is `Playable`: `look`, `act` and `since`.
+- How a person presses keys, and how fast, isn't imitated.

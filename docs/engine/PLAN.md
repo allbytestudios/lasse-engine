@@ -21,7 +21,7 @@ From 2027-01-01, after a review of the engine that the owner asked for. The aim:
 1. Times from a change to a playable page. Measured on 2027-01-02 with the small example: 0.2 to 0.4 seconds from a folder (`LIVE.md`), about two minutes from a push to the website. So beginning again is quick, and what it costs is the place in the game.
 2. For changed code, the recording is played up to the same moment. Done: **Keep my place** (`PLAYER.md`). Changed data that goes into the running scene without a new run isn't there, and is only worth it where playing up to the moment takes long.
 3. Several files that belong together arrive together.
-4. Autoplay for any game: whoever plays uses only `look`, actions and the log. What a game knows about its own goals stays in that game. First an example without any other game's code, and a game with a mistake that it has to find.
+4. Autoplay for any game: whoever plays uses only `look`, actions and the log. What a game knows about its own goals stays in that game. The first step is done (`AUTOPLAY.md`): it explores a small game that it doesn't know, and finds the mistake that was put into it. Next: playing a game on a page or over MCP, and play styles.
 
 ## Third: numbers, and other people
 

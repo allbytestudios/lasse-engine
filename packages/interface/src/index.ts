@@ -3,4 +3,5 @@ export * from "./contract";
 export { GameInterface } from "./game-interface";
 export { browserRecordings, type Recordings } from "./recordings";
 export { callTool, tools, type Around, type Tool } from "./tools";
+export { openWithoutPage, type Playable, type WithoutPage } from "./without-page";
 export { connectGame, type ConnectOptions } from "./connect";

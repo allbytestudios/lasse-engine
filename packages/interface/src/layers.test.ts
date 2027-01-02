@@ -13,6 +13,9 @@ it("keeps the layers apart", () => {
   expect(importsOf("packages/world/src").length).toBeGreaterThan(50);
   const used = new Set(importsOf("packages/interface/src").filter(({ file, from }) => !file.endsWith(".test.ts") && !from.startsWith(".")).map(({ from }) => from));
   expect([...used].sort()).toEqual(["@lasse-engine/core", "@lasse-engine/world"]);
+  // Whoever plays knows only the interface, and the interface nothing of who plays.
+  expect([...new Set(importsOf("packages/autoplay/src").filter(({ file, from }) => !file.endsWith(".test.ts") && !from.startsWith(".")).map(({ from }) => from))]).toEqual(["@lasse-engine/interface"]);
+  expect(importsOf("packages/interface/src").filter(({ from }) => from.includes("autoplay"))).toEqual([]);
   // The relay only passes things on, so it needs nothing from here.
   expect([...readFileSync("scripts/mcp.mjs", "utf8").matchAll(/from "([^"]+)"/g)].map(([, from]) => from)).toEqual(["node:crypto", "node:http"]);
 });
