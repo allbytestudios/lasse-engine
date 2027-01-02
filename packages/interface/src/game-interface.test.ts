@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Area, defaultKeys, Grid, Hands, Menu, Script, Walk, World, type NodeFile, type ProjectFile } from "@lasse-engine/world";
+import { Area, Button, defaultKeys, Grid, Hands, Menu, Script, Walk, World, type NodeFile, type ProjectFile, type Scripts } from "@lasse-engine/world";
 import type { Action, Entry, Result } from "./contract";
 import { GameInterface } from "./game-interface";
 
@@ -32,9 +32,9 @@ const project = (more: NodeFile[] = [], events = {}): ProjectFile => ({
   },
 });
 
-async function open(more?: NodeFile[], events?: object) {
+async function open(more?: NodeFile[], events?: object, scripts: Scripts = {}) {
   const hands = new Hands(Object.keys({ ...defaultKeys, run: [] }));
-  const world = await World.open({ project: project(more, events), scripts: { Menu, Walk, Chest, Ben, Door, Gate }, start: "yard", seed: "a", screen: { width: 400, height: 320 }, keys: hands.keys, taps: hands.taps });
+  const world = await World.open({ project: project(more, events), scripts: { Menu, Walk, Chest, Ben, Door, Gate, ...scripts }, start: "yard", seed: "a", screen: { width: 400, height: 320 }, keys: hands.keys, taps: hands.taps });
   const game = new GameInterface(world, hands);
   /** Plays until the action is over and the game takes input again. */
   const act = (command: Action, most = 3000): Result => {
@@ -216,4 +216,77 @@ describe("cues of animations", () => {
 it("sees what the squares of a board are, and how large things are", async () => {
   const { game } = await open([{ kind: "Grid", name: "field", side: 20, kinds: { "#": { name: "rock", blocks: true } }, squares: ["..#", " .."], children: [{ name: "ox", square: [0, 0], size: [2, 1] }] }]);
   expect(game.look().boards).toMatchObject([{ grid: "field", columns: 3, rows: 2, squares: ["..#", " .."], kinds: { "#": { name: "rock", blocks: true } }, things: [{ thing: "ox", square: [0, 0], size: [2, 1] }] }]);
+});
+
+describe("what a game adds itself", () => {
+  /** A bag that is used on a square: open it, choose what, choose where, and wait until it has worked. */
+  class Fight extends Script {
+    acted = false; used = ""; breaks = ""; private item = "";
+    override ready() {
+      const bag = this.node.find("bag").script(Menu), grid = this.node.find("field", Grid);
+      bag.on("choose", ({ name }) => { this.item = name; bag.close(); grid.choices = [[1, 0]]; });
+      grid.on("choose", (square) => {
+        grid.choices = [];
+        this.used = `${this.item} on ${square.join()}`;
+        if (this.breaks === "talk") this.talk({ lines: ["Stop!"] });
+        if (this.breaks !== "never") this.after(0.5, () => void (this.acted = true));
+      });
+      this.addView("fight", () => ({ turn: "fox", health: "9/13", acted: this.acted }));
+      this.addQuestion("reach", { about: "The squares that someone can get to", needs: { from: "square?" }, answer: ({ from }) => [from ?? [0, 0], [1, 0]] });
+      this.addAction("use item", {
+        about: "Uses something from the bag", needs: { item: ["apple", "pear"], on: "square" }, can: () => !this.acted || "has acted",
+        *steps({ item, on }) {
+          yield { do: "tap", button: "open" };
+          yield { do: "choose", item };
+          yield { do: "choose", square: on };
+          yield { do: "wait", until: () => this.acted, seconds: 2 };
+          return { used: this.used };
+        },
+      });
+    }
+  }
+  const field = (more = {}): NodeFile => ({ name: "fight", scripts: { Fight: more }, children: [
+    { kind: "Grid", name: "field", columns: 2, rows: 1, side: 20, y: -100 }, { kind: "Button", name: "open", text: "Bag", y: 100, width: 60, height: 20 },
+    { name: "bag", scripts: { Menu: {} }, children: [{ kind: "Button", name: "apple", text: "Apple" }, { kind: "Button", name: "pear", text: "Pear", y: 50 }] }] });
+  const start = async (more = {}) => {
+    const made = await open([field(more)], undefined, { Fight }), fight = made.world.root.find("fight").script(Fight);
+    fight.node.find("open", Button).on("tap", () => fight.node.find("bag").script(Menu).open());
+    return { ...made, fight };
+  };
+  const pear: Action = { do: "game", action: "use item", with: { item: "pear", on: [1, 0] } };
+
+  it("is seen, asked and done like everything else, with a player's keys", async () => {
+    const { world, game, act } = await start();
+    expect(game.look()).toMatchObject({ views: { fight: { turn: "fox", health: "9/13", acted: false } }, actions: [{ name: "use item", now: true, needs: { item: ["apple", "pear"], on: "square" } }], questions: [{ name: "reach" }] });
+    expect(game.ask("reach", { from: [1, 0] })).toEqual({ ok: true, answer: [[1, 0], [1, 0]] });
+    expect([game.ask("reach", { from: 3 }), game.ask("luck")]).toMatchObject([{ why: "bad command" }, { why: "unknown" }]);
+    expect(act(pear)).toEqual({ ok: true, used: "pear on 1,0" });
+    expect(act(pear)).toEqual({ ok: false, why: "not now", about: "has acted" });
+    world.go("house");
+    for (let i = 0; i < 120; i++) world.update(1 / 60);
+    expect([game.look().views, game.look().actions, act(pear).why]).toEqual([undefined, undefined, "unknown"]);
+  });
+
+  it("says which step failed, and why", async () => {
+    expect((await start()).act({ do: "game", action: "use item", with: { item: "plum", on: [1, 0] } })).toMatchObject({ why: "bad command", about: 'use item: item: expected "apple" or "pear", not "plum"' });
+    expect((await start()).act({ do: "game", action: "use item", with: { item: "pear", on: [0, 0] } })).toMatchObject({ why: "not now", step: 3, about: expect.stringContaining("step 3 (choose): the square 0, 0 can't be chosen") });
+    expect((await start({ breaks: "never" })).act(pear)).toMatchObject({ why: "too long", step: 4 });
+    const talked = await start({ breaks: "talk" });
+    talked.fight.addAction("twice", { about: "Goes on after it", *steps() { yield { do: "tap", button: "open" }; yield { do: "choose", item: "pear" }; yield { do: "choose", square: [1, 0] }; yield { do: "tap", button: "open" }; } });
+    expect(talked.act({ do: "game", action: "twice" })).toMatchObject({ why: "interrupted", step: 4, about: "step 4 (tap): a conversation began" });
+  });
+
+  it("can't go on for ever, give nodes away, or be there twice", async () => {
+    const { fight, act, game } = await start();
+    fight.addAction("circle", { about: "Never ends", *steps() { for (;;) yield { do: "wait" }; } });
+    fight.addAction("odd one", { about: "Has a mistake", *steps() { yield { do: "wait" }; (undefined as unknown as Fight).used = ""; } });
+    expect(act({ do: "game", action: "odd one" })).toMatchObject({ why: "broken", about: expect.stringContaining('"odd one" has a mistake in its own code') });
+    expect(act({ do: "game", action: "circle" })).toMatchObject({ why: "too long" });
+    expect(() => fight.addView("fight", () => 1)).toThrow('there is already a view "fight"');
+    expect(() => fight.addAction("odd", { about: "", needs: { a: "colour" as "text" }, *steps() {} })).toThrow('can\'t need "colour"');
+    const stop = fight.addView("node", () => ({ call: () => 1 }));
+    expect(() => game.look()).toThrow('the view "node" has to give plain data');
+    stop();
+    expect(game.look().views).toEqual({ fight: expect.anything() });
+  });
 });

@@ -1,6 +1,7 @@
 import { Emitter } from "@lasse-engine/core";
 import type { Hold } from "./control";
 import type { OfferOptions } from "./offers";
+import type { ActionOptions, Needs, QuestionOptions } from "./own";
 import type { SpeakOptions } from "./dialogue";
 import type { AnyNode, Character, Node } from "./nodes";
 import type { Numbers, TweenOptions } from "./tweens";
@@ -97,6 +98,33 @@ export abstract class Script<On extends AnyNode = Node, Signals extends object =
    * that takes it back.
    */
   offer(options: OfferOptions): () => void { return this.world.offers.add(this, options); }
+
+  /**
+   * Adds to what a program can see, for what only this game has: `this.addView("fight", () => ({ turn: "fox", health: "9/13" }))`. It is in `look().views`, and read again each
+   * time, so it must not change anything. **Only what a player can see or hear belongs in it.** It ends with its node. Gives a function that takes it back.
+   */
+  addView(name: string, read: () => unknown): () => void { return this.world.own.addView(this, name, read); }
+
+  /** Lets a program ask something that a player could find out without doing anything, such as how far someone can walk: `this.addQuestion("reach", { about: "…", answer: () => squares })`. It must not change anything. */
+  addQuestion<const These extends Needs = {}>(name: string, options: QuestionOptions<These>): () => void { return this.world.own.addQuestion(this, name, options); }
+
+  /**
+   * Adds something that a program can do in one go, though a player needs several steps for it. It only presses what a player presses:
+   *
+   *     this.addAction("use item", {
+   *       about: "Uses something from the bag", needs: { item: "text", on: "square" },
+   *       can: () => !this.acted || "has acted",
+   *       *steps({ item, on }) {
+   *         yield { do: "choose", item: "Items" };
+   *         yield { do: "choose", item };
+   *         yield { do: "choose", square: on };
+   *         yield { do: "wait", until: () => this.acted };
+   *       },
+   *     });
+   *
+   * It carries out and never decides: what has to be chosen is in `needs`. It ends with its node. Gives a function that takes it back.
+   */
+  addAction<const These extends Needs = {}>(name: string, options: ActionOptions<These, this>): () => void { return this.world.own.addAction(this, name, options); }
 
   /** Tells whoever shows this scene that something has happened, such as `this.report("finished", { winner: "fox" })`. */
   report(name: string, value?: unknown): void { this.world.emit("report", { name, value }); }

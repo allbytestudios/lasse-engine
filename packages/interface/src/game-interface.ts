@@ -1,8 +1,9 @@
 // The interface of a running game: what a program can see and do, and a log of everything. It reports, and never judges. The game runs the same without it.
 import { Emitter, type Point } from "@lasse-engine/core";
 import { Button, lookAt, lookInside, pathOf, type Change, type Hands, type Offer, type World } from "@lasse-engine/world";
-import { Actions, type Running } from "./actions";
+import { Actions, interruption, type Running } from "./actions";
 import type { Action, Can, Entry, Hidden, News, Result, Sight, State, Why } from "./contract";
+import { askIn, ownIn } from "./own";
 import { firstWay, placesIn } from "./ways";
 
 /** So many lines of the log are kept. */
@@ -93,8 +94,11 @@ export class GameInterface extends Emitter<{ entry: Entry }> {
       ...(grid.squares.some((row) => /[^.]/.test(row)) && { squares: grid.squares, kinds: grid.kinds }),
       marks: grid.marks.map(({ name, ...mark }) => ({ mark: name, ...mark })),
     })) : [];
-    return { ...look, ...(this.cue && { cue: this.cue }), state: this.state, ...(boards.length > 0 && { boards }), can: look.ready ? world.offers.noticed.map((offer) => this.can(offer, ways)) : [], buttons };
+    return { ...look, ...(this.cue && { cue: this.cue }), state: this.state, ...(boards.length > 0 && { boards }), can: look.ready ? world.offers.noticed.map((offer) => this.can(offer, ways)) : [], buttons, ...(look.ready && ownIn(world)) };
   }
+
+  /** Asks something that the game can answer, and changes nothing. */
+  ask(question: string, given: Readonly<Record<string, unknown>> = {}): Result { return askIn(this.world, question, given); }
 
   /** What only the inside of the game knows. */
   inside(): Hidden {
@@ -159,7 +163,7 @@ export class GameInterface extends Emitter<{ entry: Entry }> {
     if (!going.running) return this.settle(going);
     const moves = going.command.do === "walk" || going.command.do === "use";
     // Looked at first: the action can still say that this is what it was for.
-    const other = !moves || going.steps === 0 ? undefined : this.world.room !== going.room || !this.world.ready ? "the room is changing" : this.world.keysOf !== "player" ? (this.world.keysOf === "talk" ? "a conversation began" : this.world.keysOf === "story" ? "something began to happen" : `the keys are for "${this.world.keysOf}" now`) : undefined;
+    const other = !moves || going.steps === 0 ? undefined : interruption(this.world, going.room);
     try {
       const { done, value } = going.running.next();
       if (done) return this.finish(value);

@@ -4,6 +4,8 @@
 export interface Form {
   type?: "string" | "number" | "integer" | "boolean" | "array" | "object";
   description?: string;
+  /** One of these. */
+  words?: readonly string[];
   minimum?: number;
   exclusiveMinimum?: number;
   maximum?: number;
@@ -28,6 +30,7 @@ export function mistakeIn(value: unknown, form: Form, where = ""): string | unde
   if (form.anyOf) return form.anyOf.some((one) => mistakeIn(value, one) === undefined) ? undefined : no(`expected ${wanted(form)}, not ${shown(value)}`);
   const { type } = form, kind = kindOf(value);
   if (type !== undefined && (type === "integer" ? !Number.isInteger(value) : type !== kind || (kind === "number" && !Number.isFinite(value)))) return no(`expected ${wanted(form)}, not ${shown(value)}`);
+  if (form.words && !form.words.includes(value as string)) return no(`expected ${form.words.map((word) => `"${word}"`).join(" or ")}, not ${shown(value)}`);
   if (typeof value === "number") {
     if (form.minimum !== undefined && value < form.minimum) return no(`it can't be less than ${form.minimum}, and is ${value}`);
     if (form.exclusiveMinimum !== undefined && value <= form.exclusiveMinimum) return no(`it has to be more than ${form.exclusiveMinimum}, and is ${value}`);

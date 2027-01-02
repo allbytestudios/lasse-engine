@@ -1,2 +1,3 @@
 // A program that stands for a player. It only uses the game interface: see docs/engine/AUTOPLAY.md.
 export { describeTour, explore, type Goal, type ExploreOptions, type Finding, type Tour } from "./explore";
+export { describeSuspect, suspectOf, type Layer, type Suspect } from "./suspect";

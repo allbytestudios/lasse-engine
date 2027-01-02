@@ -1,7 +1,9 @@
 // How each action is carried out, step by step. Each `yield` is one step of the game with these keys held. They only press keys and look; what comes of it, the game decides.
 import { directionOf, stepToward, type Point } from "@lasse-engine/core";
-import { Button, pathOf, type Grid, type Area, type Hands, type Menu, type Offer, type World } from "@lasse-engine/world";
+import { Button, pathOf, type PlayerCommand, type Given, type Grid, type Area, type Hands, type Menu, type Needs, type Offer, type OwnAction, type OwnStep, type World } from "@lasse-engine/world";
+import { mistakeIn } from "./check";
 import type { Action, Result } from "./contract";
+import { formOf } from "./own";
 import { facingOf, firstWay, keysToward, Line, placesIn, placesOut, wayAround } from "./ways";
 
 export type Running = Generator<readonly string[], Result, void>;
@@ -14,6 +16,13 @@ const at = ({ x, y }: Point) => ({ x: round(x), y: round(y) });
 const HELD = 20;
 /** So often. */
 const AGAIN = 3;
+/** An action of the game's own ends after this many steps of the game, or this many commands. */
+const LONGEST = 7200, MOST = 200;
+
+/** What began while someone was walking, if anything: then the walk is over. */
+export function interruption({ room, ready, keysOf: keys }: World, from: string): string | undefined {
+  return room !== from || !ready ? "the room is changing" : keys === "player" ? undefined : keys === "talk" ? "a conversation began" : keys === "story" ? "something began to happen" : `the keys are for "${keys}" now`;
+}
 
 export class Actions {
   constructor(private readonly world: World, private readonly hands: Hands) {}
@@ -29,7 +38,77 @@ export class Actions {
       case "answer": return this.answer(command);
       case "choose": return this.choose(command);
       case "wait": return this.wait(command);
+      case "game": return this.ofTheGame(command);
     }
+  }
+
+  private ofTheGame({ action, with: given = {} }: Action & { do: "game" }): Running | Result {
+    const { actions } = this.world.own, found = actions.find(({ name }) => name === action);
+    if (!found) return fail("unknown", `this game has no action "${action}" here. There is ${actions.map(({ name }) => `"${name}"`).join(", ") || "none"}`);
+    const wrong = mistakeIn(given, formOf(found.needs));
+    if (wrong !== undefined) return fail("bad command", `${action}: ${wrong}`);
+    const now = found.now(given as Given<Needs>);
+    return now === true ? this.oneByOne(found, given as Given<Needs>) : fail("not now", now);
+  }
+
+  /** The steps of an action of the game's own. Each is a command like any other, so it can only do what a player can. */
+  private *oneByOne({ steps: begin, name }: OwnAction, given: Given<Needs>): Running {
+    const { world } = this, { room } = world, steps = begin(given);
+    let last: Result = { ok: true }, spent = 0;
+    try {
+      for (let count = 1; count <= MOST; count++) {
+        let next: IteratorResult<OwnStep, object | void>;
+        try {
+          next = steps.next(last);
+        } catch (error) {
+          return fail("broken", `"${name}" has a mistake in its own code: ${error instanceof Error ? error.message : String(error)}`, { step: count });
+        }
+        if (next.done) return { ok: true, ...next.value };
+        const step = next.value;
+        const which = `step ${count} (${step.do})`, end = (result: Result): Result => ({ ...result, about: `${which}: ${result.about ?? "it failed"}`, step: count });
+        // The one before may have opened something that is still fading in.
+        for (; world.fade > 0 && world.room === room; spent++) {
+          if (spent > LONGEST) return end(fail("too long", `it took more than ${LONGEST} steps of the game`));
+          yield NONE;
+        }
+        const other = world.room !== room || !world.ready ? "the room is changing" : world.keysOf === "story" ? "something began to happen" : undefined;
+        if (other) return end(fail("interrupted", other));
+        if (world.keysOf === "talk" && !["next", "answer", "press", "wait"].includes(step.do)) return end(fail("interrupted", "a conversation began"));
+        const walks = step.do === "walk" || step.do === "use";
+        if (walks && world.keysOf !== "player") return end(fail("not now", `the keys are for "${world.keysOf}" now`));
+        const begun = this.step(step);
+        if ("ok" in begun) last = begun;
+        else try {
+          for (let own = 0; ; own++) {
+            // Looked at first: the step can still say that this is what it was for.
+            const stopped = walks && own > 0 ? interruption(world, room) : undefined, next = begun.next();
+            if (next.done) { last = next.value; break; }
+            if (stopped) return end(fail("interrupted", stopped));
+            if (++spent > LONGEST) return end(fail("too long", `it took more than ${LONGEST} steps of the game`));
+            yield next.value;
+          }
+        } finally {
+          begun.return({ ok: false });
+        }
+        if (!last.ok) return end(last);
+      }
+      return fail("too long", `"${name}" has more than ${MOST} steps`);
+    } finally {
+      steps.return();
+    }
+  }
+
+  private step(step: OwnStep): Running | Result {
+    if ((step as Action).do === "game") return fail("bad command", "an action of the game can't be a step of another one");
+    if (!("until" in step)) return this.begin(step as PlayerCommand);
+    const { until, seconds = 10 } = step;
+    return (function* (): Running {
+      for (let left = Math.round(seconds * 60); !until(); left--) {
+        if (left <= 0) return fail("too long", `what it waits for didn't come in ${seconds} seconds`);
+        yield NONE;
+      }
+      return { ok: true };
+    })();
   }
 
   private press({ keys, seconds = 0 }: Action & { do: "press" }): Running | Result {

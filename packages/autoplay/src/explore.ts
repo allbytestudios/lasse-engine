@@ -1,5 +1,6 @@
 // Plays any game without knowing it: does everything that it can find at least once, and says what went wrong on the way.
 import type { Action, Can, Entry, Playable, Result, Sight } from "@lasse-engine/interface";
+import { describeSuspect, suspectOf, type Suspect } from "./suspect";
 
 // TODO: playing to win needs work before other games can build on it. Which goals follow each other (such as story, then training, then a boss) and how someone
 // plays (fast, careful, everything) depend on the kind of game. They must come in from outside, as data or from a library of their own, and never become
@@ -35,12 +36,16 @@ export interface ExploreOptions {
  * - `endless talk`: a conversation goes on and on with what was said before.
  * - `out of reach`: something could be used, and the player never got there.
  * - `no effect`: it was done, and the game did nothing.
+ * - `refused`: it could be done according to what was seen, and was refused.
+ * - `bad goal`: a goal that was given along has a mistake.
  */
 export interface Finding {
-  what: "error" | "hangs" | "stuck" | "no way out" | "endless talk" | "out of reach" | "no effect";
+  what: "error" | "hangs" | "stuck" | "no way out" | "endless talk" | "out of reach" | "no effect" | "refused" | "bad goal";
   room: string;
   step: number;
   about: string;
+  /** In which layer to look first. It is a beginning, and no verdict. */
+  suspect: Suspect;
   /** The last actions before it. */
   after: Action[];
 }
@@ -68,6 +73,15 @@ const WAITS = 15;
 /** So often everything in a room was done without getting out. */
 const ROUNDS = 3;
 
+/** Where to look first for what shows in the rooms and not in a single action. */
+const inGame: Record<"error" | "stuck" | "no way out" | "endless talk" | "out of reach", Suspect> = {
+  error: { layer: "game", because: "its code was running when it stopped", check: "Play the recording again, without Autoplay. If a small scene without this game stops as well, it is the engine" },
+  stuck: { layer: "game", because: "it takes input and offers nothing that can be done", check: "See whether a person finds something to do there. If so, the game doesn't tell of it with `offer`" },
+  "no way out": { layer: "game", because: "everything in the room was done, and nothing leads out", check: "See whether a person gets out. If so, the game doesn't tell of that way with `offer`. It can also be meant, such as at the end of a story" },
+  "endless talk": { layer: "game", because: "its conversation begins again by itself", check: "Read it on by hand, with each answer once" },
+  "out of reach": { layer: "game", because: "the room has no way to it that was ever open", check: "See whether a person gets there. If so, it is the engine that doesn't find the way" },
+};
+
 const nameOf = ({ thing, does }: Can) => `${thing}, ${does}`;
 
 export async function explore(game: Playable, { goals = [], most = 1000, patience = 60, seed = 1, stop, onAction }: ExploreOptions = {}): Promise<Tour> {
@@ -88,10 +102,10 @@ export async function explore(game: Playable, { goals = [], most = 1000, patienc
     const fewest = Math.min(...all.map((one) => tried(keyOf(one)))), among = all.filter((one) => tried(keyOf(one)) === fewest);
     return among[Math.floor(chance() * among.length)];
   };
-  const find = (what: Finding["what"], about: string, key = about) => {
+  const find = (what: Finding["what"], about: string, suspect: Suspect, key = about) => {
     if (told.has(`${what} ${key}`)) return;
     told.add(`${what} ${key}`);
-    findings.push({ what, room: sight.room, step: sight.step, about, after: path.slice(-8) });
+    findings.push({ what, room: sight.room, step: sight.step, about, suspect, after: path.slice(-8) });
   };
   /** Rooms where something was seen that was never done, and could be. */
   const open = () => new Set([...offers].filter(([key, { why }]) => why === undefined && tried(key) === 0).map(([, { room }]) => room));
@@ -146,23 +160,24 @@ export async function explore(game: Playable, { goals = [], most = 1000, patienc
     const next = choose(), command: Action = next?.command ?? { do: "wait", seconds: 1 };
     waits = next ? 0 : waits + 1;
     if (waits > WAITS) {
-      find("stuck", sight.can.length === 0 ? "there is nothing to do here" : `nothing can be done: ${sight.can.map((one) => `${nameOf(one)} (${one.now === true ? one.way : one.now})`).join("; ")}`);
+      find("stuck", sight.can.length === 0 ? "there is nothing to do here" : `nothing can be done: ${sight.can.map((one) => `${nameOf(one)} (${one.now === true ? one.way : one.now})`).join("; ")}`, inGame.stuck);
       break;
     }
     if (next?.key !== undefined) tries.set(next.key, tried(next.key) + 1);
     path.push(command);
     onAction?.(command);
-    const result: Result = await game.act(command), news = await game.since(last);
+    const saw = sight, result: Result = await game.act(command), news = await game.since(last);
     ({ last } = news);
     sight = await game.look();
 
     const error = news.entries.find((entry) => "happened" in entry && entry.happened === "error");
     if (error && "message" in error) {
-      find("error", error.message);
+      find("error", error.message, inGame.error);
       end = "the game";
     } else if (result.over === false && command.do !== "next") {
       // `next` says with `over` whether the conversation is.
-      find("hangs", `${command.do} never came to an end`);
+      const { waitsFor } = sight.state;
+      find("hangs", `${command.do} never came to an end`, waitsFor === "story" ? { layer: "game", because: "something that happens by itself never gets to its end", check: "See in `state` and in the log which event began last" } : suspectOf(command, { ok: false, over: false }, { before: saw })!);
       end = "the game";
     }
     for (const entry of news.entries) {
@@ -172,29 +187,35 @@ export async function explore(game: Playable, { goals = [], most = 1000, patienc
     }
     if (sight.state.keys !== "talk") repeated = 0;
     if (repeated > SAID_BEFORE) {
-      find("endless talk", `"${sight.says?.text ?? ""}" and what was said before it come again and again`);
+      find("endless talk", `"${sight.says?.text ?? ""}" and what was said before it come again and again`, inGame["endless talk"]);
       end = "the game";
     }
-    for (const goal of goals) if (!reached.some((one) => one.goal === goal.name) && goal.reached(sight, news.entries)) reached.push({ goal: goal.name, actions: actions + 1, step: sight.step });
+    for (const goal of goals) if (!reached.some((one) => one.goal === goal.name)) try {
+      if (goal.reached(sight, news.entries)) reached.push({ goal: goal.name, actions: actions + 1, step: sight.step });
+    } catch (error) {
+      const about = `"${goal.name}": ${error instanceof Error ? error.message : String(error)}`;
+      find("bad goal", about, { layer: "data", because: "the goal itself has a mistake, and the game wasn't asked", check: "Call it with what `look` gives at that moment" }, goal.name);
+    }
+    if (news.entries.some((entry) => "moment" in entry && entry.moment === "refused") && (command.do === "use" || result.why === "unknown" || result.why === "bad command")) find("refused", `${next?.key ?? command.do}: ${result.about ?? ""}`, suspectOf(command, result, { before: saw })!);
     if (end === "the game") { actions++; break; }
     if (goals.length > 0 && reached.length === goals.length) { end = "every goal"; actions++; break; }
 
     if (command.do === "use" && next?.key !== undefined) {
-      if (result.why === "no effect") find("no effect", next.key);
+      if (result.why === "no effect") find("no effect", next.key, suspectOf(command, result)!);
       if (sight.room !== before.room) leads.set(next.key, sight.room);
     }
     // Everything here was done several times, and none of it leads out.
     if (sight.room === before.room && sight.state.keys === "player" && rooms.size > 1) {
       const here = sight.can.filter(({ now, way }) => now === true && way === true).map((one) => `${sight.room}: ${nameOf(one)}`);
       if (here.length > 0 && here.every((key) => tried(key) >= ROUNDS && !leads.has(key)) && [...open()].some((room) => room !== sight.room)) {
-        find("no way out", `nothing in "${sight.room}" leads out of it`);
+        find("no way out", `nothing in "${sight.room}" leads out of it`, inGame["no way out"]);
         break;
       }
     }
     idle = offers.size + lines.size + rooms.size > before.known || tries.size > before.tries ? 0 : idle + 1;
     if (idle >= patience) { end = "nothing new"; actions++; break; }
   }
-  for (const [key, { far, why, room }] of offers) if (far && tried(key) === 0) findings.push({ what: "out of reach", room, step: sight.step, about: `${key} (${why})`, after: [] });
+  for (const [key, { far, why, room }] of offers) if (far && tried(key) === 0) findings.push({ what: "out of reach", room, step: sight.step, about: `${key} (${why})`, suspect: inGame["out of reach"], after: [] });
   if (end === "enough" && actions < most) end = "the game";
   return {
     end, actions, steps: sight.step - first, rooms: [...rooms], done: [...offers.keys()].filter((key) => tried(key) > 0), left: [...offers].filter(([key]) => tried(key) === 0).map(([what, { why }]) => ({ what, why: why ?? "there was no time for it" })),
@@ -207,7 +228,7 @@ export function describeTour({ end, actions, steps, rooms, done, left, reached, 
   return [
     `${actions} actions in ${Math.round(steps / 60)} seconds of the game: ${rooms.length} ${rooms.length === 1 ? "room" : "rooms"}, ${done.length} things done. It ended because ${{ "nothing new": "nothing new came any more", "every goal": "every goal was reached", enough: "it had done enough actions", "the game": "it couldn't go on", stopped: "it was stopped" }[end]}.`,
     ...reached.map(({ goal, actions }) => `Reached after ${actions} actions: ${goal}`), ...missed.map((goal) => `Not reached: ${goal}`),
-    ...findings.map(({ what, room, step, about }) => `${what.toUpperCase()} in "${room}", step ${step}: ${about}`),
+    ...findings.map(({ what, room, step, about, suspect }) => `${what.toUpperCase()} in "${room}", step ${step}: ${about}\n  ${describeSuspect(suspect)}`),
     ...left.map(({ what, why }) => `Never done: ${what} (${why})`),
   ].join("\n");
 }

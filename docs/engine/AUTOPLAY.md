@@ -45,8 +45,29 @@ player.close(); // gives the controls back
 | `endless talk` | A conversation goes on and on with what was said before |
 | `out of reach` | Something could be used, and the player never got there |
 | `no effect` | It was done, and the game did nothing |
+| `refused` | It could be done according to `look`, and was refused |
+| `bad goal` | A goal that was given along has a mistake |
 
 Each finding has the room, the step and the last eight actions. `game.recording` has all of it, for watching it with `showGame` or checking it after a correction (`PLAYING.md`, section 3). `left` lists what was seen and never done, with the reason. That can be right, such as a locked door.
+
+### Whose fault is it?
+
+Every finding has a `suspect`: the layer where the search should begin, what speaks for it, and what would show that it is another one.
+
+| `layer` | Means | Who looks |
+|---|---|---|
+| `data` | What was given to Autoplay for this game: a goal with a mistake, a name that isn't there, a choice that wasn't possible | Whoever wrote that data |
+| `autoplay` | Autoplay's own code asked for something that it wasn't offered | Whoever builds the engine |
+| `game` | The input arrived, and the game did nothing, stopped, or its own action couldn't go on | Whoever builds the game |
+| `engine` | An action never ended, or `look` and the action contradict each other | Whoever builds the engine |
+| `setup` | The page was closed, paused or old | Nobody, before it was played again |
+| `nobody` | It belongs to playing, such as a conversation that began on the way | Nobody, unless it happens every time |
+
+1. Read the suspect, and do its `check`. It is one step, such as the same with the keys.
+2. Pass it on with the room, the step, the last actions and the recording. Whoever gets it doesn't need to know the other layers.
+3. If the check says something else, pass that on too. Nobody changes their own layer to hide a fault in another one.
+
+`suspectOf(command, result, { from: "data", before })` gives the same for any single action.
 
 **A finding is a question and not a verdict.** A room without a way out can be the end of a story.
 

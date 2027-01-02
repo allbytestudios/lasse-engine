@@ -1,30 +1,14 @@
 // What a program can ask of a running game, and what it hears back. This is the whole agreement between the two: nothing in it says who is asking, or why.
-import type { Change, Inside, Look } from "@lasse-engine/world";
+import type { Change, PlayerCommand, Inside, Look, Needs } from "@lasse-engine/world";
 
 /** Counts up when something here changes its meaning. */
 export const CONTRACT = 1;
 
 /** Plays, through the same keys and taps as a person. */
 export type Action =
-  /** Presses keys together, for a moment or for some seconds of the game. */
-  | { do: "press"; keys: string | readonly string[]; seconds?: number }
-  /** Taps a button, by its words or its name, or a place on the screen. */
-  | { do: "tap"; button: string }
-  | { do: "tap"; x: number; y: number }
-  /** Walks to a place in the room, or to something in `look().can` or its name. `near`: it's enough to come this close. */
-  | { do: "walk"; to: readonly [number, number] | string; near?: number; run?: boolean }
-  /** Walks to something that `look().can` names, and does it there. `does` chooses when there are several things to do. */
-  | { do: "use"; thing: string; does?: string; run?: boolean }
-  /** The next line of a conversation. */
-  | { do: "next" }
-  /** Answers, by the words or by the number, counted from 0. */
-  | { do: "answer"; choice: string | number }
-  /** Moves to a line of the open menu, by its words or its name, and presses it. */
-  | { do: "choose"; item: string }
-  /** Chooses a square of a board, by its column and row. `grid` is the name of the board, if there are several. */
-  | { do: "choose"; square: readonly [number, number]; grid?: string }
-  /** Lets time of the game pass, until it takes input again or for some seconds. With `cue`, until an animation comes to the cue with this name, and for `seconds` at most. */
-  | { do: "wait"; seconds?: number; cue?: string };
+  | PlayerCommand
+  /** One that the game itself has added (`Script.addAction`), such as `{ do: "game", action: "use item", with: { item: "Potion" } }`. `look().actions` has them. */
+  | { do: "game"; action: string; with?: Readonly<Record<string, unknown>> };
 
 /** Sets something up without playing. It is marked in the log, and never shows that a player can do it. */
 export type Preparation = { do: "prepare"; change: Change };
@@ -51,6 +35,8 @@ export type Why =
   | "no effect"
   /** It took more steps than it may. */
   | "too long"
+  /** The code that the game has for this action has a mistake. */
+  | "broken"
   /** Whoever gave the command took it back, or the game was closed. */
   | "cancelled";
 
@@ -132,7 +118,16 @@ export interface Sight extends Look {
   buttons: { button: string; name: string; on: boolean }[];
   /** The boards on the screen, if there are any. */
   boards?: Board[];
+  /** What the game itself has added to this, by name (`Script.addView`). */
+  views?: Record<string, unknown>;
+  /** The actions that the game itself has added. */
+  actions?: Own[];
+  /** The questions that the game answers (`Script.addQuestion`). */
+  questions?: Omit<Own, "now">[];
 }
+
+/** An action or a question of the game's own. */
+export interface Own { name: string; about: string; needs: Needs; /** True, or why not. */ now: true | string }
 
 /** A board of squares. A square is its column and its row, counted from 0 at the upper left. */
 export interface Board {

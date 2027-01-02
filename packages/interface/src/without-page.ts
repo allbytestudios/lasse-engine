@@ -8,6 +8,8 @@ export interface Playable {
   look(): Sight | Promise<Sight>;
   /** Ends when the action is over and the game takes input again. `over: false` means that it didn't come to that. */
   act(command: Action): Result | Promise<Result>;
+  /** Asks something that the game itself can answer (`look().questions`). */
+  ask(question: string, given?: Readonly<Record<string, unknown>>): Result | Promise<Result>;
   /** The log after a line. */
   since(n: number): { entries: Entry[]; last: number } | Promise<{ entries: Entry[]; last: number }>;
 }
@@ -30,6 +32,7 @@ export async function openWithoutPage({ actions = Object.keys(defaultKeys), ...o
     world, game,
     get recording() { return world.recording; },
     look: () => game.look({ ways: true }),
+    ask: (question, given) => game.ask(question, given),
     since: (n) => game.since(n, Infinity),
     act(command) {
       if (broken) return { ok: false, why: "cancelled", about: "the game has stopped with an error" };

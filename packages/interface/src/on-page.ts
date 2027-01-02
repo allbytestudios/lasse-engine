@@ -16,6 +16,7 @@ export function playOnPage({ world, hands }: Pick<GameView, "world" | "hands">):
   return {
     game,
     look: () => game.look({ ways: true }),
+    ask: (question, given) => game.ask(question, given),
     since: (n) => game.since(n, Infinity),
     act: (command) => new Promise((resolve) => {
       const from = game.newest, begun = world.steps;

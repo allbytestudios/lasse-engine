@@ -28,6 +28,7 @@ import { Expected, Notes, stateOf, type OtherValue } from "./notes";
 import type { Difference } from "./check-recording";
 import { readSaved, type Place, type Saved } from "./saves";
 import { Offers, type Offer } from "./offers";
+import { Own } from "./own";
 import type { Worn } from "@lasse-engine/render/src/looks";
 import { hasAmount, readEffects, SpriteEffect, usualAmount } from "./effects";
 import { Sounds } from "./sounds";
@@ -107,6 +108,8 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   readonly states: States;
   /** What the player can do in this room. */
   readonly offers = new Offers(this);
+  /** What the game adds to what a program can see and do. */
+  readonly own = new Own();
   /** What happens in the rooms, from the files of the project. */
   readonly events: Events;
   /** All commands, triggers and conditions that events can use. `describe(world.kinds)` says what can be written in a file. */
@@ -727,6 +730,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
       this.talk.cancel(script);
       this.stories.cancel(script);
       this.offers.forget(script);
+      this.own.forget(script);
       if (this.asked?.owner === script) this.askForKey();
       for (const hold of this.holds.get(script) ?? []) hold.release();
       this.holds.delete(script);

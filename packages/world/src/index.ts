@@ -27,6 +27,7 @@ export { OptionsPage } from "./options-page";
 export { Page, pageLooks, type Part, type Row } from "./page";
 export { browserPreferences, type Chosen, type Fullscreen, type Preference, type Preferences } from "./preferences";
 export { Hands } from "./hands";
+export { optional, Own, type ActionOptions, type PlayerCommand, type Given, type Need, type Needs, type OwnAction, type OwnQuestion, type OwnView, type OwnStep, type QuestionOptions } from "./own";
 export { Offers, type Offer, type OfferOptions } from "./offers";
 export { Play, PlayError, type PlayOptions } from "./play";
 export { catchUp, TooLong } from "./catch-up";

@@ -27,8 +27,8 @@ The page with the game must stay visible: browsers let hidden pages stand still.
 
 | Kind | Commands |
 |---|---|
-| **Playing** | `press`, `tap`, `walk`, `use`, `next`, `answer`, `choose` (a line of the open menu), `wait` |
-| **Seeing** | `look` (what a player could notice), `state`, `log`, `picture` |
+| **Playing** | `press`, `tap`, `walk`, `use`, `next`, `answer`, `choose` (a line of the open menu), `wait`, `game` (an action that only this game has, section 6) |
+| **Seeing** | `look` (what a player could notice), `state`, `log`, `picture`, `own` and `ask` (section 6) |
 | **For finding faults** | `inside`: all nodes, hidden places, events and the memory. Nobody should play with it |
 | **Comparing** | `recording`: `keep` stores what was played on this page, `check` plays it again with the game as it is now and says what is different (below) |
 | **Setting up** | `prepare`, `clock`, `save`. What `prepare` does is marked in the log, because it never shows that a player could do it |
@@ -80,7 +80,44 @@ override ready() {
 
 Don't listen for the `use` key by hand: a program can't find that.
 
-## 6. Not yet
+## 6. What a game adds itself: views, questions and actions
+
+Walking, menus, boards and conversations are the same everywhere. What only one game has, its scripts add. An AI over MCP, Autoplay and tests all get the same.
+
+```ts
+// A view: what a player sees and `look` doesn't say. It is in `look().views.fight`.
+this.addView("fight", () => ({ turn: "fox", mine: true, fighters: [{ name: "owl-2", health: "9/13", square: [7, 8] }] }));
+
+// A question: what a player could find out without doing anything.
+this.addQuestion("reach", { about: "The squares that someone can walk to", needs: { from: "square?" }, answer: ({ from }) => this.squaresFrom(from) });
+
+// An action: several steps that always are the same, in one command.
+this.addAction("use item", {
+  about: "Uses something from the bag", needs: { item: "text", on: "square" },
+  can: () => !this.acted || "has acted",
+  *steps({ item, on }) {
+    yield { do: "choose", item: "Items" };
+    yield { do: "choose", item };
+    yield { do: "choose", square: on };
+    yield { do: "wait", until: () => this.acted };
+  },
+});
+```
+
+| Called from | View | Question | Action |
+|---|---|---|---|
+| A program | `look().views` | `game.ask("reach", { from: [2, 3] })` | `act({ do: "game", action: "use item", with: { item: "Potion", on: [1, 0] } })` |
+| MCP | `look` | `ask` | `game`. `own` lists what each needs |
+
+- **A view and a question never change anything,** and only say what a player can see, hear or find out. They give plain data.
+- **An action only presses what a player presses.** Each step is a command as in section 2, so it can't do what a player can't. It carries out and never decides: what has to be chosen is in `needs`.
+- It always ends. A step that fails ends it, and the answer has the number of the `step` and why: `not now`, `interrupted`, `too long`. `broken` means that the game's own code for it has a mistake.
+- `needs` can be `text`, `number`, `yes or no`, `square`, each also with `?` when it can be left out, or a list of words. What is given is checked before the game hears of it.
+- `can` is asked with what was given, and without anything for the list in `look`.
+- End with a `wait` until the effect is there. Then "done" means done, and nobody has to guess how long it takes.
+- They are there as long as their script. What happens in between, such as a hit, a game tells with `this.report("hit", { … })`, and the log has it.
+
+## 7. Not yet
 
 - Permissions for delivered games. For now anyone may use what is connected.
 - Scenes inside the workspace: only a game on its own page can be connected.

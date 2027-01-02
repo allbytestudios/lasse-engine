@@ -34,9 +34,12 @@ const playing = [
   tool("answer", "Plays: gives an answer in a conversation.", { choice: { description: "Its words, or its number counted from 0", anyOf: [{ type: "string" }, { type: "number" }] }, ...patience }, ["choice"]),
   tool("choose", "Plays: moves to a line of the open menu and presses it, or chooses a square of a board. `look` has them under `menu` and `boards`. To leave a menu, press `cancel`.", { item: text("A line of the menu: its words or its name"), square: { ...pair, description: "A square of a board: [column, row], counted from 0 at the upper left" }, grid: text("The name of the board, if there are several"), ...patience }),
   tool("wait", "Lets time of the game pass: until it takes input again, or for some seconds. With `cue`, until an animation comes to the cue with this name, such as \"hit\".", { seconds: number("Of the game. With a cue: at most so long, default 10", { minimum: 0, maximum: 600 }), cue: text("The name of a cue"), ...patience }),
+  tool("game", "Plays: does something that only this game has, in one go, such as attacking someone. `own` lists these actions with what each needs.", { action: text("Its name"), with: { type: "object", description: "What it needs, such as { item: \"Potion\" }" }, ...patience }, ["action"]),
 ];
 const others = [
   tool("look", "What a player could notice now: what can be done, buttons, the conversation, pictures, sounds. `state.ready` says whether the game takes input.", { ways: yesNo("Also say whether the player can get to each thing"), pictures: yesNo("Also list every picture. Default false") }),
+  tool("own", "What only this game has, described: its actions with what each needs and whether it can be done now, and the questions that it answers."),
+  tool("ask", "Asks the game something that `own` lists under `questions`. It changes nothing.", { question: text("Its name"), with: { type: "object", description: "What it needs" } }, ["question"]),
   tool("state", "Whether the game takes input now, and if not, what it waits for."),
   tool("log", "Everything that happened after a line of the log, in order.", { since: whole("The number of a line. Default 0", 0), most: whole("How many lines at most. Default 500. `more` says that there are newer ones", 1) }),
   tool("inside", "For finding faults, not for playing: all nodes, hidden places where something begins, events, and what the game remembers."),
@@ -79,9 +82,15 @@ export async function callTool(game: GameInterface, around: Around, name: string
     }
     switch (name) {
       case "look": {
-        const { sees, ...sight } = game.look({ ways: given.ways === true });
-        return { ...all, ok: true, ...sight, ...(given.pictures === true && { sees }) };
+        // What the actions and questions need is in `own`, because it stays the same.
+        const { sees, questions, actions, ...sight } = game.look({ ways: given.ways === true });
+        return { ...all, ok: true, ...sight, ...(actions && { actions: actions.map(({ name, now }) => ({ name, now })) }), ...(questions && { questions: questions.map(({ name }) => name) }), ...(given.pictures === true && { sees }) };
       }
+      case "own": {
+        const { actions = [], questions = [], views = {} } = game.look();
+        return { ...all, ok: true, actions, questions, views: Object.keys(views) };
+      }
+      case "ask": return { ...all, ...game.ask(String(given.question), given.with as Record<string, unknown> | undefined) };
       case "state": return { ...all, ok: true, ...game.state, newest: game.newest, ...(around.clock && { paused: around.clock.paused, speed: around.clock.speed }) };
       case "log": {
         const found = game.since(Number(given.since ?? 0), Number(given.most ?? 500));

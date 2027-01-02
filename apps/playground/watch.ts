@@ -17,6 +17,7 @@ function inWords(action: Action): string {
     case "tap": return "button" in action ? `Taps ${action.button}` : "Taps the screen";
     case "press": return `Presses ${[action.keys].flat().join(" and ")}`;
     case "walk": return "Walks";
+    case "game": return `Does: ${action.action}`;
     case "wait": return "Waits";
   }
 }

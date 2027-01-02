@@ -72,6 +72,7 @@ Each layer keeps **its own log**. All of them carry the same action number, the 
 | **Art and events don't match** | All layers agree with each other, but a person sees something else |
 | **Not known yet** | An honest answer. The log then says what is missing |
 
+- **Autoplay begins the search itself.** Each thing it finds names the layer to look at first, and how to make sure (`AUTOPLAY.md`, "Whose fault is it?"). What was given to Autoplay for a game counts as a layer of its own, apart from Autoplay's code.
 - A report of a fault contains: the spec, what was expected, what happened, the action's path through the logs, the verdict and its proof.
 - The same recording can be played again at each layer: as input to the game, as calls to the interface, and as answers to Autoplay.
 - "The game hangs", "the player is stuck" and "Autoplay has stopped" look alike from outside. Each layer therefore has its own sign of life.

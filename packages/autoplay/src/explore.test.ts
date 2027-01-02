@@ -2,6 +2,7 @@ import { openWithoutPage, type Action, type Entry, type Playable, type Sight } f
 import { checkRecording, Area, Script, Walk, type NodeFile, type ProjectFile } from "@lasse-engine/world";
 import { expect, it } from "vitest";
 import { describeTour, explore, type Goal } from "./explore";
+import { suspectOf } from "./suspect";
 
 // A small game: a key is in the chest of the cellar, and with it the gate of the yard opens. Ben knows where it is. Each test plants one mistake in it.
 class Chest extends Script {
@@ -86,6 +87,7 @@ function pretend(sights: Partial<Sight>[], act: (command: Action) => object = ()
     asked,
     look: () => ({ step: asked.length * 60, time: asked.length, room: "a", ready: true, keys: "player", sees: [], hears: [], can: [], buttons: [], state: { step: 0, time: 0, room: "a", ready: true, keys: "player", holder: "program" }, ...now() }) as Sight,
     act: (command) => (asked.push(command), act(command) as { ok: boolean }),
+    ask: () => ({ ok: false }),
     since: () => ({ entries: log, last: 0 }),
   };
 }
@@ -97,4 +99,24 @@ it("judges only what it is told, without a game", async () => {
   expect((await explore(pretend([{}]))).findings).toMatchObject([{ what: "stuck", about: "there is nothing to do here" }]);
   const many = pretend([{ can: [chest] }]);
   expect([(await explore(many, { most: 5 })).end, many.asked.length]).toEqual(["enough", 5]);
+});
+
+it("names the layer where the search should begin", async () => {
+  const layerOf = async (more: Parameters<typeof game>[0], given = goals) => (await explore(await openWithoutPage(game(more)), { goals: given })).findings.map(({ what, suspect }) => [what, suspect.layer]);
+  expect(await layerOf({ chest: { broken: true } })).toEqual([["error", "game"]]);
+  // The game is fine, and what was given along for it isn't.
+  expect(await layerOf({}, [{ name: "odd", reached: (sight) => (sight.views!.fight as { won: boolean }).won }])).toEqual([["bad goal", "data"]]);
+
+  const chest = { thing: "chest", does: "open", by: "use", x: 0, y: 0, now: true, near: false, way: true } as const, before = { can: [chest] } as unknown as Sight;
+  const use: Action = { do: "use", thing: "chest" }, own: Action = { do: "game", action: "heal" };
+  const layer = (...[command, result, more]: Parameters<typeof suspectOf>) => suspectOf(command, result, more)?.layer;
+  expect(layer(use, { ok: true })).toBeUndefined();
+  expect(layer(use, { ok: false, over: false })).toBe("engine");
+  expect(layer(use, { ok: false, why: "not now" }, { before })).toBe("engine");
+  expect(layer(use, { ok: false, why: "no effect" })).toBe("game");
+  expect(layer(use, { ok: false, why: "interrupted" })).toBe("nobody");
+  expect(layer(use, { ok: false, over: false, setup: "the game is paused" })).toBe("setup");
+  // The same answer means something else depending on who chose the command, and on whether the game had already agreed.
+  expect([layer(own, { ok: false, why: "unknown" }, { from: "data" }), layer(own, { ok: false, why: "unknown" }), layer(own, { ok: false, why: "unknown", step: 2 }, { from: "data" })]).toEqual(["data", "autoplay", "game"]);
+  expect([layer(own, { ok: false, why: "not now" }, { from: "data" }), layer(own, { ok: false, why: "not now", step: 3 }, { from: "data" }), layer(own, { ok: false, why: "broken", step: 1 }, { from: "data" })]).toEqual(["data", "game", "game"]);
 });
