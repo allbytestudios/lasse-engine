@@ -14,6 +14,7 @@ import { createCell, type Cell } from "./cell";
 import { readInline } from "../markdown";
 import type { Words } from "../words";
 import { rememberedDebugger } from "./debugger";
+import { createSection, type Section } from "./sections";
 import { mountCodeBox, type CodeBox, type CodeBoxOptions, type ProgramAbove } from "./code-box";
 import { inline, showText, type OpenLink, type ShowLater } from "./markdown";
 import "./notebook.css";
@@ -81,6 +82,13 @@ export async function mountNotebook(parent: HTMLElement, source: string, options
   const boxOf = (item: Item): ProgramAbove => (item.program!.closed ? { code: item.program!.code } : cells.get(item)!.box!);
   const titles = new Map<string, HTMLElement>();
   const signs: { items: Item[]; sign: HTMLElement }[] = [];
+  /** What a main title folds, with its tasks. In an optional one, the optional tasks count. */
+  const sections: { section: Section; tasks: Item[] }[] = [];
+  /** Opens whatever this is folded in. */
+  const reveal = (inside: HTMLElement): void => {
+    for (const { section } of sections) if (section.body.contains(inside)) section.open();
+    for (let fold = inside.closest("details"); fold; fold = fold.parentElement!.closest("details")) fold.open = true;
+  };
 
   const openLink: OpenLink = ({ file, name }) => {
     if (file !== undefined) options.onOpen?.(file, name);
@@ -124,6 +132,10 @@ export async function mountNotebook(parent: HTMLElement, source: string, options
     bar.value = passed;
     count.textContent = passed === total ? `All ${total} done` : `${passed} of ${total} done`;
     for (const { items, sign } of signs) sign.hidden = !items.every((item) => session.hasPassed(item));
+    for (const { section, tasks } of sections) {
+      const done = tasks.filter((item) => session.hasPassed(item)).length;
+      section.says(tasks.length === 0 ? "" : done === tasks.length ? "All done" : `${done} of ${tasks.length} done`);
+    }
   }
 
   const byLine = new Map(session.items.map((item) => [item.line, item]));
@@ -170,24 +182,28 @@ export async function mountNotebook(parent: HTMLElement, source: string, options
         options.onProgress?.(session.progress);
       },
       onNext() {
-        const list = [...cells.values()];
-        list[list.indexOf(cell) + 1]?.focus();
+        const list = [...cells.values()], next = list[list.indexOf(cell) + 1];
+        if (!next) return;
+        reveal(next.node);
+        next.focus();
       },
     });
     cells.set(item, cell);
   };
+  /** Where the next part goes: under the last main title. */
+  const place = (): HTMLElement => sections.at(-1)?.section.body ?? page;
   const showFold = (fold: Fold): void => {
     if (fold.later !== undefined) {
       const name = fold.later === "" ? "" : bookName(fold.later, options.books);
       const title = element("p", "nb-later-title", icon(Telescope), element("span", "", element("strong", "", "Later: ", ...inline(fold.title)), ...(name ? [` · ${name.charAt(0).toUpperCase()}${name.slice(1)}`] : [])));
       const box = element("section", "nb-later", title);
       box.setAttribute("aria-label", `Later: ${plainText(readInline(fold.title))}`);
-      page.append(box);
+      place().append(box);
       for (const part of fold.parts) show(part, box);
       return;
     }
     const inside = element("div", "nb-fold-inside");
-    page.append(element("details", "nb-fold", element("summary", "", icon(ChevronRight), element("span", "", ...inline(fold.title))), inside));
+    place().append(element("details", "nb-fold", element("summary", "", icon(ChevronRight), element("span", "", ...inline(fold.title))), inside));
     for (const part of fold.parts) show(part, inside);
   };
 
@@ -195,12 +211,19 @@ export async function mountNotebook(parent: HTMLElement, source: string, options
   let under: Item[] = [];
   for (const part of notebook.parts) {
     if (part.kind === "fold") showFold(part);
-    else if (part.kind !== "title") show(part, page);
+    else if (part.kind !== "title") show(part, place());
     else {
       now = undefined;
       const next = notebook.parts.slice(notebook.parts.indexOf(part) + 1).find(({ kind }) => kind === "title");
       under = session.items.filter(({ line, cases }) => cases.length > 0 && line > part.line && line < (next?.line ?? Infinity));
       const title = element(`h${part.level}` as "h2", "", ...inline(part.text));
+      const main = part.level === 2;
+      if (main) {
+        const end = notebook.parts.find((other) => other.kind === "title" && other.level <= 2 && other.line > part.line)?.line ?? Infinity;
+        const all = session.items.filter(({ line, cases }) => cases.length > 0 && line > part.line && line < end), counted = all.filter(({ counts }) => counts);
+        const name = part.name ?? plainText(readInline(part.text)), same = notebook.parts.filter((other) => other.kind === "title" && other.level === 2 && other.line < part.line && other.text === part.text).length;
+        sections.push({ section: createSection(page, title, `${about.id}#${name}${same > 0 ? ` ${same + 1}` : ""}`), tasks: counted.length > 0 ? counted : all });
+      }
       title.tabIndex = -1;
       if (part.optional) title.append(element("small", "nb-optional", "optional"));
       if (under.length > 0) {
@@ -209,15 +232,18 @@ export async function mountNotebook(parent: HTMLElement, source: string, options
         signs.push({ items: under, sign });
       }
       if (part.name !== undefined) titles.set(part.name, title);
-      page.append(title);
+      if (!main) place().append(title);
     }
   }
   for (const [item, cell] of cells) cell.showTest(testsOf.get(item)!.join("\n"));
   showProgress();
+  for (const { section } of sections) section.restore();
   options.onProgress?.(session.progress);
 
   function goTo(name: string): boolean {
     const title = titles.get(name);
+    if (title) reveal(title);
+    sections.find(({ section }) => section.body === title?.nextElementSibling)?.section.open();
     title?.scrollIntoView({ block: "start" });
     title?.focus({ preventScroll: true });
     return title !== undefined;

@@ -35,6 +35,7 @@ interface CellOptions {
 }
 
 export interface Cell {
+  readonly node: HTMLElement;
   /** Missing for a test of a file. */
   readonly box?: CodeBox;
   run(): Promise<void>;
@@ -224,7 +225,7 @@ export function createCell(parent: HTMLElement, item: Item, options: CellOptions
   }
 
   return {
-    ...(box && { box }),
+    node, ...(box && { box }),
     run: () => run(false), stop, markOld,
     showTest(source) {
       if (item.cases.length === 0) return test.remove();

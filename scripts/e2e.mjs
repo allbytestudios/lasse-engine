@@ -3994,6 +3994,105 @@ async function opensAProject() {
   await page.close();
 }
 
+/** The main titles of a notebook fold what is under them, which is remembered, and whatever leads inside opens it. */
+async function foldsSections() {
+  const { page, errors, shot } = await open({ wasm: true });
+  await page.goto(`${SITE}/#notebook`);
+  const title = (name) => page.getByRole("button", { name, exact: true }), isOpen = async (name) => (await title(name).getAttribute("aria-expanded")) === "true";
+  const heading = (name) => page.getByRole("heading", { level: 2 }).filter({ has: title(name) }), top = (name) => title(name).evaluate((node) => Math.round(node.getBoundingClientRect().top));
+  const cell = (i) => page.locator(".nb-cell").nth(i), height = (i) => cell(i).locator(".cm-editor").evaluate((node) => Math.round(node.getBoundingClientRect().height));
+  await title("Text").waitFor();
+  assert.deepEqual(await page.locator(".nb-section").evaluateAll((all) => all.map((one) => `${one.textContent} ${one.ariaExpanded}`)), ["Text true", "Programs true", "Tests true", "Extra true"]);
+  const heights = [await height(0), await height(3)];
+
+  // The title stays where it was clicked, at the end of the page too. Its tasks are counted, also those below smaller titles.
+  for (const name of ["Programs", "Tests", "Extra"]) {
+    await title(name).scrollIntoViewIfNeeded();
+    const before = await top(name);
+    await title(name).click();
+    assert.deepEqual([await isOpen(name), Math.abs((await top(name)) - before) <= 1], [false, true], name);
+  }
+  assert.equal(await cell(0).locator(".cm-content").isVisible(), false);
+  assert.match(await heading("Tests").innerText(), /0 of 2 done/);
+  assert.match(await heading("Extra").innerText(), /0 of 2 done/);
+  assert.doesNotMatch(await heading("Programs").innerText(), /done/i);
+  await shot("notebook-folded");
+
+  // It is remembered, and the editors are right when they appear.
+  await page.reload();
+  await title("Text").waitFor();
+  assert.deepEqual([await isOpen("Text"), await isOpen("Programs"), await isOpen("Tests"), await isOpen("Extra")], [true, false, false, false]);
+  await title("Programs").focus();
+  await page.keyboard.press("Tab");
+  assert.match(await page.evaluate(() => document.activeElement.textContent), /^Tests/, "nothing inside gets the keys");
+  await title("Programs").focus();
+  await page.keyboard.press("Enter");
+  await cell(0).locator(".cm-content").waitFor();
+  assert.equal(await height(0), heights[0]);
+
+  // Shift+Enter goes on into a folded section, and a link opens one.
+  await title("Tests").click();
+  assert.equal(await height(3), heights[1]);
+  await title("Tests").click();
+  await page.locator(".nb-fold summary").filter({ hasText: "More, with" }).click();
+  await cell(2).locator(".cm-content").click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.insertText("const last = 1;");
+  await page.keyboard.press("Shift+Enter");
+  await page.waitForFunction(() => document.activeElement.closest(".nb-cell") === document.querySelectorAll(".nb-cell")[3]);
+  assert.equal(await isOpen("Tests"), true);
+  // One task is done, and the folded title says so.
+  await page.keyboard.press("Control+A");
+  await page.keyboard.insertText("const start = 4;\nlet result = start * 2;");
+  await page.keyboard.press("Control+Enter");
+  await cell(3).getByText("It does everything it should:").waitFor();
+  await title("Tests").click();
+  assert.match(await heading("Tests").innerText(), /1 of 2 done/);
+  await page.getByRole("button", { name: "a title here" }).click();
+  assert.equal(await page.evaluate(() => document.activeElement.textContent.startsWith("Double it")), true);
+  assert.equal(await isOpen("Tests"), true);
+  // The browser's search opens it. A page can't search as a person does, but the browser tells it in this way.
+  await title("Extra").evaluate((node) => node.closest("h2").nextElementSibling.dispatchEvent(new Event("beforematch")));
+  assert.deepEqual([await isOpen("Extra"), await page.locator(".nb-part").last().getAttribute("hidden")], [true, null]);
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await title("Programs").scrollIntoViewIfNeeded();
+  await shot("notebook-folded-phone");
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // "Done" and not twice, where the task is right below the title.
+  await page.goto(`${SITE}/#project`);
+  await page.waitForFunction(() => window.workspace?.view);
+  await page.evaluate(() => window.workspace.view.show("other"));
+  const two = page.locator("h2").filter({ has: title("Two") }), answer = page.locator(".nb-part .nb-cell").last();
+  await title("Two").waitFor();
+  await answer.locator(".cm-content").click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.insertText("const answer = 42;");
+  await page.keyboard.press("Control+Enter");
+  await two.getByText("Done", { exact: true }).waitFor();
+  await title("Two").click();
+  assert.match(await two.innerText(), /^Two\s*Done$/);
+
+  // A scene stands still while it is folded away, and goes on after that.
+  await page.goto(`${SITE}/#play`);
+  await page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: "notes.jnote" }).click();
+  const scene = page.locator(".nb-part .nb-scene");
+  const last = page.locator(".nb-part .nb-cell").last();
+  await last.getByRole("button", { name: "Run", exact: true }).click();
+  await scene.frameLocator("iframe:not([data-starting]):not([data-closing])").locator("canvas").waitFor();
+  const steps = () => page.frames().at(-1).evaluate(() => new Promise((done) => { let n = 0; const count = () => { n++; requestAnimationFrame(count); }; requestAnimationFrame(count); setTimeout(() => done(n), 500); }));
+  assert.ok((await steps()) > 5);
+  await title("On a board").click();
+  await page.waitForTimeout(300);
+  assert.ok((await steps()) <= 1, "nothing is drawn while it is folded");
+  await title("On a board").click();
+  await page.waitForTimeout(300);
+  assert.ok((await steps()) > 5);
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 /** A notebook with dummy content: every part, running, tests, what is kept, and that nothing in a file can do harm. */
 async function showsANotebook() {
   const { page, errors, shot } = await open();
@@ -4010,7 +4109,7 @@ async function showsANotebook() {
   assert.deepEqual(await events(), ["0/2"]);
 
   // Text. HTML stays text, and only safe addresses are links.
-  const text = page.locator(".nb-page > p").nth(0);
+  const text = page.locator(".nb-part > p").nth(0);
   assert.match(await text.innerText(), /Map<string, number> as code, and <b>HTML<\/b> that stays text/);
   assert.equal(await page.locator(".nb-page a").count(), 1);
   assert.equal(await page.locator(".nb-page b").count(), 0);
@@ -4155,7 +4254,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [followsAFolder, showsTheStart, playsByProgram, watchesAProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, fillsATurnedPhone, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, keepsAPlace, placesDepth, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, playsWithoutWebgl, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
+  const parts = [followsAFolder, showsTheStart, playsByProgram, watchesAProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, fillsATurnedPhone, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, keepsAPlace, placesDepth, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, playsWithoutWebgl, animatesASheet, shapesATable, buildsARoom, showsANotebook, foldsSections, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

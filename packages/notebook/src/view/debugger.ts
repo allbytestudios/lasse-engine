@@ -1,4 +1,5 @@
 // The debugger below a program: it goes through what the program did, step by step, also backward.
+import { remembered } from "./remembered";
 import { button, createDebugPanel, element } from "@lasse-engine/studio/src/parts";
 import { nextStep, type Move, type Recording } from "@lasse-engine/studio/src/tools";
 import { ArrowDownToLine, ArrowUpFromLine, Redo2, StepBack, StepForward, X } from "lucide";
@@ -106,25 +107,8 @@ export function createDebugger(box: CodeBox, { keysIn, onPrinted, onClose }: {
   };
 }
 
-const KEY = "lasse:debugger";
-
 /** Remembers on this device at which programs the debugger is open. */
 export function rememberedDebugger(id: string): { open: boolean; onOpen(open: boolean): void } {
-  const read = (): string[] => {
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-      return Array.isArray(saved) ? saved.filter((one): one is string => typeof one === "string") : [];
-    } catch {
-      return []; // storage can be off, or hold something else
-    }
-  };
-  return {
-    open: read().includes(id),
-    onOpen(open) {
-      const others = read().filter((one) => one !== id);
-      try {
-        localStorage.setItem(KEY, JSON.stringify(open ? [...others.slice(-99), id] : others));
-      } catch {} // then it is closed next time
-    },
-  };
+  const { on, set } = remembered("lasse:debugger", id);
+  return { open: on, onOpen: set };
 }

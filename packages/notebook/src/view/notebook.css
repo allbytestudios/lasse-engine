@@ -1,6 +1,6 @@
 /* A notebook. It fills the width it gets, and scrolls with the page or in its parent. */
 .nb { box-sizing: border-box; background: var(--nb-background, #1e222a); color: var(--nb-text, #d7dae0); font: 16px/1.6 var(--nb-font, system-ui, sans-serif); text-align: left; --nb-right: #5fd39a; --nb-wrong: #ffb086; --nb-line: #3a404c; --nb-raised: #282d37; --nb-quiet: #a5acba; --nb-later: #cba6f7; --nb-code-font: ui-monospace, Consolas, Menlo, monospace; }
-.nb [hidden] { display: none !important; }
+.nb [hidden]:not([hidden="until-found"]) { display: none !important; }
 .nb svg { flex: none; vertical-align: -3px; }
 .nb-page { box-sizing: border-box; max-width: var(--nb-width, 820px); margin: 0 auto; padding: 24px 20px 80px; }
 .nb :is(h1, h2, h3, h4) { margin: 1.6em 0 0.5em; color: inherit; line-height: 1.25; scroll-margin-top: 12px; }
@@ -22,6 +22,13 @@
 .nb-optional { color: var(--nb-quiet); font-weight: 400; }
 .nb-done { color: var(--nb-right); }
 .nb-done svg { margin-right: 4px; }
+
+/* A main title folds what is under it. */
+.nb .nb-section { margin: 0; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nb-section svg { margin-right: 6px; transition: rotate 0.15s; }
+.nb-section[aria-expanded="true"] svg { rotate: 90deg; }
+.nb-folded { margin-left: 10px; color: var(--nb-quiet); font-size: 13px; font-weight: 400; vertical-align: 2px; }
+.nb h2:has(> .nb-done:not([hidden])) > .nb-folded { display: none; }
 
 .nb-table { max-width: 100%; margin: 0.9em 0; overflow-x: auto; }
 .nb-table table { border-collapse: collapse; }
@@ -77,7 +84,7 @@
 .nb-mistakes { padding: 4px 16px 8px; border: 1px solid var(--nb-wrong); border-radius: 8px; }
 .nb-mistakes h2 { margin: 0.5em 0; padding: 0; border: 0; font-size: 17px; }
 @media (max-width: 500px) { .nb-page { padding: 16px 12px 60px; } .nb h1 { font-size: 25px; } }
-@media (prefers-reduced-motion: reduce) { .nb-fold > summary svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .nb-fold > summary svg, .nb-section svg { transition: none; } }
 
 /* Scenes that a program shows, next to each other when there is room. */
 .nb-scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; padding: 0 12px 10px; }

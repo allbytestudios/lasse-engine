@@ -49,7 +49,7 @@ People and AI use the same notebooks, with the same results.
 | **N14** | Works under a strict security policy and makes no requests to other sites. Heavy parts, such as the type checker, load only when a notebook needs them |
 | **N15** | A run gives its results as data too: the printed lines, the error with its line, and what the program's own variables hold at the end, maps included |
 | **N16** | Lines can be tried against the types of a program, without running them: which are allowed, and which are type errors |
-| **N17** | Text and code can be folded under a title. A changed cell can get its first code back |
+| **N17** | A click on a main title (`##`) folds everything up to the next one, and says how many of its tasks are done. Everything is open at first, and nothing folds by itself. The choice is remembered on the device. Links, Shift+Enter and the browser's search open what they lead into, and a scene inside stands still. A changed cell can get its first code back |
 | **N18** | A test cell says what must be true, and shows whether it is: "the player wins 45 to 55% of the fights". A notebook knows how many of its test cells pass, without those in optional parts. Nothing is ever locked because of it |
 | **N19** | Two ways to open a file. **Reading:** code can be changed and run, and everything else stays as it is; the changes are saved apart from the file. **Editing:** everything can be changed, and the file itself is saved |
 | **N20** | Works with the keyboard alone, with a screen reader, and on a screen 375 pixels wide |
