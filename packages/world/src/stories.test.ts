@@ -157,3 +157,42 @@ it("refuses what makes no sense, with a clear message", async () => {
   expect(() => teller.story(function* () { yield "soon" as never; })).toThrow("a story can wait for seconds");
   expect(teller.world.stories.open).toBe(false);
 });
+
+it("goes on when what it waits for is cut off", async () => {
+  const cut: [string, (then: () => void, play: Play, ben: Character, teller: Teller) => () => void, (play: Play, ben: Character, teller: Teller) => void][] = [
+    ["a tween of someone who is removed", (then, _, ben, teller) => teller.tween(ben, { alpha: 0 }, 5, { then }), (_, ben) => ben.remove()],
+    ["a tween that another one takes over", (then, _, ben, teller) => teller.tween(ben, { alpha: 0 }, 5, { then }), (_, ben, teller) => void teller.tween(ben, { alpha: 1 }, 5)],
+    ["a walk of someone who is removed", (then, _, ben) => ben.script(Walk).to({ x: 300, y: 0 }, { then }), (_, ben) => ben.remove()],
+    ["a walk that another one replaces", (then, _, ben) => ben.script(Walk).to({ x: 300, y: 0 }, { then }), (_, ben) => void ben.script(Walk).to({ x: 100, y: 50 })],
+    ["a conversation of someone who is removed", (then, _, ben) => ben.script(Walk).talk({ lines: ["Hello"], then }), (_, ben) => ben.remove()],
+  ];
+  for (const [what, begin, end] of cut) {
+    const { play, ben, teller } = await start(function* () {
+      log.push(yield (then) => begin(then, play, ben, teller));
+      log.push("on");
+    });
+    play.press("use");
+    play.wait(0.5);
+    expect([what, log]).toEqual([what, []]);
+    end(play, ben, teller);
+    expect([what, log]).toEqual([what, []]); // not in the middle of whatever did it
+    play.wait(0.1);
+    expect([what, log.slice(1), log[0] || false, play.world.stories.open]).toEqual([what, ["on"], false, false]);
+  }
+});
+
+it("calls nobody who was removed as well, or is in another room now", async () => {
+  const { play, ben, teller } = await start(function* () {});
+  let called = 0;
+  const then = () => void called++;
+  teller.tween(ben, { alpha: 0 }, 5, { then });
+  ben.script(Walk).tween(teller.node as never, { x: 50 } as never, 5, { then });
+  ben.remove();
+  teller.node.remove();
+  play.wait(0.5);
+  expect(called).toBe(0);
+  play.world.player!.script(Walk).to({ x: -300, y: 0 }, { then });
+  play.world.go("two");
+  play.wait(3);
+  expect([called, play.world.room]).toEqual([0, "two"]);
+});

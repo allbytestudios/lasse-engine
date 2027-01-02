@@ -28,6 +28,7 @@ A 2D engine for games that are **made and played in the browser**. The core is W
 | `REMEMBERING.md` | What the game remembers and for how long, how people and things follow from it, and **who has the keys** |
 | `WORKSPACE.md` | One frame for a project: its files, tabs and breadcrumbs, what a project looks like, and how to show one on a page |
 | `INTERFACE.md` | Text, bars, buttons, menus and boards as nodes: their properties, who hears a tap, and how tests use them |
+| `PLAN.md` | **What comes next, and why.** Ideas from six other engines are in `specs/engines.md` |
 | `MCP.md` | **A program plays:** the commands over MCP, how an action ends, the log, and how a game says what can be done in it |
 | `PLAYER.md` | Playing a project's scenes from its own files: Run, builds, mistakes, endless loops, who gets the keys, settings and reports of a scene, taps, and which camera counts |
 | `LIVE.md` | An open page that follows a folder: an agent saves a file, and the game begins again with it |

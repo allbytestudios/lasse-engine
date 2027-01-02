@@ -12,7 +12,7 @@ export interface Actor {
   facing: Direction;
   /** Distance per second. */
   speed: number;
-  /** Goes to a place in the world. `then` hears whether they got there. */
+  /** Goes to a place in the world. `then` hears whether they got there, and whether they were sent somewhere else meanwhile. */
   to(place: Point, options?: WalkOptions): () => void;
   face(direction: Direction): void;
   /** Whether they keep looking where they look at the end of an event. Otherwise they turn back to where they looked before it. */
@@ -29,7 +29,7 @@ class Glide implements Actor {
   face(direction: Direction): void { this.facing = direction; }
   to(place: Point, { speed = this.speed, then }: WalkOptions = {}): () => void {
     const { node, stage } = this, from = node.worldPosition, goal = stage.inside(node, place);
-    return stage.tween(node, goal, Math.hypot(place.x - from.x, place.y - from.y) / speed, { curve: "even", then: () => then?.(true) });
+    return stage.tween(node, goal, Math.hypot(place.x - from.x, place.y - from.y) / speed, { curve: "even", then });
   }
 }
 

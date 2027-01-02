@@ -2458,7 +2458,7 @@ async function playsByProgram() {
     const { page, errors, shot } = await open({ wasm: true, relay });
     await page.goto(`${SITE}/?mcp=${port}#room`);
     await page.waitForFunction(() => window.room);
-    while ((await rpc("tools/list")).tools.length === 0) await page.waitForTimeout(50);
+    while (!(await rpc("tools/list")).tools.some(({ name }) => name === "look")) await page.waitForTimeout(50);
     const { can } = await call("look", { ways: true });
     assert.deepEqual(can.filter(({ way }) => way === true).map(({ does }) => does).sort(), ["open", "talk"]);
     assert.equal((await call("use", { thing: can.find(({ does }) => does === "open").thing })).ok, true);
@@ -2498,6 +2498,18 @@ async function playsByProgram() {
     await shot("program");
     await call("release");
     assert.equal((await call("state")).holder, "person");
+    // A second game doesn't take the place of the first one, and each gets only its own commands.
+    const second = await open({ wasm: true, relay });
+    await second.page.goto(`${SITE}/?mcp=${port}&game=other#room`);
+    while ((await call("games")).games.filter(({ build }) => build).length < 2) await page.waitForTimeout(50);
+    assert.match((await call("state")).setup, /several games are open.*"room", "other"/);
+    const at = async (one) => one.evaluate(() => window.room.world.player.worldPosition), before = await at(page);
+    await second.page.bringToFront();
+    const walked = await call("press", { keys: ["left"], seconds: 0.3, game: "other" });
+    assert.deepEqual([walked.ok, walked.game.name], [true, "other"]);
+    assert.deepEqual(await at(page), before);
+    await second.page.close();
+    while ((await call("games")).games.length > 1) await page.waitForTimeout(50);
     assert.deepEqual(errors, []);
     await page.close();
     while (!(await call("state")).setup) await new Promise((resolve) => setTimeout(resolve, 50));

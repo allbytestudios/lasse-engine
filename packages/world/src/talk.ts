@@ -1,3 +1,4 @@
+import { waits } from "./stories";
 import { named, number, object, only, text, wholeNumber, type ProjectFile } from "./files";
 import type { AnyNode } from "./nodes";
 
@@ -139,6 +140,8 @@ export function checkTalk(project: ProjectFile): void {
 export class Talk {
   private running: Running | undefined;
   private shown: Shown | undefined;
+  /** A story that waits for a conversation that was cancelled. */
+  private late: (() => void)[] = [];
 
   constructor(private readonly style: TalkFile, private readonly play: (sound: string) => void, private readonly takeKeys: () => () => void) {}
 
@@ -193,6 +196,7 @@ export class Talk {
   }
 
   advance(dt: number): void {
+    for (const call of this.late.splice(0)) call();
     const { running } = this;
     if (!running || running.whole) return;
     const waited = Math.min(running.wait, dt);
@@ -230,9 +234,13 @@ export class Talk {
     running.then?.(running.choices.length > 0 ? running.chosen : undefined);
   }
 
-  /** Ends it at once, without an answer. With an owner, only if it is theirs. */
+  /** Ends it at once, without an answer. With an owner, only if it is theirs. Only a story that waits for it goes on, in the next step. */
   cancel(owner?: unknown): void {
-    if (this.running && (owner === undefined || this.running.owner === owner)) this.end();
+    const { running } = this;
+    if (!running || (owner !== undefined && running.owner !== owner)) return;
+    this.end();
+    const { then } = running;
+    if (then && waits.has(then)) this.late.push(() => then(undefined));
   }
 
   private end(): void {

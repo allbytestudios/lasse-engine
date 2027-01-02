@@ -25,6 +25,9 @@ interface Running {
   release(): void;
 }
 
+/** What stories wait with. Whatever ends without an answer can see here that nobody but a story would hear of it. */
+export const waits = new WeakSet<object>();
+
 /** What happens step by step, such as two people who meet and talk. It takes the time of the game, so it stands still when the game does. */
 export class Stories {
   private running: Running[] = [];
@@ -110,6 +113,7 @@ export class Stories {
       over = true;
       done(result);
     };
+    waits.add(once);
     if (typeof step === "number") return this.after(step, once);
     if (typeof step === "function") return step(once) ?? (() => {});
     if (!Array.isArray(step)) throw new Error("a story can wait for seconds, for a function that calls what it is given, or for a list of them");

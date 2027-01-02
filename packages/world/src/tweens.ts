@@ -14,8 +14,11 @@ export type Numbers<Of> = { [Key in keyof Of as Of[Key] extends number ? Key : n
 export interface TweenOptions {
   /** Default `smooth`. */
   curve?: Curve;
-  /** Calls when it is there. Not when it is cancelled, or when something else takes over all of it. */
-  then?(): void;
+  /**
+   * Calls when it is over, with whether it got there. `arrived` is false when something else took over all of it, or when what it changes was removed: with `replaced`, in the next step.
+   * So whoever waits for it never waits for ever. Not when it is cancelled, or when whoever began it was removed.
+   */
+  then?(arrived: boolean, replaced?: boolean): void;
 }
 
 interface Tween {
@@ -25,12 +28,14 @@ interface Tween {
   passed: number;
   seconds: number;
   curve: (part: number) => number;
-  then: (() => void) | undefined;
+  then: TweenOptions["then"];
 }
 
 /** Changes numbers bit by bit in the time of the game, such as where something is or how much of it can be seen. */
 export class Tweens {
   private running: Tween[] = [];
+  /** Who has to hear that something won't arrive any more. Not at once, because that could be in the middle of a removal. */
+  private late: { owner: unknown; call: () => void }[] = [];
   /** While one says that it is there: how long ago in this step that was. What it starts goes on from then, so nothing is lost between two in a row. */
   private over = 0;
 
@@ -46,7 +51,7 @@ export class Tweens {
       return { key, from, to: value };
     });
     for (const other of this.running) if (other.target === thing) other.values = other.values.filter(({ key }) => !values.some((mine) => mine.key === key));
-    this.running = this.running.filter((other) => other.values.length > 0);
+    this.lose((other) => other.values.length === 0);
     const tween: Tween = { owner, target: thing, values, passed: this.over, seconds, curve: curves[curve], then };
     this.running.push(tween);
     return () => void (this.running = this.running.filter((other) => other !== tween));
@@ -54,11 +59,30 @@ export class Tweens {
 
   /** Cancels all of one owner, such as a script that is removed, and all that change a node that is removed. */
   cancel(ownerOrTarget: unknown): void {
-    this.running = this.running.filter(({ owner, target }) => owner !== ownerOrTarget && target !== ownerOrTarget);
+    this.running = this.running.filter(({ owner }) => owner !== ownerOrTarget);
+    this.late = this.late.filter(({ owner }) => owner !== ownerOrTarget);
+    this.lose(({ target }) => target === ownerOrTarget);
+  }
+
+  /** Calls it at the beginning of the next step, unless its owner is removed before. */
+  soon(owner: unknown, call: () => void): void { this.late.push({ owner, call }); }
+  /** For the world: whoever would still hear of something was in a room that is gone. */
+  forget(): void { this.late = []; }
+
+  private lose(isIt: (tween: Tween) => boolean): void {
+    const { running } = this;
+    this.running = running.filter((tween) => !isIt(tween));
+    for (const { owner, then } of running.filter(isIt)) if (then) this.soon(owner, () => then(false, true));
   }
 
   /** With `isIts` only those of some owners go on. */
   advance(dt: number, isIts: (owner: unknown) => boolean = () => true): void {
+    for (const one of this.late.filter(({ owner }) => isIts(owner))) {
+      // The one before it may have removed its owner.
+      if (!this.late.includes(one)) continue;
+      this.late = this.late.filter((other) => other !== one);
+      one.call();
+    }
     for (const tween of [...this.running]) {
       // One that ended before it may have cancelled it.
       if (!this.running.includes(tween) || !isIts(tween.owner)) continue;
@@ -69,7 +93,7 @@ export class Tweens {
       this.running = this.running.filter((other) => other !== tween);
       this.over = Math.max(0, tween.passed - tween.seconds);
       try {
-        tween.then?.();
+        tween.then?.(true);
       } finally {
         this.over = 0;
       }

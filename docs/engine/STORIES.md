@@ -16,6 +16,7 @@ this.story(function* () {
 - Each `yield` waits: for seconds, for a function that calls what it is given, or for a list of those at once. Everything in the engine that takes time has a `then`, so all of it fits.
 - **The player can't do anything meanwhile**, unless the story is `free`. A conversation in it still gets its keys.
 - It takes the time of the game: it stands still with it, and is the same in a recording.
+- **It never waits for ever for something that was cut off.** When someone is sent somewhere else, when another `tween` takes over, or when whatever should move or talk is removed, the story goes on in the next step. What it waited for then gives `false`, or nothing for a conversation.
 - It is cancelled when its node is removed or the room changes. What it waited for is cancelled too, and what the code has in `finally` still happens.
 - `world.stories.open` says whether one keeps the player waiting, and `world.keysOf` who has the keys (`REMEMBERING.md`).
 

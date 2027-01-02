@@ -1,9 +1,10 @@
 // The commands of the game as MCP tools. The game defines and carries them out itself, and whatever passes them on only needs this list.
 import type { Change } from "@lasse-engine/world";
+import { mistakeIn, type Form } from "./check";
 import { CONTRACT, type Action, type Entry, type Result } from "./contract";
 import { messageOf, type GameInterface } from "./game-interface";
 
-export interface Tool { name: string; description: string; inputSchema: { type: "object"; properties: Record<string, object>; required?: string[]; additionalProperties: false } }
+export interface Tool { name: string; description: string; inputSchema: { type: "object"; properties: Record<string, Form>; required?: string[]; additionalProperties: false } }
 
 /** What goes with the game on a page: its clock, and a picture of it. */
 export interface Around {
@@ -14,29 +15,31 @@ export interface Around {
   picture?(): string;
 }
 
-const tool = (name: string, description: string, properties: Record<string, object> = {}, required: string[] = []): Tool => ({ name, description, inputSchema: { type: "object", properties, ...(required.length > 0 && { required }), additionalProperties: false } });
-const number = (description: string) => ({ type: "number", description }), text = (description: string) => ({ type: "string", description }), yesNo = (description: string) => ({ type: "boolean", description });
-const run = { run: yesNo("Run, if the game has a key for it") }, patience = { patience: number("Answer after this many real seconds at the latest, also when it isn't over. Default 60") };
+const tool = (name: string, description: string, properties: Record<string, Form> = {}, required: string[] = []): Tool => ({ name, description, inputSchema: { type: "object", properties, ...(required.length > 0 && { required }), additionalProperties: false } });
+const number = (description: string, limits: Pick<Form, "minimum" | "exclusiveMinimum" | "maximum"> = {}): Form => ({ type: "number", description, ...limits }), whole = (description: string, minimum: number): Form => ({ type: "integer", description, minimum });
+const text = (description: string): Form => ({ type: "string", description }), yesNo = (description: string): Form => ({ type: "boolean", description });
+const pair = { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 } satisfies Form;
+const run = { run: yesNo("Run, if the game has a key for it") }, patience = { patience: number("Answer after this many real seconds at the latest, also when it isn't over. Default 60", { exclusiveMinimum: 0, maximum: 600 }) };
 
 /** Those that play. Each answers when its action is over and the game takes input again. */
 const playing = [
-  tool("press", "Plays: presses keys together, for a moment or for some seconds of the game. While `look` says `asksForKey`, give the one key or button itself, such as \"KeyK\" or \"PadSouth\".", { keys: { type: "array", items: { type: "string" }, description: "Such as [\"right\", \"run\"]" }, seconds: number("At most 60"), ...patience }, ["keys"]),
+  tool("press", "Plays: presses keys together, for a moment or for some seconds of the game. While `look` says `asksForKey`, give the one key or button itself, such as \"KeyK\" or \"PadSouth\".", { keys: { type: "array", items: { type: "string" }, minItems: 1, description: "Such as [\"right\", \"run\"]" }, seconds: number("At most 60", { minimum: 0, maximum: 60 }), ...patience }, ["keys"]),
   tool("tap", "Plays: taps a button by its words or name, or a place on the screen.", { button: text("Its words or its name"), x: number("On the screen"), y: number("On the screen"), ...patience }),
-  tool("walk", "Plays: walks to a place in the room or to something in it, around what is in the way.", { to: { description: "[x, y], or a name", anyOf: [{ type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 }, { type: "string" }] }, near: number("It's enough to come this close"), ...run, ...patience }, ["to"]),
+  tool("walk", "Plays: walks to a place in the room or to something in it, around what is in the way.", { to: { description: "[x, y], or a name", anyOf: [pair, { type: "string" }] }, near: number("It's enough to come this close", { minimum: 0 }), ...run, ...patience }, ["to"]),
   tool("use", "Plays: walks to something that `look` lists under `can`, and does it there.", { thing: text("Its name"), does: text("Which one, if there are several things to do"), ...run, ...patience }, ["thing"]),
   tool("next", "Plays: goes on to the next line of a conversation.", patience),
   tool("answer", "Plays: gives an answer in a conversation.", { choice: { description: "Its words, or its number counted from 0", anyOf: [{ type: "string" }, { type: "number" }] }, ...patience }, ["choice"]),
-  tool("choose", "Plays: moves to a line of the open menu and presses it, or chooses a square of a board. `look` has them under `menu` and `boards`. To leave a menu, press `cancel`.", { item: text("A line of the menu: its words or its name"), square: { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2, description: "A square of a board: [column, row], counted from 0 at the upper left" }, grid: text("The name of the board, if there are several"), ...patience }),
-  tool("wait", "Lets time of the game pass: until it takes input again, or for some seconds. With `cue`, until an animation comes to the cue with this name, such as \"hit\".", { seconds: number("Of the game. With a cue: at most so long, default 10"), cue: text("The name of a cue"), ...patience }),
+  tool("choose", "Plays: moves to a line of the open menu and presses it, or chooses a square of a board. `look` has them under `menu` and `boards`. To leave a menu, press `cancel`.", { item: text("A line of the menu: its words or its name"), square: { ...pair, description: "A square of a board: [column, row], counted from 0 at the upper left" }, grid: text("The name of the board, if there are several"), ...patience }),
+  tool("wait", "Lets time of the game pass: until it takes input again, or for some seconds. With `cue`, until an animation comes to the cue with this name, such as \"hit\".", { seconds: number("Of the game. With a cue: at most so long, default 10", { minimum: 0, maximum: 600 }), cue: text("The name of a cue"), ...patience }),
 ];
 const others = [
   tool("look", "What a player could notice now: what can be done, buttons, the conversation, pictures, sounds. `state.ready` says whether the game takes input.", { ways: yesNo("Also say whether the player can get to each thing"), pictures: yesNo("Also list every picture. Default false") }),
   tool("state", "Whether the game takes input now, and if not, what it waits for."),
-  tool("log", "Everything that happened after a line of the log, in order.", { since: number("The number of a line. Default 0"), most: number("Default 500") }),
+  tool("log", "Everything that happened after a line of the log, in order.", { since: whole("The number of a line. Default 0", 0), most: whole("How many lines at most. Default 500. `more` says that there are newer ones", 1) }),
   tool("inside", "For finding faults, not for playing: all nodes, hidden places where something begins, events, and what the game remembers."),
   tool("prepare", "Not playing: sets something up between two steps. The log marks it.", { change: { type: "object", description: "One of { do: \"go\", room, at? }, { do: \"set\", node, values }, { do: \"remember\", key, value }, { do: \"load\", saved }" } }, ["change"]),
   tool("save", "Gives the saved game as it would be now, for `prepare` with { do: \"load\" }."),
-  tool("clock", "Not playing: pauses the game, or lets it run slower or faster.", { paused: yesNo("Whether it stands still"), speed: number("1 is normal, at most 10") }),
+  tool("clock", "Not playing: pauses the game, or lets it run slower or faster.", { paused: yesNo("Whether it stands still"), speed: number("1 is normal, at most 10", { exclusiveMinimum: 0, maximum: 10 }) }),
   tool("picture", "A picture of the screen, for what only eyes can judge."),
   tool("cancel", "Ends the action that is going on."),
   tool("release", "Gives the controls back to the person."),
@@ -46,12 +49,21 @@ export const tools: readonly Tool[] = [...playing, ...others];
 /** After this many real milliseconds without a step, the game counts as standing still. */
 const STILL = 4000;
 
+/** Some can be told in two ways, and both at once would leave it open which one counts. */
+function either(name: string, given: Record<string, unknown>): string | undefined {
+  const has = (key: string) => given[key] !== undefined;
+  if (name === "tap" && (has("button") ? has("x") || has("y") : !has("x") || !has("y"))) return "it needs either \"button\", or \"x\" and \"y\"";
+  if (name === "choose" && has("item") === has("square")) return "it needs either \"item\" or \"square\"";
+  if (name === "choose" && has("grid") && !has("square")) return "\"grid\" goes with \"square\"";
+  return undefined;
+}
+
 /** Carries out a tool. The answer is always plain data. `ok: false` with `setup` means that nothing can be said about the game itself. */
 export async function callTool(game: GameInterface, around: Around, name: string, given: Record<string, unknown>): Promise<Record<string, unknown>> {
   const all = { contract: CONTRACT, build: around.build }, known = tools.find((one) => one.name === name);
   if (!known) return { ...all, ok: false, why: "unknown", about: `there is no tool "${name}". There is ${tools.map((one) => one.name).join(", ")}` };
-  const wrong = Object.keys(given).find((key) => !(key in known.inputSchema.properties)) ?? known.inputSchema.required?.find((key) => given[key] === undefined);
-  if (wrong !== undefined) return { ...all, ok: false, why: "bad command", about: `${name}: ${wrong in given ? `"${wrong}" is not something it has` : `it needs "${wrong}"`}` };
+  const wrong = mistakeIn(given, known.inputSchema) ?? either(name, given);
+  if (wrong !== undefined) return { ...all, ok: false, why: "bad command", about: `${name}: ${wrong}` };
   try {
     if (playing.includes(known)) {
       const { patience: seconds = 60, ...rest } = given;
@@ -63,7 +75,10 @@ export async function callTool(game: GameInterface, around: Around, name: string
         return { ...all, ok: true, ...sight, ...(given.pictures === true && { sees }) };
       }
       case "state": return { ...all, ok: true, ...game.state, newest: game.newest, ...(around.clock && { paused: around.clock.paused, speed: around.clock.speed }) };
-      case "log": return { ...all, ok: true, ...game.since(Number(given.since ?? 0), Number(given.most ?? 500)) };
+      case "log": {
+        const found = game.since(Number(given.since ?? 0), Number(given.most ?? 500));
+        return { ...all, ok: true, ...found, ...(found.last < game.newest && { more: true }) };
+      }
       case "inside": return { ...all, ok: true, ...game.inside() };
       case "prepare": return { ...all, ...game.prepare(given.change as Change), state: game.state };
       case "save": return around.save ? { ...all, ok: true, saved: around.save() } : { ...all, ok: false, why: "not now", about: "this game can't be saved from here" };

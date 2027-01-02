@@ -85,7 +85,7 @@ export async function mountRoom(host: HTMLElement): Promise<GameView> {
   const relay = new URLSearchParams(location.search).get("mcp");
   if (relay !== null) {
     const { connectGame } = await import("@lasse-engine/interface");
-    connectGame(view, { build: "playground", ...(relay && { relay: `http://127.0.0.1:${Number(relay)}` }) });
+    connectGame(view, { name: new URLSearchParams(location.search).get("game") ?? "room", build: "playground", ...(relay && { relay: `http://127.0.0.1:${Number(relay)}` }) });
   }
   return Object.assign(window, { room: { ...view, reports, again } }).room;
 }

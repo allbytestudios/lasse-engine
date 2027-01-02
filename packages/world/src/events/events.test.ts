@@ -348,3 +348,11 @@ it("can tell an editor or an AI what can be written", async () => {
   expect(all.commands.emote).toEqual({ who: { kind: "someone or something in the room", optional: false }, sign: { kind: '"question" or "surprise"', optional: false }, seconds: { kind: "seconds", optional: true } });
   expect([Object.keys(all.triggers), all.conditions.inParty, InParty.prototype instanceof Condition]).toEqual([["enter", "reached", "walkInto", "use", "talk", "dialogue", "called"], { who: { kind: "text", optional: false } }, true]);
 });
+
+it("gives the keys back when someone is sent somewhere else, and doesn't put them where they were going before", async () => {
+  const { play, world } = await steps([{ do: "moveTo", who: "ben", to: [140, 0], sync: false }, { do: "delay", seconds: 0.1 }, { do: "moveTo", who: "ben", to: [100, 30] }]);
+  play.until("over", () => !world.events.now, 5);
+  play.wait(0.2);
+  const ben = world.root.find("ben");
+  expect([ben.x, ben.y, world.keysOf]).toEqual([expect.closeTo(100, 1), expect.closeTo(30, 1), "player"]);
+});

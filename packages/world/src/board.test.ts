@@ -38,14 +38,14 @@ describe("a grid", () => {
     const { grid, play } = await open({ children: [fox([0, 5])] }), node = grid.find("fox");
     expect([node.x, node.y, grid.squareOf(node)]).toEqual([-75, 75, [0, 5]]);
     let arrived = 0;
-    grid.move(node, [1, 5], { seconds: 0.1, then: () => arrived++ });
+    grid.move(node, [1, 5], { seconds: 0.1, then: (is) => (arrived += Number(is)) });
     expect([grid.squareOf(node), grid.nodesOn([1, 5]), grid.nodesOn([0, 5]), node.x]).toEqual([[1, 5], [node], [], -75]);
     play.wait(0.05);
     expect([node.x > -75 && node.x < -45, arrived]).toEqual([true, 0]);
     play.wait(0.1);
     expect([node.x, arrived]).toEqual([-45, 1]);
     // A new place ends a move that is going on.
-    grid.move(node, [5, 5], { then: () => arrived++ });
+    grid.move(node, [5, 5], { then: (is) => (arrived += Number(is)) });
     grid.put(node, [2, 2]);
     play.wait(0.5);
     expect([node.x, node.y, arrived]).toEqual([-15, -15, 1]);

@@ -42,7 +42,8 @@ class Position extends commandWith({ who, to: fields.place }) {
 class MoveTo extends commandWith({ who, to: fields.place, speed: optional(fields.number), through: optional(fields.yesNo) }) {
   *run(stage: Stage): Steps {
     const { who, speed, through = false } = this, actor = stage.actor(who), node = stage.find(who), goal = stage.place(who, this.to);
-    const arrived = yield (then) => actor.to(goal, { through, then, ...(speed !== undefined && { speed }) });
+    // Someone who was sent somewhere else meanwhile, or is gone, isn't put there.
+    const arrived = yield (then) => actor.to(goal, { through, then: (arrived, replaced) => then(arrived || replaced === true), ...(speed !== undefined && { speed }) });
     if (arrived !== false) return;
     console.warn(`"${who}" can't walk to x ${goal.x}, y ${goal.y} in ${stage.world.room}, and is put there`);
     node.worldPosition = goal;

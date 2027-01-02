@@ -825,6 +825,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     }
     this.top = top;
     old.remove();
+    this.tweens.forget();
     this.touch.begin();
     this.current = scene;
     this.setStage();

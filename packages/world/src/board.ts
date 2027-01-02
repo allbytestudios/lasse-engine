@@ -236,8 +236,9 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
       const to = way[i];
       if (!to) return end(true);
       ask(before?.(at, to), () => {
-        this.glide(node, to.square, { seconds, curve, size: to.size, then: () => {
+        this.glide(node, to.square, { seconds, curve, size: to.size, then: (arrived) => {
           if (over) return;
+          if (!arrived) return end(false);
           at = to;
           ask(after?.(to), () => step(i + 1));
         } });

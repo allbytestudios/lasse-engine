@@ -14,6 +14,15 @@ A game of your own calls `connectGame(view)` from `@lasse-engine/interface`, wit
 
 The page with the game must stay visible: browsers let hidden pages stand still.
 
+### Several games at once
+
+- Each page has a name: `connectGame(view, { name: "left" })`, or `?mcp&game=left#room` in the playground. If that name is taken, it becomes `left-2`. No page ever takes the place of another one.
+- `games` lists them. Every other tool takes `game`, and every answer says which game it came from, with the number of its page and its build.
+- **For tests side by side, give each program its own address:** `http://127.0.0.1:8170/mcp/left` only ever reaches the game `left`.
+- Without a name, a program stays with the game that it played first. With several open and none chosen, nobody gets the command, and the answer says so.
+- When a page was loaded again, the next command isn't carried out, and the answer says that the game began anew. The one after that goes to the new page.
+- When a page closes during an action, the answer says that nobody knows whether it was carried out. Look before trying again.
+
 ## 2. Commands
 
 | Kind | Commands |
@@ -37,6 +46,8 @@ Each one has a number, and these moments in the log:
 `done` is only `ok` when it had its effect: `use` has to reach exactly the thing that was asked for. The reasons are a fixed list (`Why` in `contract.ts`): `not ready`, `not now`, `no way`, `blocked`, `interrupted`, `no effect` and so on.
 
 An answer with `setup` says nothing about the game: no page is open, it was closed, or it stands still.
+
+What a tool is given is checked against its description first: kinds, limits, and two ways of saying something at once. A wrong command is a `bad command`, and the game never hears of it.
 
 Every line of the log has the step of the game it happened in, and every answer names the build.
 

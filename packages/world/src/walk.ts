@@ -9,8 +9,8 @@ export interface WalkOptions {
   near?: number;
   /** Straight there, and nothing is in the way, such as in a story that begins behind a door. */
   through?: boolean;
-  /** Calls when it is over: whether they got there. Not when it is cancelled, or when they are sent somewhere else. */
-  then?(arrived: boolean): void;
+  /** Calls when it is over: whether they got there. With `replaced` they were sent somewhere else or removed, and it comes in the next step. Not when it is cancelled. */
+  then?(arrived: boolean, replaced?: boolean): void;
 }
 
 interface Trip {
@@ -61,9 +61,18 @@ export class Walk extends Script<Character> {
     const way = through ? { found: true as const, path: [straight(this.node.worldPosition, place, near)] } : this.node.findWay(place, near);
     // Without a way it is over in the next step, so `then` never comes before this function is done.
     const trip: Trip = { path: way.found ? [...way.path] : [], speed, through, then, held: way.found ? 0 : Infinity };
+    this.leave();
     this.trip = trip;
     return () => { if (this.trip === trip) this.trip = undefined; };
   }
+
+  /** Whoever waits for the way so far hears that it is over. */
+  private leave(): void {
+    const then = this.trip?.then;
+    this.trip = undefined;
+    if (then) this.world.tweens.soon(undefined, () => then(false, true));
+  }
+  override removed(): void { this.leave(); }
 
   /** Looks somewhere. */
   face(direction: Direction): void {
