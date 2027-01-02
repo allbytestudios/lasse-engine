@@ -14,7 +14,7 @@ From 2027-01-01, after a review of the engine that the owner asked for. The aim:
 | A recording notices more than looks | Done: also what the game remembers and the values of scripts. Older recordings can still be read |
 | A difference says what is different | Done: what was expected and what came, for what the game knows. For pictures it only says that they differ |
 | Playing the same build again and testing a new one are two things | Done: `checkRecording` |
-| A program can keep a recording over MCP, and check it after a change | **Next** |
+| A program can keep a recording over MCP, and check it after a change | Done (`MCP.md`) |
 
 ## Second: quicker, and for any game
 

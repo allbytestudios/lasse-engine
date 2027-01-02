@@ -4,6 +4,7 @@ import type { NodeFile, ProjectFile } from "./files";
 import { Play } from "./play";
 import { readRecording, type Recording } from "./recording";
 import { Script } from "./script";
+import { World } from "./world";
 
 /** Loses health with every press, and remembers it at the end. */
 class Bear extends Script {
@@ -97,4 +98,14 @@ it("doesn't let what the player has saved or kept into a recording", async () =>
   const saved = { saved: 1 as const, room: "two", player: { x: 0, y: 0, facing: "down" as const }, memory: { bear: "asleep" } };
   expect(await checkRecording({ ...options, keeper, saved, memory: { bear: "here" } } as never, recording)).toMatchObject({ verdict: "same", build: "same" });
   expect(written).toEqual([]);
+});
+
+it("begins with the volumes that the player had, unless whoever watches has their own", async () => {
+  const options = { project: project(foe()), scripts: { Bear }, start: "one", seed: 1 };
+  const play = await Play.start({ ...options, chosen: { volumes: { music: 0.5 } } });
+  play.wait(0.1);
+  const recording = readRecording(JSON.stringify(play.recording));
+  expect(recording.volumes).toEqual({ music: 0.5 });
+  expect((await World.replay(options, recording)).preferences.volume("music")).toBe(0.5);
+  expect((await World.replay({ ...options, chosen: { volumes: { music: 0.2 } } }, recording)).preferences.volume("music")).toBe(0.2);
 });

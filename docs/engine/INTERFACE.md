@@ -155,7 +155,7 @@ Volumes, keys, the controls on a touch screen, and what a game adds itself are o
 | `world.fullscreen.can`, `.is`, `.set(true)`, `.on("change", …)` | `is` is how it really is, also after the player left it with Escape. Some phones and pages don't allow it, and then `can` is false. Browsers refuse it right after a button of a gamepad |
 
 - **`showGame(host, { keep: "my-game" })` keeps all of it** in the browser, except fullscreen. If the browser doesn't allow that, everything has its first value each time. While a recording is shown, nothing is kept.
-- A recording has the keys, the touch controls and the game's own preferences, because they change what happens. Volumes don't.
+- A recording has the keys, the touch controls and the game's own preferences, because they change what happens. It also has the volumes it began with, because a menu shows them. Whoever watches it hears it with their own.
 - Without a page, `chosen` in `Play.start` and `World.open` says what was chosen before.
 
 ### Two pages that are ready

@@ -1,6 +1,7 @@
 // Connects a game on a page with the relay on the same computer (`scripts/mcp.mjs`). A page can't be called from outside, so it asks there for work.
 import type { GameView } from "@lasse-engine/world";
 import { GameInterface } from "./game-interface";
+import { browserRecordings } from "./recordings";
 import { callTool, tools, type Around } from "./tools";
 
 export interface ConnectOptions {
@@ -20,6 +21,7 @@ export function connectGame(view: GameView, { relay = "http://127.0.0.1:8170", n
     clock: { get paused() { return loop.paused; }, get speed() { return loop.speed; }, set speed(speed) { loop.speed = speed; }, pause: () => loop.pause(), resume: () => loop.resume() },
     save: () => world.save(),
     picture: () => view.picture(),
+    recordings: { ...browserRecordings(name), now: () => world.recording, check: (recording) => view.check(recording) },
   };
   const send = (path: string, data: object) => fetch(`${relay}/game/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }).catch(() => {});
   const calls = new EventSource(`${relay}/game/calls?name=${encodeURIComponent(name)}`);

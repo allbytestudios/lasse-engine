@@ -136,7 +136,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   private readonly controls: Controls;
   private readonly control: Control;
   private readonly holds = new Map<AnyScript, Set<Hold>>();
-  private readonly begun: Pick<Recording, "start" | "seed" | "memory" | "playthrough" | "place" | "settings" | "keys" | "touch" | "preferences" | "fullscreen" | "places" | "actions">;
+  private readonly begun: Pick<Recording, "start" | "seed" | "memory" | "playthrough" | "place" | "settings" | "keys" | "touch" | "preferences" | "volumes" | "fullscreen" | "places" | "actions">;
   private readonly marks: Recording["marks"] = [];
   private seconds = 0;
   private inStep = false;
@@ -224,10 +224,10 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     const { scenes } = this.project, walks = (node: NodeFile): boolean => (node.scripts?.Walk !== undefined && node.scripts.Walk.player !== false) || (Array.isArray(node.children) && node.children.some(walks));
     this.touch = new Touch(touchFor(places, this.keyMap.actions, Object.values(scenes).some(walks), (action) => usual[action] ?? []));
     this.preferences = new Preferences(this.project.preferences ?? {}, this.keyMap, this.touch);
-    this.preferences.choose(replay ? { volumes: (options.chosen as Chosen | undefined)?.volumes, keys: replay.keys ?? {}, touch: replay.touch ?? {}, own: replay.preferences } : options.chosen);
+    this.preferences.choose(replay ? { volumes: (options.chosen as Chosen | undefined)?.volumes ?? replay.volumes, keys: replay.keys ?? {}, touch: replay.touch ?? {}, own: replay.preferences } : options.chosen);
     this.fullscreen = new Fullscreen(replay ? (replay.fullscreen ?? false) : (options.canFillScreen ?? false));
-    const { keys: chosen = {}, touch: fingers, own } = this.preferences.chosen;
-    this.begun = { start, ...(Object.keys(chosen).length > 0 && { keys: chosen }), ...(fingers && { touch: fingers }), ...(own && { preferences: own }), ...(this.fullscreen.can && { fullscreen: true }), ...(places !== undefined && { places }), ...(!isUsual && { actions: plain(usual) as Record<string, string[]> }), ...(Object.keys(settings).length > 0 && { settings: plain(settings) }), seed: this.random.seed, playthrough: run, memory: plain(Object.fromEntries(memory)) as Recording["memory"], ...(place && { place: plain(place) }) };
+    const { keys: chosen = {}, touch: fingers, own, volumes } = this.preferences.chosen;
+    this.begun = { start, ...(Object.keys(chosen).length > 0 && { keys: chosen }), ...(fingers && { touch: fingers }), ...(own && { preferences: own }), ...(volumes && Object.keys(volumes).length > 0 && { volumes: plain(volumes) }), ...(this.fullscreen.can && { fullscreen: true }), ...(places !== undefined && { places }), ...(!isUsual && { actions: plain(usual) as Record<string, string[]> }), ...(Object.keys(settings).length > 0 && { settings: plain(settings) }), seed: this.random.seed, playthrough: run, memory: plain(Object.fromEntries(memory)) as Recording["memory"], ...(place && { place: plain(place) }) };
     this.controls = new Controls(keys, options.taps, options.points, replay?.entries);
     const { controls } = this;
     controls.begin(0);

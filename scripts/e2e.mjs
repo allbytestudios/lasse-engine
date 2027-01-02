@@ -2528,6 +2528,20 @@ async function playsByProgram() {
     await call("choose", { item: "Go on" });
     assert.equal((await call("state")).keys, "player");
     await shot("program");
+    // All of that again, also after the page was loaded anew. Then a changed game is told from the one that was kept.
+    const recording = async (what, name = "walk") => call("recording", { do: what, ...(what !== "list" && { name }) });
+    assert.ok((await recording("keep")).steps > 100);
+    await page.reload();
+    await page.waitForFunction(() => window.room);
+    while (!(await call("state")).ok) await page.waitForTimeout(50);
+    const repeated = await recording("check");
+    assert.deepEqual([repeated.ok, repeated.same, repeated.sameBuild, repeated.end], [true, true, "same", []], repeated.text);
+    assert.equal(await page.evaluate(() => window.room.world.steps < 1000), true, "the open game isn't touched");
+    await page.evaluate(() => { window.room.world.project.scenes.room.children.find(({ name }) => name === "things").children.pop(); });
+    const other = await recording("check");
+    assert.deepEqual([other.ok, other.same], [true, false], other.text);
+    await recording("remove");
+    assert.deepEqual([(await recording("list")).names, (await recording("check")).why], [[], "unknown"]);
     await call("release");
     assert.equal((await call("state")).holder, "person");
     // A second game doesn't take the place of the first one, and each gets only its own commands.

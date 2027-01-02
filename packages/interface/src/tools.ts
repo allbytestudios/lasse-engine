@@ -1,8 +1,9 @@
 // The commands of the game as MCP tools. The game defines and carries them out itself, and whatever passes them on only needs this list.
-import type { Change } from "@lasse-engine/world";
+import { describeChecked, type Change, type Checked, type Recording } from "@lasse-engine/world";
 import { mistakeIn, type Form } from "./check";
 import { CONTRACT, type Action, type Entry, type Result } from "./contract";
 import { messageOf, type GameInterface } from "./game-interface";
+import type { Recordings } from "./recordings";
 
 export interface Tool { name: string; description: string; inputSchema: { type: "object"; properties: Record<string, Form>; required?: string[]; additionalProperties: false } }
 
@@ -13,6 +14,8 @@ export interface Around {
   clock?: { paused: boolean; speed: number; pause(): void; resume(): void };
   save?(): unknown;
   picture?(): string;
+  /** The game so far, where a program can keep it, and how to play one again. */
+  recordings?: Recordings & { now(): Recording; check(recording: Recording): Promise<Checked> };
 }
 
 const tool = (name: string, description: string, properties: Record<string, Form> = {}, required: string[] = []): Tool => ({ name, description, inputSchema: { type: "object", properties, ...(required.length > 0 && { required }), additionalProperties: false } });
@@ -40,6 +43,7 @@ const others = [
   tool("prepare", "Not playing: sets something up between two steps. The log marks it.", { change: { type: "object", description: "One of { do: \"go\", room, at? }, { do: \"set\", node, values }, { do: \"remember\", key, value }, { do: \"load\", saved }" } }, ["change"]),
   tool("save", "Gives the saved game as it would be now, for `prepare` with { do: \"load\" }."),
   tool("clock", "Not playing: pauses the game, or lets it run slower or faster.", { paused: yesNo("Whether it stands still"), speed: number("1 is normal, at most 10", { exclusiveMinimum: 0, maximum: 10 }) }),
+  tool("recording", "Not playing: `keep` stores everything played so far on this page under a name, and it stays there when the page is loaded again. `check` plays a kept one again, out of sight, with the game as it is now: `same` says whether nothing differs, `text` what does. The open game isn't touched, but stands still meanwhile. `list` names all that are kept.", { do: { type: "string", description: "keep, check, list or remove" }, name: text("Its name, except for list. Keeping one again takes the place of the one before") }, ["do"]),
   tool("picture", "A picture of the screen, for what only eyes can judge."),
   tool("cancel", "Ends the action that is going on."),
   tool("release", "Gives the controls back to the person."),
@@ -55,6 +59,10 @@ function either(name: string, given: Record<string, unknown>): string | undefine
   if (name === "tap" && (has("button") ? has("x") || has("y") : !has("x") || !has("y"))) return "it needs either \"button\", or \"x\" and \"y\"";
   if (name === "choose" && has("item") === has("square")) return "it needs either \"item\" or \"square\"";
   if (name === "choose" && has("grid") && !has("square")) return "\"grid\" goes with \"square\"";
+  if (name === "recording") {
+    if (!["keep", "check", "list", "remove"].includes(String(given.do))) return `do: expected "keep", "check", "list" or "remove", not ${JSON.stringify(given.do)}`;
+    if ((given.do === "list") === has("name")) return given.do === "list" ? "\"list\" has no name" : "it needs \"name\"";
+  }
   return undefined;
 }
 
@@ -83,6 +91,21 @@ export async function callTool(game: GameInterface, around: Around, name: string
       case "prepare": return { ...all, ...game.prepare(given.change as Change), state: game.state };
       case "save": return around.save ? { ...all, ok: true, saved: around.save() } : { ...all, ok: false, why: "not now", about: "this game can't be saved from here" };
       case "picture": return around.picture ? { ...all, ok: true, picture: around.picture() } : { ...all, ok: false, why: "not now", about: "there is no picture here" };
+      case "recording": {
+        const { recordings } = around, called = String(given.name);
+        if (!recordings) return { ...all, ok: false, why: "not now", about: "this game keeps no recordings here" };
+        if (given.do === "list") return { ...all, ok: true, names: recordings.names() };
+        if (given.do === "keep") {
+          const now = recordings.now();
+          return { ...all, ok: true, kept: called, steps: now.steps, letters: recordings.write(called, now) };
+        }
+        const found = recordings.read(called);
+        if (!found) return { ...all, ok: false, why: "unknown", about: `there is no recording "${called}". There is ${recordings.names().map((one) => `"${one}"`).join(", ") || "none"}` };
+        if (given.do === "remove") return recordings.remove(called), { ...all, ok: true, removed: called };
+        const checked = await recordings.check(found);
+        // `ok` is only that it could be checked. What the game did is in `same`.
+        return { ...all, ok: true, same: checked.verdict === "same", text: describeChecked(checked), ...checked, build: around.build, sameBuild: checked.build };
+      }
       case "clock": {
         const { clock } = around;
         if (!clock) return { ...all, ok: false, why: "not now", about: "this game has no clock here" };

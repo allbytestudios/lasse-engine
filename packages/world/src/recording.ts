@@ -47,9 +47,11 @@ export interface Recording {
   settings?: { [key: string]: Plain };
   /** The keys that the player had chosen, where they weren't the usual ones. */
   keys?: { [action: string]: string[] };
-  /** What the player had chosen for the controls on a touch screen, and for the game's own preferences. Volumes change nothing in a game. */
+  /** What the player had chosen for the controls on a touch screen, and for the game's own preferences. */
   touch?: { controls?: boolean; swapped?: boolean };
   preferences?: { [name: string]: string | number | boolean };
+  /** How loud it was at first, where that wasn't the usual. Only a menu shows it. Whoever watches a recording can have their own. */
+  volumes?: { [group: string]: number };
   /** Whether the game could fill the screen, so that it could offer that. */
   fullscreen?: boolean;
   /** What there is on a touch screen, if the game said so itself. */
@@ -81,7 +83,7 @@ export function readRecording(source: string): Recording {
   }
   const file = object(read, "recording");
   if (file.recording !== 1) throw new FileError("recording", `this is version ${JSON.stringify(file.recording)}, and only version 1 can be read`);
-  only(file, ["recording", "start", "seed", "screen", "memory", "playthrough", "place", "settings", "keys", "touch", "preferences", "fullscreen", "places", "actions", "steps", "entries", "marks", "notes", "made"], "recording");
+  only(file, ["recording", "start", "seed", "screen", "memory", "playthrough", "place", "settings", "keys", "touch", "preferences", "volumes", "fullscreen", "places", "actions", "steps", "entries", "marks", "notes", "made"], "recording");
   text(file.start, "recording, start");
   if (typeof file.seed !== "string") number(file.seed, "recording, seed");
   const screen = object(file.screen, "recording, screen");
@@ -97,6 +99,7 @@ export function readRecording(source: string): Recording {
   }
   if (file.touch !== undefined) object(file.touch, "recording, touch");
   if (file.preferences !== undefined) object(file.preferences, "recording, preferences");
+  if (file.volumes !== undefined) for (const volume of Object.values(object(file.volumes, "recording, volumes"))) number(volume, "recording, volumes");
   if (file.fullscreen !== undefined) yesNo(file.fullscreen, "recording, fullscreen");
   if (file.place !== undefined) checkPlace(file.place, "recording, place");
   const steps = wholeNumber(file.steps, "recording, steps", 0);

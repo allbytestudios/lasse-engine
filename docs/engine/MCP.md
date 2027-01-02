@@ -1,6 +1,6 @@
 # A program plays: the game interface and MCP
 
-State on 2027-01-01: built and tested, in `packages/interface`. The reasons for its shape are in `LAYERS.md`.
+State on 2027-01-02: built and tested, in `packages/interface`. The reasons for its shape are in `LAYERS.md`.
 
 It lets a program, a test or an AI see and play a running game through the same keys and taps as a person. It reports what happens and never judges.
 
@@ -30,11 +30,20 @@ The page with the game must stay visible: browsers let hidden pages stand still.
 | **Playing** | `press`, `tap`, `walk`, `use`, `next`, `answer`, `choose` (a line of the open menu), `wait` |
 | **Seeing** | `look` (what a player could notice), `state`, `log`, `picture` |
 | **For finding faults** | `inside`: all nodes, hidden places, events and the memory. Nobody should play with it |
+| **Comparing** | `recording`: `keep` stores what was played on this page, `check` plays it again with the game as it is now and says what is different (below) |
 | **Setting up** | `prepare`, `clock`, `save`. What `prepare` does is marked in the log, because it never shows that a player could do it |
 | **Controls** | `cancel`, `release` |
 
 - `walk` and `use` hold the direction keys. They go around walls, around doors that they don't want to use, and look for a new way when something comes into it.
 - `look` lists under `can` what can be done: the thing, what it does, whether it can be done now or why not. With `ways` also whether the player can get there.
+
+### Is it still the same after a change?
+
+1. Play something, then `recording` with `{ "do": "keep", "name": "first room" }`.
+2. Change the game, and load the page again. The recording is kept in the browser.
+3. `recording` with `{ "do": "check", "name": "first room" }`. `same` says whether nothing differs, and `text` says it in sentences: what changed in the game since, when the first difference came, what was expected and what came, and whether it ended the same. `verdict` is explained in `PLAYING.md`, section 3.
+
+`ok` only says that it could be checked. Give the builds to `showGame` too (`build: { engine, game }`), or nobody can say that the build is the same. The open game stands still while another one is checked.
 
 ## 3. An action always ends
 
