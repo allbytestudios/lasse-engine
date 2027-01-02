@@ -4,6 +4,8 @@ State on 2027-01-02: the first step is built and tested, in `packages/autoplay`.
 
 It stands for a player. It knows nothing of the game, and only has what a player can notice and do: `look`, the actions, and the log. It is no AI.
 
+**Why it exists:** an AI can play through the same interface itself, but then it thinks about every step, which costs tokens and time, and solves the same small problems again and again. So the AI builds, maintains and extends Autoplay, chooses what it goes for, and reads the results. Autoplay does the playing, much faster than a person, because the game itself says when it takes the next input.
+
 ## Exploring
 
 ```ts
@@ -48,9 +50,19 @@ Each finding has the room, the step and the last eight actions. `game.recording`
 
 **A finding is a question and not a verdict.** A room without a way out can be the end of a story.
 
+## What stays outside
+
+| Where | What |
+|---|---|
+| Here | What holds for every game: looking, acting, exploring, goals given from outside, findings |
+| A library for a kind of game | Play styles, how to fight, when to train, how much risk to take. They depend on the kind of game |
+| The game | Its goals, and which comes before which |
+
+**To do:** only exploring is built. Before anything plays to win, goals and play styles need a form in which they can be given along, as data where possible. Nobody has tried it with two kinds of games yet, so this line is a first guess.
+
 ## What it can't do yet
 
 - It only finds what the game tells of with `offer`, as buttons, in menus, on boards or in conversations. It doesn't search for places that nobody mentions.
-- It doesn't play well. In a fight it takes each choice in turn, without a plan. Play styles and goals on the way belong to the next step.
+- It doesn't play well. In a fight it takes each choice in turn, without a plan. Goals on the way are the next step.
 - There is no adapter for MCP yet. What it needs is `Playable`: `look`, `act` and `since`.
 - How a person presses keys, and how fast, isn't imitated.

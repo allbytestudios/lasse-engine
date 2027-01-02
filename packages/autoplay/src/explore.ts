@@ -1,6 +1,10 @@
 // Plays any game without knowing it: does everything that it can find at least once, and says what went wrong on the way.
 import type { Action, Can, Entry, Playable, Result, Sight } from "@lasse-engine/interface";
 
+// TODO: playing to win needs work before other games can build on it. Which goals follow each other (such as story, then training, then a boss) and how someone
+// plays (fast, careful, everything) depend on the kind of game. They must come in from outside, as data or from a library of their own, and never become
+// defaults here: another game can't safely follow them. What belongs here is only what holds for every game. See docs/engine/AUTOPLAY.md, "What stays outside".
+
 /** What a game wants from whoever plays it. Only the game knows this. */
 export interface Goal {
   name: string;
