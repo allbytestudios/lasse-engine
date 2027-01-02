@@ -117,10 +117,12 @@ export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): Code
       message: (explainTypeError(problem) ?? problem.message).replaceAll("`", ""),
     }))]));
   };
+  /** The program for which a run has shown what went wrong. Until it is changed, a check that finds nothing leaves that there. */
+  let failed: string | undefined;
   const check = () => {
     const code = view.state.doc.toString();
     const result = read(code) as { error?: string; line?: number; plain?: boolean };
-    showProblem(result.error !== undefined
+    if (result.error !== undefined || failed !== code) showProblem(result.error !== undefined
       ? { ...(result.line && { line: result.line }), message: result.plain ? result.error.replaceAll("`", "") : redLine(result.error) }
       : undefined);
     // It may take a while. By then, the code or the page can be different. Without the checker, Run says what is wrong.
@@ -299,7 +301,10 @@ export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): Code
       const at = line === undefined ? undefined : view.state.doc.line(Math.min(line, view.state.doc.lines)).from;
       view.dispatch({ effects: [setCurrentLine.of(at), ...(at === undefined ? [] : [EditorView.scrollIntoView(at)])] });
     },
-    showProblem,
+    showProblem(problem) {
+      failed = problem && view.state.doc.toString();
+      showProblem(problem);
+    },
     showTypes,
     explain: explainCursor,
     guide: showGuide,

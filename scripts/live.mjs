@@ -2,10 +2,11 @@
 // Start it with `npm run live -- <folder of the game>`. It also serves the page itself. Only this computer can reach it. See docs/engine/LIVE.md.
 import { createServer } from "node:http";
 import { watch } from "node:fs";
-import { chmod, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { putInPlace } from "./put-in-place.mjs";
 
 /** The files that belong to a game. Everything else in the folder is never read, sent or changed. */
 const ENDINGS = [".ts", ".scene", ".json", ".jnote"];
@@ -160,7 +161,12 @@ export class Folder {
         await writeFile(beside, begin + (there.includes("\r\n") ? text.replaceAll("\n", "\r\n") : text), { flag: "wx" });
         const before = await stat(place).catch(() => undefined);
         if (before) await chmod(beside, before.mode);
-        await rename(beside, place);
+        if (!(await putInPlace(beside, place, async () => (await readFile(place, "utf8").catch(() => "")) === there))) {
+          await rm(beside, { force: true });
+          await this.#look();
+          const other = this.files.get(path);
+          return { old: true, path, version: other?.version ?? this.#version, ...(other && { text: other.text }) };
+        }
       } catch (error) {
         await rm(beside, { force: true });
         throw error;

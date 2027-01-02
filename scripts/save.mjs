@@ -2,11 +2,12 @@
 // Start it with `npm run save -- <folder>`. Only pages from this computer can reach it, it only changes JSON files that are there already, and only in that folder.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
-import { chmod, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { putList } from "./json-edit.mjs";
+import { putInPlace } from "./put-in-place.mjs";
 
 const LARGEST = 200_000;
 const isLocal = (host) => /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host ?? "");
@@ -60,7 +61,7 @@ export async function saveCues(folder, { file, path, cues, before = [] }) {
   try {
     await writeFile(beside, changed, { flag: "wx" });
     await chmod(beside, (await stat(place)).mode);
-    await rename(beside, place);
+    if (!(await putInPlace(beside, place, async () => (await readFile(place, "utf8").catch(() => undefined)) === text))) throw new Refused(`${file} was changed by someone else. Load the page again to see it`);
   } catch (error) {
     await rm(beside, { force: true });
     throw error;

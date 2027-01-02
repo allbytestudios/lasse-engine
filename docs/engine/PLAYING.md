@@ -53,8 +53,13 @@ Every game records itself: `world.recording` is plain data with the seed, what t
 
 ```ts
 const play = await Play.start({ project, scripts, start: "room", seed: "test" });
-play.hold("right", { what: "at the chest", until: () => play.look().player!.x > 100 });
+const player = () => play.look().player!;
+// Around the table, in the room of the playground.
+play.hold("up", { what: "above the table", until: () => player().y < -25 });
+play.hold("right", { what: "beside the chest", until: () => player().x > 115 });
+play.hold("up", 0.1);
 play.press("use");
+play.wait(0.1);
 play.check("the chest is open", play.look().sees.some(({ shows }) => shows.startsWith("chest-open")));
 ```
 
