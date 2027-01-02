@@ -4,7 +4,7 @@ Particles, light and shadow, shaders, effects over the whole screen, and video, 
 
 Prefixes: `PART` particles, `LIGHT` light and shadow, `SHADE` shaders and effects on the screen, `VIDEO` video.
 
-Lasse has none of these yet, except one plain colour over the screen for fading. "no" below means just that. In a browser, Godot always uses its simplest renderer (Compatibility), so what that one can't do is named too.
+Lasse has none of these yet, except one plain colour over the screen for fading, and plants that lean in the wind (`LOOKS.md`, section 2). "no" below means just that. In a browser, Godot always uses its simplest renderer (Compatibility), so what that one can't do is named too.
 
 # PART: particles
 

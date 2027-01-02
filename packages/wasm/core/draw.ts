@@ -66,6 +66,7 @@ function add(node: i32): void {
   }
   unchecked(drawing[at + Draw.alpha] = min<f64>(1, num(node, Num.worldAlpha)));
   unchecked(drawing[at + Draw.tint] = int(node, Int.tint));
+  unchecked(drawing[at + Draw.effect] = int(node, Int.effect));
 }
 
 /** Draws a backdrop where the camera makes it appear, as often as it takes to fill the screen. */

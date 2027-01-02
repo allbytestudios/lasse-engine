@@ -218,6 +218,7 @@ function setProperties(world: World, node: AnyNode, file: NodeFile, where: strin
     set("flipped", yesNo, (value) => (node.flipped = value));
     set("stretch", point, ({ x, y }) => ([node.stretchX, node.stretchY] = [x, y]));
     set("tint", text, (value) => (node.tint = value));
+    set("effects", names, (value) => (node.effects = value));
   }
   if (node instanceof Text || node instanceof Button) {
     set("text", text, (value) => (node.text = value));

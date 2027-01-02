@@ -102,12 +102,12 @@ describe("a character", () => {
 describe("the tree", () => {
   it("moves, hides and removes everything in a node", async () => {
     const { world, root, run } = await open([{ name: "cart", x: 10, y: 20, scale: 2, children: [{ kind: "Sprite", name: "load", sheet: "dot", x: 3, y: 4 }] }]);
-    expect(drawn(world)).toEqual([[0, 0, 16, 28, 2, 2, 0, 1, 0xffffff]]);
+    expect(drawn(world)).toEqual([[0, 0, 16, 28, 2, 2, 0, 1, 0xffffff, 0]]);
     const cart = root.find("cart");
     cart.x = 0;
     root.find("cart/load", Sprite).flipped = true;
     run(1 / 60);
-    expect(drawn(world)).toEqual([[0, 0, 6, 28, -2, 2, 0, 1, 0xffffff]]);
+    expect(drawn(world)).toEqual([[0, 0, 6, 28, -2, 2, 0, 1, 0xffffff, 0]]);
     cart.visible = false;
     run(1 / 60);
     expect(drawn(world)).toEqual([]);

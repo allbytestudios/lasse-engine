@@ -130,8 +130,9 @@ export function lookOf(room: string, { rows, count }: { rows: Float64Array; coun
   const mix = (value: number) => void (hash = Math.imul(hash ^ value, 16777619));
   for (const sign of room) mix(sign.codePointAt(0)!);
   for (const value of random.state) mix(value);
-  const numbers = new Float64Array(count * Draw.size + 1);
-  numbers.set(rows.subarray(0, count * Draw.size));
+  // Without the last column: effects only change looks, and older recordings don't know them.
+  const numbers = new Float64Array(count * Draw.effect + 1);
+  for (let i = 0; i < count; i++) numbers.set(rows.subarray(i * Draw.size, i * Draw.size + Draw.effect), i * Draw.effect);
   for (const value of new Int32Array(numbers.buffer)) mix(value);
   for (const { x, y } of characters) for (const value of new Int32Array(Float64Array.of(x, y).buffer)) mix(value);
   return hash >>> 0;

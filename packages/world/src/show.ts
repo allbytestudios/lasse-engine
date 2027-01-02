@@ -189,7 +189,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
         const { x, y, zoom } = world.view;
         layer.lookAt(x, y, zoom);
         const { rows, count } = world.drawing;
-        layer.draw(rows, count, (node) => world.piecesOf(node));
+        layer.draw(rows, count, { piecesOf: (node) => world.piecesOf(node), effectsOf: (set) => world.effectSets[set]!.map((name) => world.effects[name]!), moment: world.moment });
         shade.color = world.stage.screen.color;
         shade.alpha = world.stage.screen.alpha;
         curtain.alpha = world.fade;

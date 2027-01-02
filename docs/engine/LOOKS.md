@@ -48,6 +48,32 @@ Without `placeOf` or the program, **Copy** gives the cues as text. Animations wr
 
 A sound begins at its exact time, not at the next step: `world.sound.on("play")` says with `wait` how long after the step that is. All of them come one step (1/60 second) after the picture. `world.setCues(set, animation, cues)` changes them while it plays, for tools.
 
+### Effects: plants in the wind
+
+The project describes an effect, and any number of sprites have it. It only changes how they look: nothing in the game or in a recording knows of it.
+
+```json
+"effects": { "breeze": { "kind": "sway", "strength": [0.02, 0.12], "push": 0.4, "travel": 250 } }
+```
+```json
+{ "kind": "Sprite", "sheet": "tree", "x": 250, "y": -90, "effects": ["breeze"] }
+```
+
+| `sway` | |
+|---|---|
+| `strength` | How far the top moves, as a part of its height. With `[least, most]` the wind goes between them. Default `[0.02, 0.08]` |
+| `interval` | How many seconds the wind takes to change. Default 3.5 |
+| `speed` | How often it goes back and forth in a second. Default 0.4 |
+| `push` | From -1 to 1. 0 leans as far to both sides, 1 only to the right. Default 0 |
+| `travel` | How fast a stronger wind goes through the room, in the world per second, so that it reaches one plant after the other. Below 0 it goes to the left. With 0, the default, each plant has its own wind |
+| `clock` | `game` stands still while a menu lets the game stand still, `always` goes on. Default `game` |
+
+- **The foot stays where it is:** the `feet` of the sheet, or without them the lower edge of the picture. So each plant needs its own sprite. A whole meadow in one picture would lean as one.
+- It is a lean, and not a bend. All plants are still drawn in one go: 300 of them took about 2 ms for each picture on a processor slowed down to a quarter.
+- A script changes it with `sprite.effects = ["storm"]`.
+- **What the camera can't see isn't drawn** and costs next to nothing, whether it moves or not. While something that sways can be seen, each picture is drawn anew, which uses more battery than a still one.
+- The example is the yard at `#room`. Not yet: light and dark bands over grass, and effects that change colors.
+
 ## 3. Backdrops
 
 `{ "kind": "Backdrop", "pace": [0.4, 1], "repeat": [3500, 0] }` holds pictures that move less than the room when the camera does, so they look far away.

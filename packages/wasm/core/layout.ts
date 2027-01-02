@@ -42,6 +42,8 @@ export enum Int {
   points, count,
   /** The layers something is in, and the layers it blocks on or notices. One bit for each layer. */
   layer, mask,
+  /** Which effects a picture has: a number that the other side knows. 0 is none. */
+  effect,
   size,
 }
 
@@ -58,7 +60,7 @@ export enum Flag {
 }
 
 /** One row for each picture to draw, in drawing order. For text, bars and buttons, `sheet` is -1 and `cell` is the node. */
-export enum Draw { sheet, cell, x, y, scaleX, scaleY, turn, alpha, tint, size }
+export enum Draw { sheet, cell, x, y, scaleX, scaleY, turn, alpha, tint, effect, size }
 
 /** How looking for a way went. `stuck`: the character already stands in something. `occupied`: it can't stand at the goal. `closed`: nothing leads there. `large`: too much to look at. */
 export enum Found { way, stuck, occupied, closed, large }

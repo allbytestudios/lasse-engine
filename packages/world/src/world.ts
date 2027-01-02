@@ -23,6 +23,7 @@ import { defaultScripts } from "./default-scripts";
 import { lookOf, plain, type Change as FromOutside, type Plain, type Recording } from "./recording";
 import { readSaved, type Place, type Saved } from "./saves";
 import { Offers, type Offer } from "./offers";
+import { readEffects } from "./effects";
 import { Sounds } from "./sounds";
 import { sheetsIn } from "./needs";
 import { States } from "./states";
@@ -166,6 +167,10 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   /** The frames of each animation as they play, and how many of them the file names. */
   private readonly measures = new Map<number, { frames: { seconds: number }[]; count: number; repeats: boolean }>();
   private readonly nodes = new Map<number, AnyNode>();
+  /** For whoever draws the game: the effects of the project, and which of them go together on a picture. The last column of a drawing says which set. */
+  readonly effects: ReturnType<typeof readEffects>;
+  readonly effectSets: (readonly string[])[] = [[]];
+  private flowed = 0;
   private menus: { menu: Menu; pauses: boolean }[] = [];
   private running: AnyScript[] = [];
   private starting: AnyScript[] = [];
@@ -211,6 +216,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     for (const name of this.sheets) checkSheet(this.project.sheets[name]!, `sheet ${name}`);
     for (const [set, animations] of Object.entries(this.project.animations ?? {})) this.readAnimations(set, animations);
     this.sound = new Sounds(this);
+    this.effects = readEffects(this.project.effects ?? {});
     checkTalk(this.project);
     this.talk = new Talk(this.project.talk ?? {}, (sound) => this.sound.play(sound), () => control.take("talk", (action) => this.talk.press(action)));
     this.kinds = kindsWith(options);
@@ -343,6 +349,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   }
 
   private advance(dt: number, pressed: readonly string[]): void {
+    this.flowed += dt;
     if (this.next) {
       // It is dark for one step before the other room is there, so that whoever shows the game can wait then until it has the pictures.
       if (this.dark === 1) this.change(this.next);
@@ -545,6 +552,15 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     }
     return this.core.drawing;
   }
+
+  /** For the nodes: the number of a set of effects. */
+  effectSet(names: readonly string[]): number {
+    for (const name of names) named(this.effects, name, "effect", "effects");
+    const at = this.effectSets.findIndex((set) => set.length === names.length && set.every((name, i) => name === names[i]));
+    return at >= 0 ? at : this.effectSets.push([...names]) - 1;
+  }
+  /** For whoever draws the game: how long effects have been going on, also without the time under a menu. */
+  get moment(): { game: number; always: number } { return { game: this.time, always: this.flowed }; }
 
   /** The sheets that this room can show, or while the room changes, the next one. Whoever draws the game needs their pictures. */
   get sheetsNeeded(): Set<string> {

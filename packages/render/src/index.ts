@@ -1,7 +1,10 @@
 // Lets PixiJS run without generating code at runtime, so host pages can forbid `unsafe-eval`.
 import "pixi.js/unsafe-eval";
 import { cellBox, cellSize, type Grid } from "@lasse-engine/core";
+import { leanOf, type Effect, type Moment } from "./sway";
 import { Application, Container, Graphics, NineSliceSprite, Rectangle, Sprite, Text, Texture } from "pixi.js";
+
+export type { Effect, Moment, Sway } from "./sway";
 
 /** Something on screen. `x` and `y` are its center. */
 export interface Drawable {
@@ -48,9 +51,9 @@ export interface FramePicture { picture: HTMLCanvasElement; detail: number }
 
 /** A part of the game world with a camera. */
 export interface Layer {
-  /** Draws `count` pictures from back to front. Each is nine numbers: sheet, cell, x, y, the scale each way (below 0 for a mirrored one), how far it is turned in degrees, how much can be seen (0 to 1), and a color to multiply with. */
+  /** Draws `count` pictures from back to front. Each is ten numbers: sheet, cell, x, y, the scale each way (below 0 for a mirrored one), how far it is turned in degrees, how much can be seen (0 to 1), and a color to multiply with. */
   /** A row with the sheet -1 isn't a picture: its cell is a number that `piecesOf` knows. As long as that gives the same list, nothing is made again. */
-  draw(rows: Float64Array, count: number, piecesOf?: (cell: number) => readonly Piece[]): void;
+  draw(rows: Float64Array, count: number, more?: { piecesOf?(cell: number): readonly Piece[]; /** What the last number of a row means. 0 is never asked. */ effectsOf?(set: number): readonly Effect[]; moment?: Moment }): void;
   /** Whether it looks different since this was asked last. Drawing the same again costs as much as drawing something new. */
   changed(): boolean;
   /** Gives a sheet its picture, or takes it away. The memory is free once no sheet uses the picture. */
@@ -83,6 +86,9 @@ export interface Renderer {
   render(): void;
   destroy(): void;
 }
+
+/** How many numbers there are for each picture. */
+const ROW = 10;
 
 let without: boolean | undefined;
 /** Whether the processor does the work of a graphics card on this computer. Browsers say so by its name. */
@@ -189,23 +195,29 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
       // Sprites are used again for whatever is drawn next, so none are made while a game is running.
       const sprites: Sprite[] = [];
       let before = new Float64Array(), different = true, seen = "";
+      /** Which pictures were on the screen, and where the camera looks: its middle, and how far it sees from there. */
+      let shownBefore: boolean[] = [], lastMoment = "";
+      const sees = { x: 0, y: 0, width: Infinity, height: Infinity };
+      /** Whether any part of a picture could be on the screen, whichever way it is turned. */
+      const isSeen = (look: NonNullable<ReturnType<typeof cellsOf>>, x: number, y: number, scaleX: number, scaleY: number, lean: number) => {
+        const { width, height, anchorX, anchorY } = look, high = Math.abs(scaleY) * height * Math.max(anchorY, 1 - anchorY, 1), wide = Math.abs(scaleX) * width * Math.max(anchorX, 1 - anchorX), far = Math.hypot(wide + lean * high, high);
+        return Math.abs(x - sees.x) <= sees.width + far && Math.abs(y - sees.y) <= sees.height + far;
+      };
       return {
         changed() {
           const now = different;
           different = false;
           return now;
         },
-        draw(rows, count, piecesOf) {
-          const size = count * 9;
+        draw(rows, count, { piecesOf, effectsOf, moment = { game: 0, always: 0 } } = {}) {
+          const size = count * ROW, clock = `${moment.game} ${moment.always}`, moves = lastMoment !== clock;
           if (before.length !== size) different = true;
-          for (let i = 0; i < size && !different; i++) different = before[i] !== rows[i];
-          // A copy, because the same list is filled again for the next picture.
-          if (different) before = rows.slice(0, size);
+          lastMoment = clock;
+          const shownNow: boolean[] = [];
           while (sprites.length < count) sprites.push(world.addChild(new Sprite({ zIndex: sprites.length })));
           const used = new Map<number, number>(), now = new Set<Pieces>();
           for (const [i, sprite] of sprites.entries()) {
-            const at = i * 9, look = i < count ? looks[rows[at]!] : undefined;
-            sprite.visible = look !== undefined;
+            const at = i * ROW, look = i < count ? looks[rows[at]!] : undefined;
             if (i < count && rows[at] === -1) {
               const cell = rows[at + 1]!, copy = used.get(cell) ?? 0, key = `${cell} ${copy}`;
               used.set(cell, copy + 1);
@@ -218,16 +230,36 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
               made.node.angle = rows[at + 6]!;
               made.node.alpha = rows[at + 7]!;
             } else if (i < count && !look) onMissing?.(rows[at]!);
-            if (!look) continue;
+            const set = look ? rows[at + 9]! : 0, x = rows[at + 2]!, y = rows[at + 3]!;
+            let lean = 0, most = 0;
+            if (set !== 0) for (const effect of effectsOf?.(set) ?? []) {
+              lean += leanOf(effect, x, y, moment);
+              most += effect.strength[1];
+            }
+            // What the camera can't see costs nothing more, also when it moves.
+            const isHere = look !== undefined && isSeen(look, x, y, rows[at + 4]!, rows[at + 5]!, most);
+            if (sprite.visible !== isHere) sprite.visible = isHere;
+            shownNow.push(isHere);
+            if (!different && i < count && (isHere || shownBefore[i] || rows[at] === -1)) {
+              if (isHere !== (shownBefore[i] ?? false) || (most > 0 && moves)) different = true;
+              for (let j = at; j < at + ROW && !different; j++) different = before[j] !== rows[j];
+            }
+            if (!look || !isHere) continue;
             const { cells, detail, anchorX, anchorY } = look;
             sprite.texture = cells[rows[at + 1]!]!;
             sprite.anchor.set(anchorX, anchorY);
-            sprite.position.set(rows[at + 2]!, rows[at + 3]!);
+            // What has no feet of its own stands on its lower edge.
+            const foot = lean !== 0 && !sheets[rows[at]!]!.feet ? lean * look.height * (1 - anchorY) * Math.abs(rows[at + 5]!) : 0;
+            sprite.position.set(x + foot, y);
+            sprite.skew.x = -Math.atan(lean);
             sprite.scale.set(rows[at + 4]! / detail, rows[at + 5]! / detail);
             sprite.angle = rows[at + 6]!;
             sprite.alpha = rows[at + 7]!;
             sprite.tint = rows[at + 8]!;
           }
+          shownBefore = shownNow;
+          // A copy, because the same list is filled again for the next picture.
+          if (different) before = rows.slice(0, size);
           for (const [key, one] of drawnPieces) {
             if (now.has(one)) continue;
             one.node.destroy({ children: true });
@@ -256,6 +288,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
         lookAt(x, y, zoom) {
           zoomed = zoom;
           if (seen !== (seen = `${x} ${y} ${zoom}`)) different = true;
+          Object.assign(sees, { x, y, width: options.width / 2 / zoom, height: options.height / 2 / zoom });
           world.scale.set(zoom);
           world.position.set(options.width / 2 - x * zoom, options.height / 2 - y * zoom);
         },

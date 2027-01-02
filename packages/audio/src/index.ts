@@ -45,7 +45,8 @@ export class AudioPlayer {
       this.master.connect(this.context.destination);
       if (this.music) void this.startMusic();
     }
-    if (this.context.state === "suspended" && !this.isPaused) this.hold(false);
+    // A call or another app interrupts it on a phone, which is another state than `suspended`, and it doesn't go on by itself.
+    if (this.context.state !== "running" && this.context.state !== "closed" && !this.isPaused) this.hold(false);
   }
 
   /** Plays a sound effect once. Does nothing before `unlock`. */

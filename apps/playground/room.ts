@@ -55,6 +55,7 @@ const images: AssetManifest["images"] = {
   grass: svg(1200, 900, `<defs><pattern id="tufts" width="80" height="60" patternUnits="userSpaceOnUse"><path d="M10 20l3-7 3 7M50 46l3-7 3 7" stroke="#4f7a45" fill="none" stroke-width="2"/></pattern></defs>
     <rect width="1200" height="900" fill="#5f8f52"/><rect width="1200" height="900" fill="url(#tufts)"/><path d="M570 300h60v300h570v60H570z" fill="#c2a878"/>`),
   cloud: svg(200, 90, `<path d="M30 80a28 28 0 0 1 5-55 40 40 0 0 1 72-8 32 32 0 0 1 48 22 21 21 0 0 1 10 41z" fill="#fff"/>`),
+  tree: svg(80, 116, `<path d="M35 112l2-50h6l2 50z" fill="#6b4a2b"/><path d="M40 2c26 8 36 30 32 48-4 20-18 26-32 26S12 70 8 50C4 32 14 10 40 2z" fill="#3f7a45"/><path d="M40 2c26 8 36 30 32 48-3 14-11 21-20 24 8-22 6-52-12-72z" fill="#356a3c"/>`),
   house: svg(300, 200, `<rect y="70" width="300" height="130" fill="#d8c7a3"/><path d="M-10 80L40 0h220l50 80z" fill="#9c4a38"/><rect x="40" y="105" width="50" height="45" fill="#7fb0d6"/><rect x="210" y="105" width="50" height="45" fill="#7fb0d6"/>`),
 };
 /** Many soft, short notes, so that it sounds a little like water. */

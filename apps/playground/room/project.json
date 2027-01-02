@@ -1,9 +1,11 @@
 {
   "preferences": { "fastWalk": false },
+  "effects": { "breeze": { "kind": "sway", "strength": [0.02, 0.12], "push": 0.4, "travel": 250 } },
   "layers": ["walls", "people"],
   "sheets": {
     "floor": { "image": "floor" },
     "grass": { "image": "grass" },
+    "tree": { "image": "tree", "feet": [40, 112] },
     "house": { "image": "house", "feet": [150, 200] },
     "table": { "image": "table", "feet": [50, 65] },
     "chest": { "image": "chest", "feet": [25, 32] },

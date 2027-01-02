@@ -2,6 +2,7 @@
 import type { Point } from "@lasse-engine/core";
 import type { DialogueFile, PersonFile } from "./dialogue";
 import type { EventFile } from "./events/events";
+import type { EffectFile } from "./effects";
 import type { FactFile } from "./facts";
 import type { StateFile } from "./states";
 import type { TalkFile } from "./talk";
@@ -78,6 +79,8 @@ export interface ProjectFile {
   /** Who speaks, and what they say. A script starts a dialogue by its name, with `Script.speak`. */
   people?: Record<string, PersonFile>;
   dialogues?: Record<string, DialogueFile>;
+  /** How pictures can move or look beyond what their nodes say, such as plants in the wind. A Sprite wears them with `effects`. */
+  effects?: Record<string, EffectFile>;
   /** What the player can choose about the game besides volumes and controls, each with its first value: `world.preferences`. */
   preferences?: Record<string, number | string | boolean>;
   /** What happens in the rooms, step by step. */

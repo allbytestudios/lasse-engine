@@ -76,13 +76,16 @@ export class ControlsPage extends Page {
   /** The keys of an action in one column, and a place for another one. */
   private cells(action: string, column: Column, from: number, room: number): Part[] {
     const codes = this.codes(action, column), look = this.look("key"), size = Number(look.fontSize), high = Number(look.height);
-    const pictureOf = (code: string) => this.pictures.find(([known]) => known === code), textOf = (code: string) => (pictureOf(code) ? "" : keyName(code)), wide = (text: string) => Math.max(high, text.length * size * 0.62 + size);
-    // With more keys than fit, all of them are smaller.
-    const all = [...codes.map(textOf), this.say("add")].reduce((sum, text) => sum + wide(text) + this.gap, 0), part = Math.min(1, room / all);
+    const pictureOf = (code: string) => this.pictures.find(([known]) => known === code), textOf = (code: string) => (pictureOf(code) ? "" : keyName(code)), wide = (text: string, part: number) => Math.max(high * 0.85, (text.length * 0.62 + 1) * size * part);
+    const all = (part: number) => [...codes.map(textOf), this.say("add")].reduce((sum, text) => sum + wide(text, part) + this.gap, 0);
+    // With more keys than fit, all letters are smaller, and a key with one letter stays wide enough. Only when that isn't enough, everything is narrower.
+    let part = 1;
+    while (part > 0.5 && all(part) > room) part -= 0.05;
+    const narrow = Math.min(1, room / all(part));
     let x = from;
     const cell = (name: string, text: string, called: string, on: boolean, then: () => void, children?: NodeFile[]): Part => {
-      const width = wide(text) * part, made = { name, file: { ...look, fontSize: size * part, kind: "Button", text, called: `${this.labelOf(action)}: ${called}`, width, ...(children && { children }) }, x: x + width / 2, on, then };
-      x += width + this.gap * part;
+      const width = wide(text, part) * narrow, made = { name, file: { ...look, fontSize: size * part, kind: "Button", text, called: `${this.labelOf(action)}: ${called}`, width, ...(children && { children }) }, x: x + width / 2, on, then };
+      x += width + this.gap * narrow;
       return made;
     };
     return [...codes.map((code) => {

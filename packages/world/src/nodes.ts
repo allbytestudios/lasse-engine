@@ -186,6 +186,10 @@ export class Sprite<Signals extends object = object> extends Node<Signals> {
     this.setInt(Int.tint, parseInt(color.slice(1), 16));
   }
 
+  /** Effects of the project that the picture has, by their names, such as `["breeze"]`. They only change how it looks. */
+  get effects(): readonly string[] { return this.world.effectSets[this.int(Int.effect)]!; }
+  set effects(names) { this.setInt(Int.effect, this.world.effectSet(names)); }
+
   /** Shows a sheet, by its name in the project. */
   show(sheet: string, cell = 0): void {
     this.setInt(Int.sheet, this.world.sheet(sheet, cell));

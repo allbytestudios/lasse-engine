@@ -78,6 +78,14 @@ it("warns when a key is taken, and lets nobody go without", async () => {
   expect([game.said(), answers()]).toEqual(['"E is the only one for “Go up”, so it has to stay there."', ["(Use it here)", "Cancel"]]);
 });
 
+it("makes letters smaller before keys get narrow", async () => {
+  const keys = ["KeyE", "MouseRight", "ShiftLeft", "ShiftRight"], { page, menu } = await open(controls({ width: 1040, looks: [["key", { fontSize: 18 }]] }), { chosen: { keys: { use: [...keys, "PadSouth"] } } });
+  const row = ["KeyE", "MouseRight", "ShiftLeft", "ShiftRight", "+ keyboard"].map((name) => menu.buttons.find((one) => one.name === `use ${name}`)!), right = page.children.find((one) => one.name === "use PadSouth")!;
+  expect(Math.min(...row.map(({ width }) => width))).toBeGreaterThan(24);
+  expect(row.at(-1)!.x + row.at(-1)!.width / 2).toBeLessThan(right.x);
+  expect(row[0]!.fontSize).toBeLessThan(18);
+});
+
 it("stops waiting with Escape, a tap on Cancel, or after a while", async () => {
   const game = await open(controls()), { play, world, ask, menu } = game;
   for (const stop of [() => play.pressCode("Escape"), () => play.wait(9), () => play.tapOn("page/ask/cancel")]) {
