@@ -2109,7 +2109,7 @@ async function playsWithThumbs() {
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto(`${SITE}/#room`);
   await page.waitForFunction(() => window.room?.loaded);
-  const picture = page.locator("canvas"), pads = page.locator(".game-touch"), stick = pads.locator("> div").first().locator("> div"), use = pads.getByText("Use", { exact: true });
+  const picture = page.locator("canvas"), pads = page.locator(".game-touch"), stick = pads.locator("> div").first(), use = pads.locator("[data-does=use]");
   await page.evaluate(() => { window.touchDown = () => ["left", "right", "up", "down", "use"].filter((action) => window.room.world.keys.isDown(action)).join(" "); });
   const isDown = (wanted) => page.waitForFunction((wanted) => window.touchDown() === wanted, wanted).catch(async () => assert.equal(await page.evaluate(() => window.touchDown()), wanted));
   // A tap shows them, if they weren't there yet.
@@ -2151,8 +2151,18 @@ async function playsWithThumbs() {
   await page.evaluate(() => { window.room.world.touch.swapped = false; });
   await page.setViewportSize({ width: 740, height: 360 });
   const sideways = [await settled(picture), await settled(stick), await settled(use)];
-  assert.ok(sideways[1].x + sideways[1].width <= sideways[0].x + 1 && sideways[2].x >= sideways[0].x + sideways[0].width - 1, JSON.stringify(sideways));
+  assert.ok(Math.abs(sideways[0].height - 360) < 2 && sideways[1].x < 40 && sideways[2].x > 550 && !overlap(sideways[1], sideways[2]), `the picture has the whole height, with the thumbs in the corners: ${JSON.stringify(sideways)}`);
+  // The bar of the browser goes with the turn or the next tap, and comes back upright.
+  await touch({ 1: [370, 100] });
+  await touch({ 1: undefined });
+  await page.waitForFunction(() => document.fullscreenElement && window.room.world.fullscreen.is);
   await shot("thumbs-sideways");
+  await page.evaluate(() => document.exitFullscreen());
+  await page.waitForFunction(() => !window.room.world.fullscreen.is);
+  await touch({ 1: [370, 100] });
+  await touch({ 1: undefined });
+  await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => document.fullscreenElement), null, "whoever left it isn't brought back");
   // A key takes them away, and the picture is as large as before.
   await page.setViewportSize({ width: 390, height: 700 });
   await page.keyboard.press("KeyQ");
@@ -2169,7 +2179,7 @@ async function playsWithThumbs() {
   const panel = page.getByRole("tabpanel", { name: "catch.scene", exact: true });
   await panel.getByRole("button", { name: "Run", exact: true }).click();
   await panel.getByText(/catch · build 1/).waitFor();
-  const frame = panel.frameLocator("iframe:not([data-starting]):not([data-closing])"), jump = frame.locator(".game-touch").getByText("Jump", { exact: true });
+  const frame = panel.frameLocator("iframe:not([data-starting]):not([data-closing])"), jump = frame.locator(".game-touch [data-does=jump]");
   await page.setViewportSize({ width: 390, height: 700 });
   // The fingers of the test tool stop at the edge of a closed frame, unlike real ones. So here they are made inside it.
   const finger = (id, type, x, y) => frame.locator("body").evaluate((_, [id, type, x, y]) => {
@@ -2182,7 +2192,7 @@ async function playsWithThumbs() {
   await finger(1, "pointerdown", 100, 100);
   await finger(1, "pointerup", 100, 100);
   await jump.waitFor();
-  const run = await settled(frame.locator(".game-touch > div").first().locator("> div")), button = await settled(jump), small = await settled(frame.locator("canvas"));
+  const run = await settled(frame.locator(".game-touch > div").first()), button = await settled(jump), small = await settled(frame.locator("canvas"));
   assert.ok(!overlap(small, run) && !overlap(small, button) && !overlap(run, button), JSON.stringify([small, run, button]));
   assert.ok(Math.abs(small.width / small.height - 1.5) < 0.02, JSON.stringify(small));
   // Running gets the fox to the patch, where the button lights up. Places in the frame are counted from its own corner.

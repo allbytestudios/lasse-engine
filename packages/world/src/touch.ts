@@ -5,7 +5,7 @@ export interface TouchFile {
   /** What one thumb does: two actions beside each other, such as `["left", "right"]`, or four, in the order left, right, up, down. Sliding goes from one to the other. */
   move?: readonly string[];
   /** For the other thumb. Each holds its action for as long as a finger is on it. */
-  buttons?: readonly { does: string; text?: string }[];
+  buttons?: readonly { does: string; /** Words in place of the symbol that this place has on a gamepad. */ text?: string; /** Such as `"PadSouth"`. Default is where its action is on a gamepad. */ at?: Spot }[];
 }
 
 /** For scripts, as `world.touch`: what the controls on a touch screen look like. What they do comes as `keys`, as from a keyboard. */
@@ -15,7 +15,7 @@ export class Touch extends Emitter<{ change: void }> {
   private readonly idle = new Set<string>();
 
   /** `places` is what there is on a touch screen in this game, or nothing. */
-  constructor(readonly places?: Required<TouchFile>) { super(); }
+  constructor(readonly places?: Places) { super(); }
 
   /** Whether the buttons are on the left and moving is on the right. */
   get swapped(): boolean { return this.sides; }
@@ -55,14 +55,33 @@ export class Touch extends Emitter<{ change: void }> {
   begin(): void { for (const action of [...this.idle]) this.useful(action, true); }
 }
 
-/** What a game has if it doesn't say: nothing, unless someone walks in it. */
-export function touchFor(given: TouchFile | false | undefined, actions: readonly string[], walks: boolean): Required<TouchFile> | undefined {
+/** Where a button is, by the name that the same place has on a gamepad: four in a diamond, one above each thumb and another above that, and two small ones in the middle. */
+export const spots = ["PadSouth", "PadEast", "PadWest", "PadNorth", "PadR1", "PadL1", "PadR2", "PadL2", "PadStart", "PadSelect"] as const;
+export type Spot = (typeof spots)[number];
+/** The same with nothing left open. */
+export interface Places { move: readonly string[]; buttons: readonly { does: string; text?: string; at: Spot }[] }
+
+/** What a game has if it doesn't say: nothing, unless someone walks in it. A button without a place goes where its action is on a gamepad, or to the first place that is free. */
+export function touchFor(given: TouchFile | false | undefined, actions: readonly string[], walks: boolean, codes: (action: string) => readonly string[] = () => []): Places | undefined {
   if (given === false || (!given && !walks)) return undefined;
   const has = (action: string) => actions.includes(action), way = ["left", "right", "up", "down"];
-  const { move = [], buttons = [] } = given ?? { move: way.every(has) ? way : [], buttons: [{ does: "use", text: "Use" }, { does: "cancel", text: "Back" }].filter(({ does }) => has(does)) };
+  const { move = [], buttons = [] }: TouchFile = given ?? { move: way.every(has) ? way : [], buttons: [{ does: "use" }, { does: "cancel" }].filter(({ does }) => has(does)) };
   if (![0, 2, 4].includes(move.length)) throw new Error(`touch, move: expected two actions (left, right) or four (left, right, up, down), not ${move.length}`);
   for (const action of [...move, ...buttons.map(({ does }) => does)]) if (!has(action)) throw new Error(`touch: there is no key for "${action}". There is ${actions.map((known) => `"${known}"`).join(", ")}`);
-  return move.length + buttons.length === 0 ? undefined : { move, buttons };
+  if (buttons.length > spots.length) throw new Error(`touch, buttons: there is only room for ${spots.length}, not ${buttons.length}`);
+  const taken = new Set<Spot>();
+  for (const { at } of buttons) {
+    if (at === undefined) continue;
+    if (!spots.includes(at)) throw new Error(`touch, buttons: there is no place ${JSON.stringify(at)}. There is ${spots.map((spot) => `"${spot}"`).join(", ")}`);
+    if (taken.has(at)) throw new Error(`touch, buttons: two of them are at "${at}"`);
+    taken.add(at);
+  }
+  const placed = buttons.map(({ does, text, at }) => {
+    const free = (spot: Spot) => !taken.has(spot), spot = at ?? spots.find((one) => free(one) && codes(does).includes(one)) ?? spots.find(free)!;
+    taken.add(spot);
+    return { does, ...(text !== undefined && { text }), at: spot };
+  });
+  return move.length + placed.length === 0 ? undefined : { move, buttons: placed };
 }
 
 /** Which of the actions a thumb means, by how far it is from the middle of its place, as parts of half its size. Two change over exactly in the middle. Four have a quiet middle, and between two of them both count. */
@@ -75,11 +94,30 @@ export function meantBy(move: readonly string[], x: number, y: number): string[]
   return [...(x / far > least ? [right] : x / far < -least ? [left] : []), ...(y / far > least ? [down] : y / far < -least ? [up] : [])];
 }
 
-export interface Layout { below: boolean; /** The picture. */ width: number; /** The height of the places below the picture, or the width of each beside it. */ room: number }
+/** Where the four in the diamond are, from its middle, as parts of half its size. One alone is in the middle. */
+export const diamond: Partial<Record<Spot, readonly [x: number, y: number]>> = { PadSouth: [0, 0.64], PadEast: [0.64, 0], PadWest: [-0.64, 0], PadNorth: [0, -0.64] };
 
-/** Where the places for the thumbs go, so that the picture is as large as possible and never covered. */
-export function layoutFor(width: number, height: number, ratio: number): Layout {
-  const below = Math.min(Math.max(112, Math.min(160, height * 0.2)), height * 0.4), beside = Math.min(Math.max(112, Math.min(170, width * 0.2)), width * 0.25);
-  const first = Math.min(width, (height - below) * ratio), second = Math.min(width - 2 * beside, height * ratio);
-  return first >= second ? { below: true, width: first, room: below } : { below: false, width: second, room: beside };
+/** Which of the buttons in the diamond a thumb means: the nearest one, if it is near enough. */
+export function buttonAt<Button extends { at: Spot }>(buttons: readonly Button[], x: number, y: number): Button | undefined {
+  if (buttons.length === 1) return Math.hypot(x, y) < 1.2 ? buttons[0] : undefined;
+  const far = ({ at }: Button) => Math.hypot(x - diamond[at]![0], y - diamond[at]![1]), [near] = [...buttons].sort((a, b) => far(a) - far(b));
+  return near && far(near) < 0.62 ? near : undefined;
+}
+
+export interface Layout {
+  /** Sideways the picture takes all the room there is, and what the thumbs need lies over its corners, where it can be seen through. Upright it is below the picture. */
+  over: boolean;
+  /** The picture. */
+  width: number;
+  /** The height of what is below the picture. */
+  room: number;
+  /** How large the place for each thumb is. */
+  size: number;
+}
+
+/** Where the places for the thumbs go. `extra` is the height that buttons above them need. */
+export function layoutFor(width: number, height: number, ratio: number, extra = 0): Layout {
+  if (width > height) return { over: true, width: Math.min(width, height * ratio), room: 0, size: Math.min(Math.max(120, Math.min(height * 0.48, 200)), width * 0.32, height * 0.7) };
+  const wanted = Math.min(width * 0.44, 200) + extra + 24, room = Math.min(wanted, Math.max(height - width / ratio, height * 0.4));
+  return { over: false, width: Math.min(width, (height - room) * ratio), room, size: room - extra - 24 };
 }

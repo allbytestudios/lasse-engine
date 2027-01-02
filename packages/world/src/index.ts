@@ -6,7 +6,8 @@ export { Command, commandWith, Condition, conditionWith, describe, fields, Trigg
 export { type Actor, type Stage } from "./events/stage";
 export { FileError, type AnimationFile, type NodeFile, type ProjectFile, type SheetFile, type SoundFile } from "./files";
 export { Arrow, Dial, Grid, type BoardWalkOptions, type MarkLook, type Pose, type Size, type Spot, type Square, type SquareKind, type Step, type StepsFrom, type WayOptions } from "./board";
-export { type Touch, type TouchFile } from "./touch";
+export { type Places, type Spot as TouchSpot, type Touch, type TouchFile } from "./touch";
+export { fillSideways } from "./sideways";
 export { Turns, type TurnsState } from "./turns";
 export { Bar, Box, Button, Check, Drawn, Slider, Text, type Align, type Frame, type Piece } from "./interface";
 export { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode, type Limits, type Way } from "./nodes";

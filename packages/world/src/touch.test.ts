@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
-import { layoutFor, meantBy, Touch, touchFor } from "./touch";
+import { buttonAt, layoutFor, meantBy, Touch, touchFor } from "./touch";
 
 const keys = ["left", "right", "up", "down", "use", "cancel"];
 
 it("gives a game in which someone walks a stick and buttons, and others only what they ask for", () => {
-  expect(touchFor(undefined, keys, true)).toEqual({ move: ["left", "right", "up", "down"], buttons: [{ does: "use", text: "Use" }, { does: "cancel", text: "Back" }] });
+  expect(touchFor(undefined, keys, true)).toEqual({ move: ["left", "right", "up", "down"], buttons: [{ does: "use", at: "PadSouth" }, { does: "cancel", at: "PadEast" }] });
   expect([touchFor(undefined, keys, false), touchFor(false, keys, true), touchFor({}, keys, true), touchFor(undefined, ["jump"], true)]).toEqual([undefined, undefined, undefined, undefined]);
   expect(touchFor({ move: ["left", "right"] }, keys, false)).toEqual({ move: ["left", "right"], buttons: [] });
   expect(() => touchFor({ buttons: [{ does: "jump" }] }, keys, false)).toThrow('touch: there is no key for "jump". There is "left"');
@@ -21,15 +21,30 @@ it("knows what a thumb means", () => {
   expect([29, 31, 59, 61, -29, 151, 149, 119].map(at)).toEqual(["right", "right down", "right down", "down", "right", "left", "left down", "down"]);
 });
 
-it("keeps the picture whole and as large as possible beside the places for the thumbs", () => {
-  for (const ratio of [0.75, 1.5, 2]) for (const [width, height] of [[375, 700], [700, 375], [300, 300], [320, 150], [1000, 700]] as const) {
-    const { below, width: picture, room } = layoutFor(width, height, ratio), why = `${width}x${height}, ${ratio}`;
+it("puts a button where its action is on a gamepad, or where the game says", () => {
+  const codes = (action: string) => ({ left: ["PadR1"], use: ["KeyE", "PadSouth"], cancel: ["PadEast"] })[action] ?? [], at = (...buttons: object[]) => touchFor({ buttons } as never, keys, false, codes)!.buttons.map((one) => one.at);
+  expect(at({ does: "up" }, { does: "left" }, { does: "cancel", at: "PadStart" }, { does: "use" })).toEqual(["PadSouth", "PadR1", "PadStart", "PadEast"]);
+  expect(() => at({ does: "use", at: "South" })).toThrow('no place "South"');
+  expect(() => at({ does: "use", at: "PadEast" }, { does: "up", at: "PadEast" })).toThrow('two of them are at "PadEast"');
+});
+
+it("gives a thumb the nearest button, and none between them", () => {
+  const four = (["PadSouth", "PadEast", "PadWest", "PadNorth"] as const).map((at) => ({ at })), meant = (x: number, y: number, of = four) => buttonAt(of, x, y)?.at;
+  expect([meant(0, 1), meant(0.9, 0.2), meant(-1, 0), meant(0.1, -0.5), meant(0, 0), meant(0.4, 0.5)]).toEqual(["PadSouth", "PadEast", "PadWest", "PadNorth", undefined, "PadSouth"]);
+  expect([meant(0, -0.64, four.slice(0, 2)), meant(0.3, 0.3, four.slice(0, 1))]).toEqual([undefined, "PadSouth"]);
+});
+
+it("lays the thumbs over the picture sideways, and below it upright", () => {
+  for (const ratio of [0.75, 1.5, 2]) for (const [width, height] of [[375, 700], [700, 375], [300, 300], [320, 150], [1000, 700]] as const) for (const extra of [0, 52]) {
+    const { over, width: picture, room, size } = layoutFor(width, height, ratio, extra), why = `${width}x${height}, ${ratio}, ${extra}`;
+    expect(over, why).toBe(width > height);
     expect(picture, why).toBeGreaterThan(0);
-    expect(picture + (below ? 0 : 2 * room), why).toBeLessThanOrEqual(width + 0.01);
-    expect(picture / ratio + (below ? room : 0), why).toBeLessThanOrEqual(height + 0.01);
-    expect(room, why).toBeGreaterThan(50);
+    expect(picture, why).toBeLessThanOrEqual(width + 0.01);
+    expect(picture / ratio + room, why).toBeLessThanOrEqual(height + 0.01);
+    expect(size * 2, why).toBeLessThan(width);
+    expect(size + (over ? 0 : extra), why).toBeLessThanOrEqual(over ? height : room);
   }
-  expect([layoutFor(375, 700, 1.5).below, layoutFor(700, 375, 1.5).below, layoutFor(375, 700, 1.5).room]).toEqual([true, false, 140]);
+  expect([layoutFor(740, 360, 4 / 3).width, layoutFor(390, 700, 4 / 3).width]).toEqual([480, 390]);
 });
 
 it("says once what a script changed about the looks, and forgets it in another room", () => {

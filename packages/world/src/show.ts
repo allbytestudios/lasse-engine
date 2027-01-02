@@ -10,6 +10,7 @@ import type { CellOf } from "./inspect";
 import type { Recording } from "./recording";
 import { browserPreferences } from "./preferences";
 import { soundGroups } from "./sounds";
+import { fillSideways } from "./sideways";
 import { TouchPads } from "./touch-pads";
 import { TalkBox } from "./talk-box";
 import { World, type WorldOptions } from "./world";
@@ -242,6 +243,8 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       // A browser refuses it without a key, a click or a tap just before, such as with a gamepad. Then nothing changes.
       void (on ? host.requestFullscreen({ navigationUI: "hide" }) : document.exitFullscreen()).catch(() => {});
     });
+    // Only with something for the thumbs is it a game for a phone in two hands.
+    const upright = places ? fillSideways(host, () => keys.device === "touch" && !world.replaying) : () => {};
     loop.start();
     return {
       world, loop, audio, hands, canvas,
@@ -259,6 +262,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
         for (const what of ["pointerdown", "pointerup", "keydown"] as const) window.removeEventListener(what, unlock);
         document.removeEventListener("visibilitychange", hidden);
         document.removeEventListener("fullscreenchange", filled);
+        upright();
         if (document.fullscreenElement === host) void document.exitFullscreen().catch(() => {});
         Object.assign(host.style, usual);
         window.removeEventListener("gamepadconnected", padComes);

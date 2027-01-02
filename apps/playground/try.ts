@@ -1,4 +1,5 @@
 import { folderOf, filesOf, makeBuild, Player, sceneName } from "@lasse-engine/player";
+import { fillSideways } from "@lasse-engine/world";
 import { button, element } from "@lasse-engine/studio/src/ui";
 import { LayoutGrid, RotateCcw } from "lucide";
 import { texts } from "./play";
@@ -26,5 +27,7 @@ export function mountTry(page: HTMLElement, path: string): { destroy(): void } {
     }
   }
   void run();
-  return { destroy: () => player.destroy() };
+  // The closed frame of the game may not do this itself.
+  const upright = fillSideways(page);
+  return { destroy: () => { upright(); player.destroy(); } };
 }

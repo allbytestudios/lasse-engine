@@ -112,16 +112,19 @@ this.nextKey((code) => {
 
 ## Touch screens
 
-On a touch screen a game has controls for two thumbs, beside or below the picture, which they never cover. They show while `world.device` is `"touch"`, and go when a key, a mouse or a gamepad is used. A script asks for actions as always: `world.keys.isDown("left")` and the press events work the same for a key, a gamepad and a thumb. Recordings and programs only know the actions too.
+On a touch screen a game has the controls of a gamepad: a cross for the left thumb, up to four round buttons in a diamond for the right one, and smaller ones above and between them. **Upright** they are below the picture. **Sideways** the picture has the whole height, and they lie over its lower corners, where it can be seen through them. They show while `world.device` is `"touch"`, and go when a key, a mouse or a gamepad is used. A script asks for actions as always: `world.keys.isDown("left")` and the press events work the same for a key, a gamepad and a thumb. Recordings and programs only know the actions too.
 
-A game in which the player walks has a stick, **Use** and **Back** by itself. Others say what they want, in `game.json` or for `showGame`:
+A game in which the player walks has the cross and two buttons, for `use` and `cancel`, by itself. Others say what they want, in `game.json` or for `showGame`:
 
 ```json
-"touch": { "move": ["left", "right"], "buttons": [{ "does": "jump", "text": "Jump" }] }
+"touch": { "move": ["left", "right"], "buttons": [{ "does": "jump" }] }
 ```
 
-- `move` is two actions beside each other (left, right), or four (left, right, up, down) for a stick. Sliding goes from one to the other without lifting.
-- Each button holds its action for as long as a finger is on it. `"touch": false` shows nothing.
+- The buttons have the symbols of a gamepad. With `"text": "Jump"` one has words in place of its symbol.
+- `move` is two actions beside each other (left, right), or four (left, right, up, down) for the cross. Sliding goes from one to the other without lifting.
+- Each button holds its action for as long as a finger is on it. A thumb can slide from one of the four to another. `"touch": false` shows nothing.
+- **A button is where its action is on a gamepad**, so `use` is the lower one and `cancel` the right one. Others take the next free place, or the one that `at` names: `{ "does": "menu", "at": "PadStart" }`. The places are `PadSouth`, `PadEast`, `PadWest`, `PadNorth`, above the thumbs `PadL1`, `PadR1`, `PadL2`, `PadR2`, and in the middle `PadSelect` and `PadStart`.
+- **Sideways, the game fills the screen without the bar of the browser**, as soon as the phone is turned or with the next tap, and upright it goes back. Whoever leaves it by hand isn't brought back before the next turn. iPhones don't allow it in Safari: there a page has to be on the home screen, with a manifest and `viewport-fit=cover` like the playground's. A page that shows a game in a closed frame calls `fillSideways(element)` itself.
 - Everything is let go when the page loses the focus, and under a menu or during a conversation nothing counts as held, as with keys.
 
 | In a script | What it does |
@@ -131,7 +134,7 @@ A game in which the player walks has a stick, **Use** and **Back** by itself. Ot
 | `world.touch.swapped = true` | Moving is on the right, for the other hand |
 | `world.touch.chosen` | What the player chose of the last two, as plain data. `showGame` keeps it with `keep` |
 
-The examples are `run/catch.scene` at `#play`, and `#room`. The code is `touch.ts` and `touch-pads.ts`. Not yet: walking to where someone taps, and a ready-made page for choosing keys and touch.
+The examples are `run/catch.scene` at `#play`, and `#room`. The code is `touch.ts` and `touch-pads.ts`. Not yet: walking to where someone taps.
 
 ## What belongs to the player
 

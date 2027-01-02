@@ -1,9 +1,19 @@
-// Draws the places for the thumbs beside or below the picture of a game, and tells which actions they hold.
-import { layoutFor, meantBy, type Touch, type TouchFile } from "./touch";
+// Draws the places for the thumbs, as on a gamepad: a cross, four round buttons in a diamond, and smaller ones above and between them. It tells which actions they hold.
+import { buttonAt, diamond, layoutFor, meantBy, type Places, type Spot, type Touch } from "./touch";
 
 interface Hands { touch(finger: string, actions: readonly string[], more?: { moves?: boolean; lifted?: boolean }): void; isDown(action: string): boolean }
-const WIDEST = { move: 280, button: 170 };
-const ARROWS = { left: "M14 5l-8 7 8 7z", right: "M10 5l8 7-8 7z", up: "M5 14l7-8 7 8z", down: "M5 10l7 8 7-8z" };
+const SVG = "http://www.w3.org/2000/svg";
+/** The arms of the cross in a square of 100, each with its arrow. */
+const ARMS = { left: ["M36 36H10a6 6 0 0 0-6 6v16a6 6 0 0 0 6 6h26l14-14z", "M13 50l11-7v14z"], right: ["M64 36h26a6 6 0 0 1 6 6v16a6 6 0 0 1-6 6H64L50 50z", "M87 50l-11-7v14z"], up: ["M36 36V10a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v26L50 50z", "M50 13l-7 11h14z"], down: ["M36 64v26a6 6 0 0 0 6 6h16a6 6 0 0 0 6-6V64L50 50z", "M50 87l-7-11h14z"] } as const;
+/** What is on the buttons of a gamepad, in a square of 24, each with its color. */
+const SYMBOLS: Partial<Record<Spot, readonly [path: string, color: string]>> = {
+  PadSouth: ["M6 6l12 12M18 6L6 18", "#8fb6ff"], PadEast: ["M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z", "#ff8f8f"], PadWest: ["M6 6h12v12H6z", "#f5a3d7"], PadNorth: ["M12 5l7.5 13h-15z", "#6fe0b0"],
+  PadStart: ["M8 6l10 6-10 6z", "#ffffff"], PadSelect: ["M4 8.5h16v7H4z", "#ffffff"],
+};
+/** Enough to see them on any picture, and the picture through them. */
+const GLASS = "#1c2436a6", EDGE = "#ffffff80", HELD = "#ffd166";
+const SHOULDER = 40, GAP = 12;
+const px = (size: number) => `${size}px`;
 
 function part(style: Partial<CSSStyleDeclaration>, ...children: (Node | string)[]): HTMLDivElement {
   const made = document.createElement("div");
@@ -11,63 +21,94 @@ function part(style: Partial<CSSStyleDeclaration>, ...children: (Node | string)[
   made.append(...children);
   return made;
 }
-function arrow(way: keyof typeof ARROWS, style: Partial<CSSStyleDeclaration>): HTMLDivElement {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  Object.assign(svg.style, { width: "36px", height: "36px", display: "block" });
-  path.setAttribute("d", ARROWS[way]);
-  path.setAttribute("fill", "currentColor");
-  svg.append(path);
-  return part({ position: "absolute", transform: "translate(-50%, -50%)", ...style }, svg);
+function drawn(name: "svg" | "g" | "path", more: Record<string, string>, ...children: SVGElement[]): SVGElement {
+  const made = document.createElementNS(SVG, name);
+  for (const [key, value] of Object.entries(more)) made.setAttribute(key, value);
+  made.append(...children);
+  return made;
 }
 
 export class TouchPads {
   private readonly over: HTMLDivElement;
   private readonly moving: HTMLDivElement | undefined;
-  private readonly pressing: HTMLDivElement;
+  private readonly pressing: HTMLDivElement | undefined;
+  private readonly round = new Map<HTMLElement, Spot>();
+  /** Those outside the diamond. */
+  private readonly small = new Map<HTMLElement, Spot>();
   /** What lights up while its action is held. */
-  private readonly lit = new Map<HTMLElement, string>();
+  private readonly lit = new Map<HTMLElement | SVGElement, string>();
   private readonly watch: ResizeObserver;
   /** How the host was. */
-  private before: Partial<Record<"position" | "boxSizing" | "paddingBottom" | "paddingInline", string>> = {};
+  private before: Partial<Record<"position" | "boxSizing" | "paddingBottom", string>> = {};
   private readonly beforeWidth: string;
   private shown = false;
   /** Something changed, so the next frame lays everything out again. Doing it while the browser measures would measure again and again, which it reports as a mistake. */
   private late = false;
 
-  constructor(private readonly host: HTMLElement, private readonly canvas: HTMLCanvasElement, private readonly ratio: number, file: Required<TouchFile>, private readonly keys: Hands, private readonly look: Touch) {
-    const { position, boxSizing, paddingBottom, paddingInline } = host.style;
-    this.before = { position, boxSizing, paddingBottom, paddingInline };
+  constructor(private readonly host: HTMLElement, private readonly canvas: HTMLCanvasElement, private readonly ratio: number, places: Places, private readonly keys: Hands, private readonly look: Touch) {
+    const { position, boxSizing, paddingBottom } = host.style;
+    this.before = { position, boxSizing, paddingBottom };
     this.beforeWidth = canvas.style.maxWidth;
-    const pad = { position: "relative", boxSizing: "border-box", border: "2px solid #ffffff59", background: "#33415e", color: "#ffffff", touchAction: "none", overflow: "hidden" } as const;
-    if (file.move.length > 0) {
-      const four = file.move.length === 4, [left, right, up, down] = file.move as [string, string, string, string];
-      const ways: [keyof typeof ARROWS, string, Partial<CSSStyleDeclaration>][] = [["left", left, { left: four ? "17%" : "25%", top: "50%" }], ["right", right, { left: four ? "83%" : "75%", top: "50%" }], ...(four ? [["up", up, { left: "50%", top: "17%" }], ["down", down, { left: "50%", top: "83%" }]] as [keyof typeof ARROWS, string, Partial<CSSStyleDeclaration>][] : [])];
-      const arrows = ways.map(([way, action, style]) => {
-        const made = arrow(way, style);
-        this.lit.set(made, action);
-        return made;
-      });
-      this.moving = part({ ...pad, ...(four ? { height: "100%", maxWidth: "100%", aspectRatio: "1", borderRadius: "50%" } : { width: "100%", height: "100%", maxWidth: `${WIDEST.move}px`, maxHeight: `${WIDEST.button}px`, borderRadius: "16px" }) }, ...(four ? [] : [part({ position: "absolute", left: "50%", top: "20%", bottom: "20%", width: "2px", background: "#ffffff26" })]), ...arrows);
-      this.follow(this.moving, "move", (event) => {
-        const box = this.moving!.getBoundingClientRect();
-        return meantBy(file.move, (event.clientX - box.left) / box.width * 2 - 1, (event.clientY - box.top) / box.height * 2 - 1);
-      });
-    }
-    this.pressing = part({ display: "flex", gap: "10px", width: "100%", height: "100%", alignItems: "center" }, ...file.buttons.map(({ does, text = does }) => {
-      const button = part({ ...pad, flex: "1 1 0", minWidth: "0", minHeight: "0", width: "100%", height: "100%", maxWidth: `${WIDEST.button}px`, maxHeight: `${WIDEST.button}px`, borderRadius: "16px", display: "grid", placeItems: "center", textAlign: "center", padding: "4px" }, text);
-      this.lit.set(button, does);
-      this.follow(button, "button", () => [does]);
-      return button;
-    }));
     // A screen reader has its own ways on a touch screen, and can use the buttons of the game.
-    this.over = part({ position: "absolute", inset: "0", pointerEvents: "none", display: "none", font: "600 16px system-ui, sans-serif", userSelect: "none" });
+    this.over = part({ position: "absolute", inset: "0", pointerEvents: "none", display: "none", font: "600 15px system-ui, sans-serif", userSelect: "none", overflow: "hidden" });
     this.over.style.setProperty("-webkit-user-select", "none");
     this.over.style.setProperty("-webkit-touch-callout", "none");
     this.over.setAttribute("aria-hidden", "true");
     this.over.className = "game-touch";
     // Holding a finger down would open the browser's menu, and that lets go of everything.
     this.over.addEventListener("contextmenu", (event) => event.preventDefault());
+
+    const zone = { position: "absolute", touchAction: "none" } as const, { move } = places;
+    const measured = (node: HTMLElement, mean: (x: number, y: number) => string[]) => (event: PointerEvent) => {
+      const box = node.getBoundingClientRect();
+      return mean((event.clientX - box.left) / box.width * 2 - 1, (event.clientY - box.top) / box.height * 2 - 1);
+    };
+    if (move.length > 0) {
+      const arms = (["left", "right", "up", "down"] as const).slice(0, move.length).map((way, i) => {
+        const [arm, arrow] = ARMS[way], made = drawn("g", {}, drawn("path", { d: arm, fill: GLASS, stroke: EDGE, "stroke-width": "1.5" }), drawn("path", { d: arrow, fill: "currentColor" }));
+        this.lit.set(made, move[i]!);
+        return made;
+      });
+      // With only two ways, their arms are all there is of the cross.
+      const cross = drawn("svg", { viewBox: move.length === 4 ? "0 0 100 100" : "0 25 100 50", width: "100%", height: "100%" }, ...arms);
+      cross.style.display = "block";
+      this.moving = part(zone);
+      this.moving.append(cross);
+      this.follow(this.moving, "move", measured(this.moving, (x, y) => meantBy(move, x, y)));
+    }
+    /** The two above each thumb have their names, as on a gamepad. */
+    const face = (at: Spot, text: string | undefined): Node | string => {
+      const [path, color] = SYMBOLS[at] ?? [];
+      if (text !== undefined || !path) return text ?? at.slice(3);
+      const symbol = drawn("svg", { viewBox: "0 0 24 24", width: diamond[at] ? "62%" : "22", height: diamond[at] ? "62%" : "22" }, drawn("path", { d: path, fill: "none", stroke: color!, "stroke-width": "2.2", "stroke-linecap": "round", "stroke-linejoin": "round" }));
+      symbol.style.display = "block";
+      return symbol;
+    };
+    const inDiamond = places.buttons.filter(({ at }) => diamond[at]);
+    const label = { display: "grid", placeItems: "center", textAlign: "center", overflow: "hidden", boxSizing: "border-box", border: `2px solid ${EDGE}`, background: GLASS, color: "#ffffff", lineHeight: "1.05" } as const;
+    if (inDiamond.length > 0) {
+      this.pressing = part(zone, ...inDiamond.map(({ does, text, at }) => {
+        const button = part({ ...label, position: "absolute", borderRadius: "50%", transform: "translate(-50%, -50%)" }, face(at, text));
+        button.dataset.does = does;
+        this.lit.set(button, does);
+        this.round.set(button, at);
+        return button;
+      }));
+      // The whole place catches a thumb, which can also slide from one button to another.
+      this.follow(this.pressing, "button", measured(this.pressing, (x, y) => {
+        const meant = buttonAt(inDiamond, x, y);
+        return meant ? [meant.does] : [];
+      }));
+    }
+    for (const { does, text, at } of places.buttons) {
+      if (diamond[at]) continue;
+      const button = part({ ...label, ...zone, minWidth: "64px", padding: "0 12px", borderRadius: /St|Se/.test(at) ? "999px" : "10px" }, face(at, text));
+      button.dataset.does = does;
+      this.lit.set(button, does);
+      this.small.set(button, at);
+      this.follow(button, at, () => [does]);
+    }
+    for (const one of [this.moving, this.pressing, ...this.small.keys()]) if (one) this.over.append(one);
     host.append(this.over);
     this.watch = new ResizeObserver(() => (this.late = true));
     this.watch.observe(host);
@@ -85,11 +126,12 @@ export class TouchPads {
     if (changed || this.late) this.place();
     this.late = false;
     for (const [node, action] of this.lit) {
-      const held = this.keys.isDown(action), isButton = node.parentNode === this.pressing;
-      const color = held ? "#ffd166" : "#ffffff", opacity = held || this.look.isUseful(action) ? "1" : "0.4";
+      const held = this.keys.isDown(action), color = held ? HELD : "#ffffff", opacity = held || this.look.isUseful(action) ? "1" : "0.4";
       if (node.dataset.now === color + opacity) continue;
       node.dataset.now = color + opacity;
-      Object.assign(node.style, { color, opacity, ...(isButton && { borderColor: held ? color : "#ffffff59" }) });
+      Object.assign(node.style, { color, opacity });
+      if (node instanceof HTMLElement) node.style.borderColor = held ? HELD : EDGE;
+      else node.firstElementChild!.setAttribute("stroke", held ? HELD : EDGE);
     }
   }
 
@@ -100,7 +142,7 @@ export class TouchPads {
   }
 
   private follow(node: HTMLElement, name: string, means: (event: PointerEvent) => string[]): void {
-    Object.assign(node.style, { pointerEvents: "auto" });
+    node.style.pointerEvents = "auto";
     const finger = (event: PointerEvent) => `${name} ${event.pointerId}`;
     node.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
@@ -114,7 +156,7 @@ export class TouchPads {
 
   /** Makes room in the host, and lays the places out in it. */
   private place(): void {
-    const { host, canvas, over, ratio } = this;
+    const { host, canvas, over, ratio } = this, { swapped } = this.look;
     this.leave();
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
     over.style.display = "none";
@@ -123,27 +165,31 @@ export class TouchPads {
     canvas.style.display = "none";
     const grows = host.clientHeight < full;
     canvas.style.display = usual;
-    const { below, width: picture, room } = layoutFor(width, grows ? innerHeight : full, ratio), { swapped } = this.look, px = (size: number) => `${size}px`;
-    canvas.style.maxWidth = px(picture);
+    const shoulders = [...this.small.values()], rows = shoulders.some((at) => /2$/.test(at)) ? 2 : shoulders.some((at) => /1$/.test(at)) ? 1 : 0, middle = shoulders.some((at) => /^PadS/.test(at));
+    const upper = rows * (SHOULDER + GAP), layout = layoutFor(width, grows ? innerHeight : full, ratio, upper + (middle ? SHOULDER : 0)), { size } = layout;
+    canvas.style.maxWidth = px(layout.width);
     host.style.boxSizing = "border-box";
-    if (below) host.style.paddingBottom = px(room);
-    else host.style.paddingInline = px(room);
-    Object.assign(over.style, { display: "block" });
-    const size = { height: below ? px(room) : px(Math.min(WIDEST.move, full)), width: below ? "50%" : px(room) };
-    for (const [holder, atLeft] of [[this.moving, !swapped], [this.pressing, swapped]] as const) {
-      if (!holder) continue;
-      const side = part({ position: "absolute", boxSizing: "border-box", padding: "8px", bottom: "0", display: "flex", alignItems: "center", justifyContent: below ? (atLeft ? "flex-start" : "flex-end") : "center", ...size, ...(atLeft ? { left: "0" } : { right: "0" }) });
-      const old = holder.parentElement;
-      // Beside the picture there is more height than width.
-      if (holder === this.pressing) Object.assign(holder.style, { flexDirection: below ? "row" : "column", justifyContent: atLeft ? "flex-start" : "flex-end" });
-      else if (holder.style.borderRadius === "50%") Object.assign(holder.style, below ? { height: "100%", width: "auto" } : { width: "100%", height: "auto" });
-      // Moving a node would let go of the finger on it, so it only moves into a new place the first time.
-      if (old) old.style.cssText = side.style.cssText;
-      else {
-        side.append(holder);
-        over.append(side);
-      }
+    if (!layout.over) host.style.paddingBottom = px(layout.room);
+    // Not under the round corners or the camera of a phone.
+    const side = (left: boolean, from: number) => ({ left: left ? `calc(${px(from)} + env(safe-area-inset-left, 0px))` : "auto", right: left ? "auto" : `calc(${px(from)} + env(safe-area-inset-right, 0px))` });
+    const low = (from: number) => `calc(${px(from)} + env(safe-area-inset-bottom, 0px))`, floor = GAP + (middle && !layout.over ? SHOULDER : 0);
+    const flat = this.moving?.firstElementChild?.getAttribute("viewBox") === "0 25 100 50";
+    if (this.moving) Object.assign(this.moving.style, { width: px(size), height: px(flat ? size / 2 : size), bottom: low(floor + (flat ? size / 4 : 0)), ...side(!swapped, GAP) });
+    if (this.pressing) Object.assign(this.pressing.style, { width: px(size), height: px(size), bottom: low(floor), ...side(swapped, GAP) });
+    for (const [button, at] of this.round) {
+      const alone = this.round.size === 1, [x, y] = alone ? [0, 0] : diamond[at]!, wide = size * (alone ? 0.62 : 0.37);
+      Object.assign(button.style, { left: `${50 + x * 50}%`, top: `${50 + y * 50}%`, width: px(wide), height: px(wide), fontSize: px(Math.min(17, wide / Math.max(3.2, (button.textContent ?? "").length * 0.68))) });
     }
+    for (const [button, at] of this.small) {
+      const shoulder = /^Pad([LR])([12])$/.exec(at), style: Partial<CSSStyleDeclaration> = { height: px(SHOULDER - 6), top: "auto", bottom: "auto", left: "auto", right: "auto", transform: "" };
+      if (shoulder) {
+        const from = (Number(shoulder[2]) - 1) * (SHOULDER + GAP);
+        // Sideways they are in the upper corners, and upright above the thumbs, with the first ones nearer to them.
+        Object.assign(style, side(shoulder[1] === "L", GAP), layout.over ? { top: `calc(${px(GAP + (rows - 1) * (SHOULDER + GAP) - from)} + env(safe-area-inset-top, 0px))` } : { bottom: low(floor + size + GAP + from) });
+      } else Object.assign(style, { bottom: low(6), left: "50%", transform: `translateX(${shoulders.includes("PadStart") && shoulders.includes("PadSelect") ? (at === "PadStart" ? "6px" : "calc(-100% - 6px)") : "-50%"})` });
+      Object.assign(button.style, style);
+    }
+    over.style.display = "block";
   }
 
   private leave(): void {

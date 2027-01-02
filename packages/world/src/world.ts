@@ -189,7 +189,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     this.keyMap = keys.codes?.map ?? new KeyMap(replay?.actions ?? usualFor(keys.actions));
     const places = replay ? replay.places : options.touch, { usual } = this.keyMap, isUsual = JSON.stringify(usual) === JSON.stringify(defaultKeys);
     const { scenes } = this.project, walks = (node: NodeFile): boolean => (node.scripts?.Walk !== undefined && node.scripts.Walk.player !== false) || (Array.isArray(node.children) && node.children.some(walks));
-    this.touch = new Touch(touchFor(places, this.keyMap.actions, Object.values(scenes).some(walks)));
+    this.touch = new Touch(touchFor(places, this.keyMap.actions, Object.values(scenes).some(walks), (action) => usual[action] ?? []));
     this.preferences = new Preferences(this.project.preferences ?? {}, this.keyMap, this.touch);
     this.preferences.choose(replay ? { volumes: (options.chosen as Chosen | undefined)?.volumes, keys: replay.keys ?? {}, touch: replay.touch ?? {}, own: replay.preferences } : options.chosen);
     this.fullscreen = new Fullscreen(replay ? (replay.fullscreen ?? false) : (options.canFillScreen ?? false));
