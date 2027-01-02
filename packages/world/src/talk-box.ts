@@ -119,7 +119,7 @@ export class TalkBox {
     row.append(part({ ...this.framed(style.frame), position: "absolute", inset: "0", boxSizing: "border-box" }));
     if (url) {
       const picture = Object.assign(document.createElement("img"), { src: url, alt: "" });
-      Object.assign(picture.style, { position: "absolute", left: "0", bottom: "0", width: "100%", height: "100%", objectFit: "contain", objectPosition: "50% 100%" });
+      Object.assign(picture.style, { position: "absolute", left: "0", bottom: `${style.portraitLift ?? 0}px`, width: "100%", height: "100%", objectFit: "contain", objectPosition: "50% 100%" });
       const beside = part({ position: "relative", width: `${tall - 24}px`, height: `${tall - 24}px`, margin: "12px 0 12px 12px", flex: "none" }, picture);
       if (plate) {
         Object.assign(plate.style, { position: "absolute", left: "0", right: "0", bottom: "0", padding: "0" });

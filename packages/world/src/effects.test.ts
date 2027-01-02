@@ -86,6 +86,11 @@ it("reads flashes, dissolving and other colors", async () => {
   expect([await read({ kind: "fill" }), await read({ kind: "brighten" })]).toEqual([{ kind: "fill", color: [1, 1, 1] }, { kind: "brighten", light: 2 }]);
   expect(await read({ kind: "dissolve", shape: "dots", glow: "#ff0000" })).toEqual({ kind: "dissolve", shape: "dots", grid: [10, 10], from: "top", glow: [1, 0, 0] });
   expect(await read({ kind: "recolor", hue: 170, only: "#00ff00" })).toEqual({ kind: "recolor", hue: 170, saturation: 1, brightness: 1, pale: 0, tint: [1, 1, 1], only: { hue: 120, width: 30, soft: 15, saturation: 0.15 } });
+  expect(await read({ kind: "own", code: "stripes", values: { wide: 2, tone: "#ff0000", both: [1, 2] }, pictures: { noise: "clouds" }, room: 1.5 })).toEqual({ kind: "own", code: "stripes", values: { wide: 2, tone: [1, 0, 0], both: [1, 2] }, pictures: { noise: "clouds" }, room: 1.5, moves: true, amount: 1, always: false });
+  await expect(read({ kind: "own" })).rejects.toThrow("effect one, code");
+  await expect(read({ kind: "own", code: "a", values: { time: 1 } })).rejects.toThrow("effect one, values, time");
+  await expect(read({ kind: "own", code: "a", values: { one: 1 }, pictures: { one: "clouds" } })).rejects.toThrow("effect one, pictures, one");
+  await expect(read({ kind: "own", code: "a", values: { many: [1] } })).rejects.toThrow("two to four numbers, not 1");
   await expect(read({ kind: "dissolve", grid: [2.5, 1] })).rejects.toThrow("whole numbers above 0");
   await expect(read({ kind: "dissolve", from: "left" })).rejects.toThrow('there is no from "left"');
   await expect(read({ kind: "recolor", width: 20 })).rejects.toThrow("it needs `only`, a color");

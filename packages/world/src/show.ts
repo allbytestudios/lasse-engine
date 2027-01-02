@@ -11,6 +11,7 @@ import type { Recording } from "./recording";
 import { browserPreferences } from "./preferences";
 import { soundGroups } from "./sounds";
 import { fillSideways } from "./sideways";
+import { named } from "./files";
 import { TouchPads } from "./touch-pads";
 import { TalkBox } from "./talk-box";
 import { World, type WorldOptions } from "./world";
@@ -38,6 +39,8 @@ export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "point
   sounds?: AssetManifest["sounds"];
   /** Fonts by name, each with where to download it. A project uses them for its text. */
   fonts?: Record<string, { url: string; /** Forms of letters that the font has, such as `"lnum"` for numbers that are all equally high. */ features?: string }>;
+  /** The game's own effects in GLSL, by the names that effects of the kind `own` have as `code` (docs/engine/LOOKS.md). */
+  codes?: Record<string, string>;
   screen: RendererOptions;
   /** What the picture is and how to play, for people who can't see it. */
   label: string;
@@ -57,7 +60,7 @@ export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "point
 }
 
 /** Opens a game on a page and starts it. The keys work while the page has the focus. */
-export async function showGame(host: HTMLElement, { images, sounds = {}, fonts = {}, screen, label, keys: bindings = defaultKeys, keep, chosen, browserMenu, background = false, onLost, onError, replay, ...options }: GameOptions): Promise<GameView> {
+export async function showGame(host: HTMLElement, { images, sounds = {}, fonts = {}, codes = {}, screen, label, keys: bindings = defaultKeys, keep, chosen, browserMenu, background = false, onLost, onError, replay, ...options }: GameOptions): Promise<GameView> {
   // Pixel art is kept at its own size, so that its pixels can be enlarged without blurring them.
   const sharp = new Set(Object.values(options.project.sheets).filter(({ smooth }) => !(smooth ?? !screen.pixelArt)).map(({ image }) => image));
   // Only a drawing in lines gets sharper when it is loaded larger.
@@ -86,6 +89,11 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       if (!replay) kept?.write(preferences.chosen);
     });
     renderer = await createRenderer(screen);
+    for (const [name, effect] of Object.entries(world.effects)) {
+      if (effect.kind !== "own") continue;
+      const text = named(codes, effect.code, "code", `effect ${name}, code`), mistake = renderer.mistakeIn({ name: effect.code, text, values: effect.values, pictures: Object.keys(effect.pictures) });
+      if (mistake !== undefined) throw new Error(`effect ${name}, code "${effect.code}":\n${mistake}`);
+    }
     const { canvas } = renderer;
     canvas.setAttribute("role", "img");
     keys.watchMouse(canvas, browserMenu);
@@ -106,7 +114,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       // A script uses a frame that the files don't name.
       if (!frames.has(image)) void loadFrame(image);
       return frames.get(image);
-    });
+    }, codes);
     /** Of windows and buttons. They stay, because any room can open a menu. */
     const frames = new Map<string, FramePicture | undefined>();
     const loadFrame = async (image: string) => {
@@ -144,7 +152,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       }
     };
     let closed = false, leaving = false;
-    await Promise.all([prepare(), ...[...new Set([...framesIn(world.project.scenes), ...Object.values(world.effects).flatMap((effect) => (effect.kind === "drift" ? [effect.lightImage, effect.darkImage] : [])).filter((image) => image !== undefined)])].map(loadFrame)]);
+    await Promise.all([prepare(), ...[...new Set([...framesIn(world.project.scenes), ...Object.values(world.effects).flatMap((effect) => (effect.kind === "drift" ? [effect.lightImage, effect.darkImage] : effect.kind === "own" ? Object.values(effect.pictures) : [])).filter((image) => image !== undefined)])].map(loadFrame)]);
     world.on("room", () => {
       leaving = false;
       letGo();

@@ -13,6 +13,7 @@ import room from "./room/room.json";
 import neighbour from "./room/neighbour.json";
 import table from "./room/table.json";
 import { Neighbour } from "./room/neighbour";
+import sheen from "./room/sheen.glsl?raw";
 import yard from "./room/yard.json";
 
 // A small room for trying out walking, walls and depth, and a large yard behind its door. Open it at `#room`. The files in `room/` describe it; only its pictures are drawn in code.
@@ -61,13 +62,13 @@ const images: AssetManifest["images"] = {
 /** Many soft, short notes, so that it sounds a little like water. */
 const water = synthesize(Array.from({ length: 120 }, (_, i) => ({ pitch: 70 + ((i * 37) % 23), start: (i / 120) * 4, length: 0.12, volume: 0.08 })), 4, 22050, true);
 const sounds: AssetManifest["sounds"] = { water: { samples: water, sampleRate: 22050 } };
-const project = { ...files, scenes: { room, yard, player, neighbour, table, chest, door, pause } } as unknown as ProjectFile;
+const project = { ...files, scenes: { room, yard, player, neighbour, table, chest, door, pause, "yard-tree": { kind: "Sprite", name: "young-tree", sheet: "tree" } } } as unknown as ProjectFile;
 
 const scripts = { Walk, Menu, Chest, Door, Neighbour, Pause };
 
 export async function mountRoom(host: HTMLElement): Promise<GameView> {
   const view = await showGame(host, {
-    project, images, sounds, start: "room", scripts, keep: "room", screen: { width: 800, height: 600, background: "#0d1628" },
+    project, images, sounds, codes: { sheen }, start: "room", scripts, keep: "room", screen: { width: 800, height: 600, background: "#0d1628" },
     label: "A room. Walk with the arrow keys or W, A, S and D. Use things with E, and talk to people with it. Escape opens the menu.",
   });
   // For the browser checks.

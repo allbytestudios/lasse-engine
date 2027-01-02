@@ -23,6 +23,8 @@ this.talk({
 
 `talk` in the project file: font, sizes, colors, speed, a picture as a frame, a plate for the name, and sounds. All of it has defaults. `TalkFile` in `talk.ts` lists it, and a mistake is an error with its place. Fonts are given to `showGame` as `fonts`, by name.
 
+`portraitLift` puts portraits that much higher, in units of the screen, so that heads stand out a little above the box. What is below a portrait then is covered by the plate with the name, if that is high enough.
+
 The box is at the bottom, or at the top if it would hide more of the people in `beside` there. The answers are on the other side than the player.
 
 ## 3. For programs

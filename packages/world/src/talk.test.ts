@@ -128,6 +128,7 @@ it("says where the look of conversations is wrong in the project", async () => {
   const open = (talk: unknown) => World.open({ project: project(talk as TalkFile), start: "one", scripts });
   await expect(open({ colour: "#000000" })).rejects.toThrow('talk: "colour" is not something it has');
   await expect(open({ color: "red" })).rejects.toThrow("talk, color: expected a color");
+  await expect(open({ portraitLift: "high" })).rejects.toThrow("talk, portraitLift");
   await expect(open({ size: 0 })).rejects.toThrow("talk, size");
   await expect(open({ frame: { image: "frame" } })).rejects.toThrow("talk, frame, edge");
   await expect(open({ sounds: { write: "pencil" } })).rejects.toThrow('talk, sounds, write: there is no sound "pencil"');

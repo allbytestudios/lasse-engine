@@ -1,7 +1,7 @@
 import type { Blades, Drift, Gusts } from "@lasse-engine/render/src/gusts";
-import { hueOf, type Brighten, type Dissolve, type Effect, type Fill, type Recolor } from "@lasse-engine/render/src/looks";
+import { hueOf, type Brighten, type Dissolve, type Effect, type Fill, type Own, type Recolor } from "@lasse-engine/render/src/looks";
 import type { Sway } from "@lasse-engine/render/src/sway";
-import { FileError, list, named, number, object, only, text } from "./files";
+import { FileError, list, named, number, object, only, text, yesNo } from "./files";
 
 type Clock = {
   /** `game`, the default, stands still while a menu lets the game stand still. */
@@ -110,12 +110,28 @@ export type RecolorFile = {
   soft?: number;
   least?: number;
 };
+/** What the game works out by itself for each point of the picture, in GLSL. `codes` of `showGame` has the text. */
+export type OwnFile = Clock & {
+  kind: "own";
+  /** The name of its text in `codes`. */
+  code: string;
+  /** What the code knows by these names: a number, two to four numbers, or a color such as "#ff8080", which is three from 0 to 1. */
+  values?: Record<string, number | number[] | string>;
+  /** Up to four other pictures that the code can read, by the names it has for them. They repeat without end. */
+  pictures?: Record<string, string>;
+  /** With more than 1, up to 4, it can leave the picture. Default 1. */
+  room?: number;
+  /** Whether it looks different as time goes by. Default true. With false, a picture that stands still costs nothing more. */
+  moves?: boolean;
+  /** How much a picture has of it without being told. Default 1. */
+  amount?: number;
+};
 /** How a picture moves or looks beyond what its node says. It changes nothing else in the game. */
-export type EffectFile = SwayFile | GustsFile | DriftFile | FillFile | BrightenFile | DissolveFile | RecolorFile;
+export type EffectFile = SwayFile | GustsFile | DriftFile | FillFile | BrightenFile | DissolveFile | RecolorFile | OwnFile;
 
 /** What a picture can have more or less of, and how much it has without being told. */
-const usualAmounts: Partial<Record<Effect["kind"], number>> = { fill: 0, brighten: 0, dissolve: 0, recolor: 1 };
-export const usualAmount = ({ kind }: Effect): number => usualAmounts[kind] ?? 1;
+const usualAmounts: Partial<Record<Effect["kind"], number>> = { fill: 0, brighten: 0, dissolve: 0, recolor: 1, own: 1 };
+export const usualAmount = (effect: Effect): number => (effect.kind === "own" ? effect.amount : (usualAmounts[effect.kind] ?? 1));
 export const hasAmount = ({ kind }: Effect): boolean => usualAmounts[kind] !== undefined;
 
 /** How much of an effect one picture has, as `sprite.effect("hit")`. */
@@ -131,6 +147,11 @@ export class SpriteEffect {
   }
 }
 
+function colorAt(value: unknown, where: string): [number, number, number] {
+  const read = text(value, where);
+  if (!/^#[\da-f]{6}$/i.test(read)) throw new FileError(where, `it has to be like "#ff8080", not ${JSON.stringify(read)}`);
+  return [1, 3, 5].map((at) => parseInt(read.slice(at, at + 2), 16) / 255) as [number, number, number];
+}
 function readBlades(file: unknown, where: string): Blades {
   const values = object(file, where);
   only(values, ["strength", "size", "threshold", "soft", "grain", "speed"], where);
@@ -159,11 +180,7 @@ export function readEffects(files: Readonly<Record<string, EffectFile>>): Record
       if (read.length !== 2) throw new FileError(`${where}, ${what}`, `expected two numbers, not ${read.length}`);
       return read as [number, number];
     };
-    const color = (what: string): [number, number, number] => {
-      const read = text(values[what], `${where}, ${what}`);
-      if (!/^#[\da-f]{6}$/i.test(read)) throw new FileError(`${where}, ${what}`, `it has to be like "#ff8080", not ${JSON.stringify(read)}`);
-      return [1, 3, 5].map((at) => parseInt(read.slice(at, at + 2), 16) / 255) as [number, number, number];
-    };
+    const color = (what: string) => colorAt(values[what], `${where}, ${what}`);
     const shade = (what: string, usual: [number, number, number]) => (values[what] === undefined ? usual : color(what));
     const choice = <T extends string>(what: string, usual: T, ...all: T[]) => named(Object.fromEntries(all.map((one) => [one, one])) as Record<string, T>, text(values[what] ?? usual, `${where}, ${what}`), what, where);
     const always = () => named({ game: false, always: true }, text(values.clock ?? "game", `${where}, clock`), "clock", where);
@@ -211,6 +228,28 @@ export function readEffects(files: Readonly<Record<string, EffectFile>>): Record
         if (values.only === undefined) for (const what of ["width", "soft", "least"]) if (values[what] !== undefined) throw new FileError(`${where}, ${what}`, "it needs `only`, a color");
         const around = values.only !== undefined && { only: { hue: hueOf(color("only")), width: between("width", 30, 0, 180), soft: between("soft", 15, 0, 180), saturation: between("least", 0.15, 0, 1) } };
         return { kind: "recolor", hue: any("hue", 0), saturation: between("saturation", 1, 0, 4), brightness: between("brightness", 1, 0, 10), pale: between("pale", 0, 0, 1), tint: shade("tint", [1, 1, 1]), ...around };
+      },
+      own: (): Own => {
+        only(values, ["kind", "code", "values", "pictures", "room", "moves", "amount", "clock"], where);
+        const checkName = (key: string, at: string) => {
+          if (!/^[a-z][a-zA-Z\d]*$/.test(key) || /^(time|amount|place|effect|pictureAt|onePoint|onePixel|texture|chance|cloudy|brightness|main|u[A-Z].*|v[A-Z].*|gl.*)$/.test(key)) throw new FileError(at, "its code can't use this name. It has to begin with a small letter, and can't be one that is there already");
+        };
+        const given = Object.fromEntries(Object.entries(object(values.values ?? {}, `${where}, values`)).map(([key, value]) => {
+          const at = `${where}, values, ${key}`;
+          checkName(key, at);
+          if (typeof value === "string") return [key, colorAt(value, at)];
+          if (!Array.isArray(value)) return [key, number(value, at)];
+          if (value.length < 2 || value.length > 4) throw new FileError(at, `expected two to four numbers, not ${value.length}`);
+          return [key, value.map((one) => number(one, at))];
+        }));
+        const pictures = Object.fromEntries(Object.entries(object(values.pictures ?? {}, `${where}, pictures`)).map(([key, image]) => {
+          const at = `${where}, pictures, ${key}`;
+          checkName(key, at);
+          if (key in given) throw new FileError(at, "one of its values has this name already");
+          return [key, text(image, at)];
+        }));
+        if (Object.keys(pictures).length > 4) throw new FileError(`${where}, pictures`, "there can be four at most");
+        return { kind: "own", code: text(values.code, `${where}, code`), values: given, pictures, room: between("room", 1, 1, 4), moves: values.moves === undefined ? true : yesNo(values.moves, `${where}, moves`), amount: between("amount", 1, 0, 1), always: always() };
       },
     };
     return [name, named<() => Effect>(kinds, text(values.kind, `${where}, kind`), "kind", where)()];

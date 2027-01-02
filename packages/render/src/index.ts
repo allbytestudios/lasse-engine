@@ -1,10 +1,11 @@
 // Lets PixiJS run without generating code at runtime, so host pages can forbid `unsafe-eval`.
 import "pixi.js/unsafe-eval";
 import { cellBox, cellSize, type Grid } from "@lasse-engine/core";
-import type { Worn } from "./looks";
-import { Painted, paintOf } from "./painted";
+import { Copies, ENOUGH } from "./copies";
+import { goesOn, type Effect, type Worn } from "./looks";
+import { mistakeIn, Painted, paintOf, type OwnCode, type Wearing } from "./painted";
 import { leanOf, type Moment } from "./sway";
-import { Application, Container, Graphics, NineSliceSprite, Rectangle, Sprite, Text, Texture } from "pixi.js";
+import { Application, Container, Graphics, NineSliceSprite, Rectangle, Sprite, Text, Texture, type WebGLRenderer } from "pixi.js";
 
 export type { Drift, Gusts } from "./gusts";
 export type { Effect, Worn } from "./looks";
@@ -83,8 +84,10 @@ export interface Renderer {
   image(picture: HTMLCanvasElement, x: number, y: number, width: number, height: number): Drawable;
   label(text: string, x: number, y: number, style: { size: number; color: string }): Label;
   line(style: { width: number; color: string }): Line;
-  /** `onMissing` hears of a sheet without a picture that should be drawn. `pictureOf` gives the pictures of frames, as soon as they are there. */
-  layer(sheets: readonly Sheet[], onMissing?: (sheet: number) => void, pictureOf?: (image: string) => FramePicture | undefined): Layer;
+  /** `onMissing` hears of a sheet without a picture that should be drawn. `pictureOf` gives the pictures of frames, as soon as they are there. `codes` are the game's own effects, in GLSL. */
+  layer(sheets: readonly Sheet[], onMissing?: (sheet: number) => void, pictureOf?: (image: string) => FramePicture | undefined, codes?: Readonly<Record<string, string>>): Layer;
+  /** What is wrong with the code of an effect, or nothing. */
+  mistakeIn(code: OwnCode): string | undefined;
   /** One color over the whole screen, to let it go dark. */
   cover(color: string): Drawable & { color: string };
   render(): void;
@@ -187,7 +190,9 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
       };
     },
 
-    layer(sheets, onMissing, pictureOf) {
+    mistakeIn: (code) => mistakeIn((app.renderer as WebGLRenderer).gl, code),
+
+    layer(sheets, onMissing, pictureOf, codes = {}) {
       const frameOf = (image: string) => {
         const found = pictureOf?.(image);
         return found && { texture: textureOf(found.picture), detail: found.detail };
@@ -202,8 +207,31 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
       const sprites: Sprite[] = [];
       /** What is drawn instead of a sprite where light goes over it, by row. */
       const painted = new Map<number, Painted>();
+      /** For many that look the same. They are used again for the next picture, whatever that has. */
+      const copies: Copies[] = [];
+      const numbers = new Map<Effect, number>();
+      const numberOf = (effect: Effect) => numbers.get(effect) ?? (numbers.set(effect, numbers.size), numbers.size - 1);
+      /** The code of each effect of the game. The same one for the same effect, so that nothing is made again. */
+      const own = new Map<Effect, OwnCode>();
+      const codeOf = ({ own: worn }: Wearing) => {
+        if (!worn) return undefined;
+        const { effect } = worn, known = own.get(effect);
+        if (known) return known;
+        const text = codes[effect.code];
+        if (text === undefined) throw new Error(`there is no code "${effect.code}" for an effect. There is ${Object.keys(codes).map((name) => `"${name}"`).join(", ") || "none"}`);
+        const made = { name: effect.code, text, values: effect.values, pictures: Object.keys(effect.pictures) };
+        own.set(effect, made);
+        return made;
+      };
+      const copyFor = (group: number, code: OwnCode | undefined) => {
+        if (copies[group] && copies[group].code !== code) copies.splice(group, 1)[0]!.destroy();
+        else if (copies[group]) return copies[group];
+        const made = new Copies(code);
+        copies.splice(group, 0, made);
+        return made;
+      };
       const close = () => {
-        for (const one of painted.values()) one.destroy();
+        for (const one of [...painted.values(), ...copies.splice(0)]) one.destroy();
         painted.clear();
         closing.delete(close);
       };
@@ -213,8 +241,8 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
       let shownBefore: boolean[] = [], lastMoment = "", wornBefore: (readonly Worn[] | undefined)[] = [];
       const sees = { x: 0, y: 0, width: Infinity, height: Infinity };
       /** Whether any part of a picture could be on the screen, whichever way it is turned. */
-      const isSeen = (look: NonNullable<ReturnType<typeof cellsOf>>, x: number, y: number, scaleX: number, scaleY: number, lean: number) => {
-        const { width, height, anchorX, anchorY } = look, high = Math.abs(scaleY) * height * Math.max(anchorY, 1 - anchorY, 1), wide = Math.abs(scaleX) * width * Math.max(anchorX, 1 - anchorX), far = Math.hypot(wide + lean * high, high);
+      const isSeen = (look: NonNullable<ReturnType<typeof cellsOf>>, x: number, y: number, scaleX: number, scaleY: number, lean: number, room: number) => {
+        const { width, height, anchorX, anchorY } = look, high = Math.abs(scaleY) * height * Math.max(anchorY, 1 - anchorY, 1), wide = Math.abs(scaleX) * width * Math.max(anchorX, 1 - anchorX), far = Math.hypot(wide + lean * high, high) * room;
         return Math.abs(x - sees.x) <= sees.width + far && Math.abs(y - sees.y) <= sees.height + far;
       };
       return {
@@ -229,6 +257,16 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
           lastMoment = clock;
           const shownNow: boolean[] = [], wornNow: (readonly Worn[] | undefined)[] = [];
           while (sprites.length < count) sprites.push(world.addChild(new Sprite({ zIndex: sprites.length })));
+          /** What has to be painted, by how it looks. */
+          const waiting = new Map<string, { i: number; look: NonNullable<ReturnType<typeof cellsOf>>; wearing: Wearing; lean: number }[]>();
+          const put = (node: Container, at: number, { height, anchorY }: { height: number; anchorY: number }, lean: number) => {
+            // What has no feet of its own stands on its lower edge.
+            const foot = lean !== 0 && !sheets[rows[at]!]!.feet ? lean * height * (1 - anchorY) * Math.abs(rows[at + 5]!) : 0;
+            node.position.set(rows[at + 2]! + foot, rows[at + 3]!);
+            node.skew.x = -Math.atan(lean);
+            node.angle = rows[at + 6]!;
+            node.alpha = rows[at + 7]!;
+          };
           const used = new Map<number, number>(), now = new Set<Pieces>();
           for (const [i, sprite] of sprites.entries()) {
             const at = i * ROW, look = i < count ? looks[rows[at]!] : undefined;
@@ -253,35 +291,61 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
               most += effect.strength[1];
             }
             // What the camera can't see costs nothing more, also when it moves.
-            const isHere = look !== undefined && isSeen(look, x, y, rows[at + 4]!, rows[at + 5]!, most);
-            const isPainted = isHere && wearing !== undefined, isPlain = isHere && !isPainted;
-            if (sprite.visible !== isPlain) sprite.visible = isPlain;
-            let paint = painted.get(i);
-            if (isPainted && !paint) painted.set(i, (paint = new Painted(world, i)));
-            if (paint) paint.node.visible = isPainted;
+            const isHere = look !== undefined && isSeen(look, x, y, rows[at + 4]!, rows[at + 5]!, most, wearing?.own?.effect.room ?? 1);
+            const isPainted = isHere && wearing !== undefined, paint = painted.get(i);
+            if (sprite.visible !== isHere) sprite.visible = isHere;
+            if (paint) paint.node.visible = false;
             shownNow.push(isHere);
             wornNow.push(worn);
             if (!different && i < count && (isHere || shownBefore[i] || rows[at] === -1)) {
-              if (isHere !== (shownBefore[i] ?? false) || worn !== wornBefore[i] || ((most > 0 || wearing?.gusts || wearing?.drift) && moves)) different = true;
+              if (isHere !== (shownBefore[i] ?? false) || worn !== wornBefore[i] || (moves && worn?.some(({ effect, amount }) => amount > 0 && goesOn(effect)))) different = true;
               for (let j = at; j < at + ROW && !different; j++) different = before[j] !== rows[j];
             }
             if (!look || !isHere) continue;
-            const { cells, detail, anchorX, anchorY } = look;
-            const texture = cells[rows[at + 1]!]!, node = isPainted ? paint!.node : sprite, part = isPainted ? 1 : detail;
-            if (!isPainted) {
-              sprite.texture = texture;
-              sprite.anchor.set(anchorX, anchorY);
+            if (isPainted) {
+              // Light that goes over a picture depends on its place, so each of those is different.
+              const alone = wearing.gusts || wearing.drift || (wearing.own && /\bplace\b/.test(codes[wearing.own.effect.code] ?? "")), key = alone ? `${i}` : `${rows[at]} ${rows[at + 1]} ${Math.abs(rows[at + 4]!)} ${Math.abs(rows[at + 5]!)} ${rows[at + 8]} ${worn!.map(({ effect, amount }) => `${numberOf(effect)}:${amount}`).join(" ")} same`;
+              const same = waiting.get(key);
+              if (same) same.push({ i, look, wearing, lean });
+              else waiting.set(key, [{ i, look, wearing, lean }]);
+              continue;
             }
-            // What has no feet of its own stands on its lower edge.
-            const foot = lean !== 0 && !sheets[rows[at]!]!.feet ? lean * look.height * (1 - anchorY) * Math.abs(rows[at + 5]!) : 0;
-            node.position.set(x + foot, y);
-            node.skew.x = -Math.atan(lean);
-            node.scale.set(rows[at + 4]! / part, rows[at + 5]! / part);
-            node.angle = rows[at + 6]!;
-            node.alpha = rows[at + 7]!;
-            node.tint = rows[at + 8]!;
+            sprite.texture = look.cells[rows[at + 1]!]!;
+            sprite.anchor.set(look.anchorX, look.anchorY);
+            sprite.scale.set(rows[at + 4]! / look.detail, rows[at + 5]! / look.detail);
+            sprite.tint = rows[at + 8]!;
+            put(sprite, at, look, lean);
+          }
+          const sharp = app.renderer.resolution * zoomed;
+          let group = 0;
+          for (const same of waiting.values()) {
+            const [{ i: first, look, wearing }] = same as [(typeof same)[0]], { width, height, anchorX, anchorY } = look, row = first * ROW, shown = { texture: look.cells[rows[row + 1]!]!, width, height, anchorX, anchorY };
+            // What has no size isn't there.
+            const isMany = same.length >= ENOUGH && rows[row + 4] !== 0 && rows[row + 5] !== 0, copy = isMany ? copyFor(group++, codeOf(wearing)) : undefined;
             // It is drawn again until its other pictures are there.
-            if (isPainted && !paint!.paint({ texture, width: look.width, height: look.height, anchorX, anchorY }, wearing!, moment, frameOf)) different = true;
+            if (copy && !copy.paint(app.renderer, shown, { scaleX: Math.abs(rows[row + 4]!), scaleY: Math.abs(rows[row + 5]!), tint: rows[row + 8]! }, wearing, moment, sharp, frameOf)) different = true;
+            const code = codeOf(wearing);
+            for (const { i, lean } of same) {
+              const at = i * ROW, sprite = sprites[i]!;
+              if (copy) {
+                copy.show(sprite, rows[at + 4]! < 0, rows[at + 5]! < 0);
+                put(sprite, at, look, lean);
+                continue;
+              }
+              let paint = painted.get(i);
+              if (paint && paint.code !== code) {
+                paint.destroy();
+                paint = undefined;
+              }
+              if (!paint) painted.set(i, (paint = new Painted(world, i, code)));
+              const { node } = paint;
+              sprite.visible = false;
+              node.visible = true;
+              node.scale.set(rows[at + 4]!, rows[at + 5]!);
+              node.tint = rows[at + 8]!;
+              put(node, at, look, lean);
+              if (!paint.paint(shown, wearing, moment, sharp, frameOf)) different = true;
+            }
           }
           shownBefore = shownNow;
           wornBefore = wornNow;
@@ -300,7 +364,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
           looks[sheet] = cellsOf({ ...sheets[sheet]!, picture });
           if (!before) return;
           for (const sprite of sprites) if (before.cells.includes(sprite.texture)) sprite.texture = Texture.EMPTY;
-          for (const paint of painted.values()) paint.letGo(textureOf(before.picture).source);
+          for (const paint of [...painted.values(), ...copies]) paint.letGo(textureOf(before.picture).source);
           for (const cell of before.cells) {
             cutOut.delete(cell);
             cell.destroy();

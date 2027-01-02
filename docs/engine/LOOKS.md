@@ -126,6 +126,7 @@ Of these a picture can have more or less, from 0 to 1, and each picture has an a
 | `brighten` | Every color gets `light` times lighter. Default 2 | 0 |
 | `dissolve` | Breaks into pieces that vanish. `shape` is `squares` (default) or `dots`, `grid` how many there are beside and below each other (`[10, 10]`), and `from` where it begins: `top`, `bottom` or `all`. With `glow`, red, green and blue are at least as bright as in that color meanwhile | 0 |
 | `recolor` | Turns the `hue` by degrees, then changes `saturation` (0 is gray), `brightness`, how much white is mixed in (`pale`), and multiplies with `tint`. With `only` just the hues around that color change: fully within `width` degrees (30), less and less for `soft` more (15), and only from a saturation of `least` (0.15) | 1 |
+| `own` | What the game has written itself (below) | 1, or its own `amount` |
 
 ```ts
 const hit = this.node.find("body", Sprite).effect("hit");
@@ -136,8 +137,43 @@ this.tween(hit, { amount: 0 }, 0.5, { curve: "slow-end" });
 - In an event: `{ "do": "effect", "who": "beetle", "effect": "hit", "from": 1, "to": 0, "seconds": 0.5, "curve": "slow-end" }`. The event waits for it.
 - It only changes looks. Someone who has dissolved is still there until a script removes them.
 - At 0 the picture is drawn together with all others and costs nothing more.
-- They come in this order: `recolor`, light and shadow that go over it, `dissolve`, the sprite's own `tint`, `brighten`, `fill`. So white is white, also for a sprite with a tint.
+- They come in this order: `recolor`, light and shadow that go over it, `dissolve`, the sprite's own `tint`, `brighten`, `fill`, `own`. So white is white, also for a sprite with a tint.
+- **Many that look the same cost little.** From eight pictures with the same sheet, cell, size, tint, effects and amounts, one is painted and the others are copies. A hundred of them took 1.4 ms of a processor slowed down to a quarter, in place of 5.6, and the graphics card had about a tenth of the work.
 - In the example the chests glint when they are opened, and one tree in the yard has autumn colors.
+
+### Effects of your own
+
+What belongs to one game stays in that game: a small piece of GLSL, the language of graphics cards. `showGame` gets the texts as `codes`, such as `codes: { sheen }` with `import sheen from "./sheen.glsl?raw"`.
+
+```json
+"sheen": { "kind": "own", "code": "sheen", "values": { "tone": "#fff0c0", "wide": 0.25, "every": 2 }, "room": 1 }
+```
+```glsl
+vec4 effect(vec4 color, vec2 at) {
+  float stripe = fract(time / every) * 3.0 - 1.0, away = abs(at.x + at.y * 0.4 - stripe);
+  color.rgb += tone * amount * (1.0 - smoothstep(0.0, wide, away));
+  return color;
+}
+```
+
+`effect` is asked for every point of the picture and gives its color. `color` is what the picture has there after all other effects, as red, green, blue and how much can be seen, from 0 to 1. `at` is where it is in the cell, from 0 to 1 from its top left corner. These are there too:
+
+| | |
+|---|---|
+| The names in `values` | Numbers, two to four numbers as a `vec`, and colors as a `vec3` |
+| `amount` | How much this picture has of it. `sprite.effect("sheen").amount` changes it |
+| `time` | In seconds. It stands still with the game, unless `clock` is `always` |
+| `pictureAt(at)` | The color of the picture at another point of the same cell, and nothing outside it |
+| `onePoint` | How high one point of the screen is, as a part of the picture, for soft edges |
+| `onePixel` | How wide and high one pixel of the picture file is, as a part of the cell, such as `pictureAt(at + vec2(onePixel.x, 0.0))` for the next one |
+| The names in `pictures` | Up to four other pictures: `"pictures": { "noise": "clouds" }` is `texture(noise, at)`. They repeat without end, and their colors are multiplied already by how much can be seen |
+| `place` | Where the point is in the room. Pictures whose code uses it are never copies of each other |
+| `chance(vec2)`, `cloudy(vec2)`, `brightness(vec3)` | A number by chance that is always the same, the same but flowing, and how light a color is |
+
+- With `room` above 1, up to 4, `at` goes below 0 and above 1, so that it can draw around the picture.
+- With `"moves": false` nothing is drawn again while nothing changes.
+- A mistake in the code stops the game at the start, with its line.
+- `if` and loops with a fixed end work. It is the GLSL of WebGL 1, so that it runs on old phones too: no `fwidth`, no whole numbers in `%`.
 
 ## 3. Backdrops
 

@@ -2631,6 +2631,24 @@ async function walksInARoom() {
     gone.amount = 0;
     return [half !== before, half !== away, away === hidden, look() === before];
   }), [true, true, true, true]);
+  // An effect that the game has written itself goes on, on one picture and on many, of which one is painted for all.
+  assert.deepEqual(await page.evaluate(() => {
+    const { world, loop, picture } = window.room, trees = [1, 2, 3, 4, 5, 6].map((i) => world.root.find(`things/tree-${i}`)), results = [];
+    for (const tree of trees) tree.effects = [];
+    const look = (seconds) => (loop.advance(seconds), picture());
+    for (const count of [1, 10]) {
+      const all = count === 1 ? [trees[2]] : Array.from({ length: count }, (_, i) => { const made = world.add("yard-tree", world.root.find("things")); made.x = -90 + i * 20; made.y = -60; return made; });
+      for (const one of all) one.effects = ["sheen"];
+      const plain = look(0.02), still = look(0.3) === plain;
+      for (const one of all) one.effect("sheen").amount = 1;
+      const seen = Array.from({ length: 8 }, () => look(0.25)); // one whole round of the stripe
+      for (const one of all) one.effect("sheen").amount = 0;
+      results.push([still, seen.some((one) => one !== plain), new Set(seen).size > 2, look(0.02) === plain]);
+      if (count > 1) for (const one of all) one.remove();
+      else trees[2].effects = [];
+    }
+    return results;
+  }), Array(2).fill([true, true, true, true]));
   // The pictures of the room aren't kept, those of the yard are there, and the water can be heard.
   assert.deepEqual(await page.evaluate(() => {
     const { world, audio } = window.room;

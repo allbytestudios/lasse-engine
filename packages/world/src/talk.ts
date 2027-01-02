@@ -23,6 +23,8 @@ export interface TalkFile {
   /** The least height of the box, without and with a portrait. */
   height?: number;
   portraitHeight?: number;
+  /** How much higher portraits are than the lower edge of their place, so that heads can stand out above the box. Default 0. */
+  portraitLift?: number;
   /** The plate with the name. */
   name?: { size?: number; color?: string; background?: string };
   choices?: { size?: number; frame?: FrameFile; /** Around the one that is chosen now. */ chosen?: FrameFile };
@@ -113,7 +115,8 @@ export function checkTalk(project: ProjectFile): void {
     }
   };
   const talk = object(project.talk, "talk");
-  only(talk, ["lettersPerSecond", "font", "size", "color", "background", "frame", "height", "portraitHeight", "name", "choices", "sounds"], "talk");
+  only(talk, ["lettersPerSecond", "font", "size", "color", "background", "frame", "height", "portraitHeight", "portraitLift", "name", "choices", "sounds"], "talk");
+  if (talk.portraitLift !== undefined) number(talk.portraitLift, "talk, portraitLift");
   if (talk.font !== undefined) text(talk.font, "talk, font");
   sizes(talk, ["lettersPerSecond", "size", "height", "portraitHeight"], "talk");
   colors(talk, ["color", "background"], "talk");

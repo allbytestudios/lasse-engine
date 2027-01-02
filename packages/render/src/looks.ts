@@ -32,11 +32,30 @@ export interface Recolor {
   /** Only hues around this one change, in degrees: fully within `width`, and less and less for `soft` more. Gray has no hue, so it takes some saturation. */
   only?: { hue: number; width: number; soft: number; saturation: number };
 }
+/** What a game works out by itself for each point of a picture, in GLSL. */
+export interface Own {
+  kind: "own";
+  /** The name of its code. */
+  code: string;
+  values: Readonly<Record<string, number | readonly number[]>>;
+  /** Other pictures that the code can read, by the names it has for them. */
+  pictures: Readonly<Record<string, string>>;
+  /** How much room there is, as a part of the picture. Above 1 it can leave the picture. */
+  room: number;
+  /** Whether it looks different as time goes by. */
+  moves: boolean;
+  /** How much a picture has of it without being told. */
+  amount: number;
+  always: boolean;
+}
 /** What a picture can have more or less of, from 0 to 1. */
-export type Measured = Fill | Brighten | Dissolve | Recolor;
+export type Measured = Fill | Brighten | Dissolve | Recolor | Own;
 export type Effect = Sway | Gusts | Drift | Measured;
 /** An effect on one picture. Without an amount of its own it is always there. */
 export interface Worn { effect: Effect; amount: number }
+
+/** Whether it looks different a moment later, without anything being changed. */
+export const goesOn = (effect: Effect): boolean => effect.kind === "sway" || effect.kind === "gusts" || effect.kind === "drift" || (effect.kind === "own" && effect.moves);
 
 /** The hue of a color in degrees. */
 export function hueOf([red, green, blue]: Color): number {

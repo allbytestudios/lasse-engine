@@ -1,7 +1,8 @@
 {
   "preferences": { "fastWalk": false },
   "effects": { "breeze": { "kind": "sway", "strength": [0.02, 0.12], "push": 0.4, "travel": 250 }, "gusts": { "kind": "gusts", "light": 0.22, "dark": 0.18, "width": 50, "every": 320, "speed": 90, "angle": 12, "color": "#fff2c0", "only": "#5f9050", "blades": { "strength": 0.6 } },
-    "glint": { "kind": "brighten", "light": 2.5 }, "autumn": { "kind": "recolor", "hue": -85, "brightness": 1.4, "only": "#3f7a45", "width": 40 }, "gone": { "kind": "dissolve", "grid": [16, 20] } },
+    "glint": { "kind": "brighten", "light": 2.5 }, "autumn": { "kind": "recolor", "hue": -85, "brightness": 1.4, "only": "#3f7a45", "width": 40 }, "gone": { "kind": "dissolve", "grid": [16, 20] },
+    "sheen": { "kind": "own", "code": "sheen", "values": { "tone": "#fff0c0", "wide": 0.25, "every": 2 }, "amount": 0 } },
   "layers": ["walls", "people"],
   "sheets": {
     "floor": { "image": "floor" },
