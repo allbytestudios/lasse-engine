@@ -22,6 +22,7 @@ So a scene that should be easy to test has its starting point as settings: where
 | | |
 |---|---|
 | A file changes in the folder | The page has it at once. Scenes that run begin again, from their beginning and with the same settings. The keys stay with whoever had them |
+| **Keep my place** is on | They go on from the same moment with the new version (`PLAYER.md`) |
 | The new version has a mistake | The mistake is shown, and the scene before it goes on |
 | A scene is paused | It stays as it is, and says which files have changed |
 | Someone types in the page | It is saved in the folder after 0.4 seconds without typing. A scene that runs doesn't change until Run |

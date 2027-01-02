@@ -29,6 +29,15 @@ Code is never exchanged in a running scene, and nothing happens while someone ty
 
 **Endless loops:** every loop counts its rounds (`studio/src/debug/guard.ts`). When code goes on for 2 seconds without a pause, the loop is stopped and named. It can't stop a single slow call of the language itself, or functions that call each other for a long time.
 
+### Keep my place
+
+With this button on (beside Pause), Run doesn't go back to the beginning. The game so far is played again with the new files, very quickly and without pictures or sound, and goes on from there. It is off at first.
+
+- After a mistake, the corrected code goes on right where it happened.
+- It is the same keys at the same moments. When people walk faster with the new code, they end up somewhere else. If that is another room, the output says so.
+- When the way doesn't work with the new code, or takes more than 8 seconds, the scene begins anew and the output says why.
+- On a page of your own: `showGame(host, { …, replay: recording, ahead: true })`. `world.recording` has the game so far.
+
 ## 4. Who gets the keys
 
 - Each scene has its own frame, so the browser gives the keys to one of them at a time. A click in the scene, Run, and a click on its tab give them to it, and a yellow edge shows it. Escape gives them back.

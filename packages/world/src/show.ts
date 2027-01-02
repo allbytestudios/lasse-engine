@@ -7,6 +7,7 @@ import { defaultKeys } from "./default-keys";
 import { Hands } from "./hands";
 import { framesIn } from "./needs";
 import type { CellOf } from "./inspect";
+import { catchUp } from "./catch-up";
 import { checkRecording, type Checked } from "./check-recording";
 import type { Recording } from "./recording";
 import { browserPreferences } from "./preferences";
@@ -60,10 +61,12 @@ export interface GameOptions extends Omit<WorldOptions, "keys" | "taps" | "point
   onError?(error: unknown): void;
   /** Shows this recording first. When it is over, the player goes on from there. */
   replay?: Recording;
+  /** Doesn't show the recording, but plays it as fast as it can before the first picture, so that the player goes on where it ends. An error in it, or more than 8 seconds, is thrown. */
+  ahead?: boolean;
 }
 
 /** Opens a game on a page and starts it. The keys work while the page has the focus. */
-export async function showGame(host: HTMLElement, { images, sounds = {}, fonts = {}, codes = {}, screen, label, keys: bindings = defaultKeys, keep, chosen, browserMenu, background = false, onLost, onError, replay, ...options }: GameOptions): Promise<GameView> {
+export async function showGame(host: HTMLElement, { images, sounds = {}, fonts = {}, codes = {}, screen, label, keys: bindings = defaultKeys, keep, chosen, browserMenu, background = false, onLost, onError, replay, ahead = false, ...options }: GameOptions): Promise<GameView> {
   // Pixel art is kept at its own size, so that its pixels can be enlarged without blurring them.
   const sharp = new Set(Object.values(options.project.sheets).filter(({ smooth }) => !(smooth ?? !screen.pixelArt)).map(({ image }) => image));
   // Only a drawing in lines gets sharper when it is loaded larger.
@@ -83,6 +86,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
     const kept = keep === undefined ? undefined : browserPreferences(keep), known = chosen ?? kept?.read(), canFillScreen = document.fullscreenEnabled === true && "requestFullscreen" in host;
     await Promise.all(letters.map((font) => font.load().then(() => document.fonts.add(font), reportError)));
     const world = await (replay ? World.replay({ ...options, chosen: known, keys: hands.keys, taps: hands.taps, points: hands.points }, replay) : World.open({ ...options, chosen: known, canFillScreen, keys: hands.keys, taps: hands.taps, points: hands.points, screen }));
+    if (ahead) await catchUp(world);
     const { preferences, fullscreen, touch: { places } } = world;
     const setVolumes = () => { for (const group of soundGroups) audio.setVolume(group, preferences.volume(group)); };
     setVolumes();

@@ -3,11 +3,16 @@ import type { Build } from "./build";
 
 export type Settings = Record<string, Plain>;
 
+/** How it went to play up to the moment before: to the same room, to another one, or not at all, and why. Then the scene is at its beginning. */
+export type Went = { to: "here" } | { to: "elsewhere"; room: string } | { to: "start"; why: string };
+
 /** Sent by the closed frame. All but `ready` belong to one run. */
 export type FromFrame =
   | { type: "ready" }
   /** The scene is there. `settings` are those of the whole scene, as they are now. */
-  | { type: "running"; settings: Settings }
+  | { type: "running"; settings: Settings; went?: Went }
+  /** What was played so far, for `run` with `replay`. */
+  | { type: "recording"; text: string }
   | { type: "log"; message: string; seconds: number }
   | { type: "report"; name: string; value?: string; seconds: number }
   /** It stands still at a mistake. `path` and `line` are in the project, when they are known. */
@@ -35,7 +40,9 @@ export type FromFrame =
 
 /** Sent to the frame. */
 export type ToFrame =
-  | { type: "run"; build: Omit<Build, "texts">; scene: string; settings: Settings; title: string }
+  | { type: "run"; build: Omit<Build, "texts">; scene: string; settings: Settings; title: string; replay?: string }
+  /** Asks for what was played so far. */
+  | { type: "recall" }
   | { type: "pause"; paused: boolean }
   | { type: "step" }
   | { type: "settings"; values: Settings }
@@ -54,6 +61,9 @@ export type ToFrame =
 /** No room is nearly as large, and a page can still show this many. */
 const MAX_NODES = 20_000;
 
+/** A recording of hours is smaller. */
+const MOST_LETTERS = 20_000_000;
+
 const isObject = (data: unknown): data is Record<string, unknown> => typeof data === "object" && data !== null && !Array.isArray(data);
 
 /** Checks a message from the frame. It runs code that anyone can have written, so it could send anything. */
@@ -63,7 +73,8 @@ export function readFromFrame(data: unknown): FromFrame | undefined {
   switch (data.type) {
     case "ready": case "tapped": case "leave": case "again": case "beat": case "closed": return { type: data.type };
     case "active": return { type: "active", active: data.active === true };
-    case "running": return isObject(data.settings) ? { type: "running", settings: plainSettings(data.settings) } : undefined;
+    case "running": return isObject(data.settings) ? { type: "running", settings: plainSettings(data.settings), ...wentIn(data.went) } : undefined;
+    case "recording": return typeof data.text === "string" && data.text.length <= MOST_LETTERS ? { type: "recording", text: data.text } : undefined;
     case "log": return typeof data.message === "string" ? { type: "log", message: data.message.slice(0, 2000), seconds } : undefined;
     case "report":
       return typeof data.name === "string" ? { type: "report", name: data.name.slice(0, 200), ...(typeof data.value === "string" && { value: data.value.slice(0, 2000) }), seconds } : undefined;
@@ -78,6 +89,13 @@ export function readFromFrame(data: unknown): FromFrame | undefined {
     case "refused": return typeof data.message === "string" ? { type: "refused", message: data.message.slice(0, 1000) } : undefined;
     default: return undefined;
   }
+}
+
+function wentIn(data: unknown): { went?: Went } {
+  if (!isObject(data)) return {};
+  if (data.to === "here") return { went: { to: "here" } };
+  if (data.to === "elsewhere" && short(data.room)) return { went: { to: "elsewhere", room: data.room } };
+  return data.to === "start" && typeof data.why === "string" ? { went: { to: "start", why: data.why.slice(0, 1000) } } : {};
 }
 
 const whole = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;

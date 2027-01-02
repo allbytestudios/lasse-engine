@@ -29,6 +29,7 @@ export { browserPreferences, type Chosen, type Fullscreen, type Preference, type
 export { Hands } from "./hands";
 export { Offers, type Offer, type OfferOptions } from "./offers";
 export { Play, PlayError, type PlayOptions } from "./play";
+export { catchUp, TooLong } from "./catch-up";
 export { checkRecording, describeChecked, type Checked, type Difference, type Verdict } from "./check-recording";
 export type { Made } from "./made";
 export type { Note, Noted, OtherValue } from "./notes";

@@ -3263,6 +3263,56 @@ async function usesButtonsInAGame() {
   await page.close();
 }
 
+/** With "Keep my place", a run with new code goes on from the same moment, also from a mistake. */
+async function keepsAPlace() {
+  const { page, errors, shot } = await open({ wasm: true });
+  await page.goto(`${SITE}/#play`);
+  const code = page.getByRole("tabpanel", { name: "rules.ts", exact: true }).locator(".cm-content"), scene = page.getByRole("tabpanel", { name: "field.scene", exact: true });
+  const output = scene.getByRole("log"), picture = scene.frameLocator("iframe:not([data-starting]):not([data-closing])").locator("canvas"), stay = scene.getByRole("button", { name: "Keep my place" });
+  const isOn = () => stay.evaluate((one) => (one.getRootNode().host ?? one).getAttribute("aria-pressed"));
+  const run = async (build, body) => {
+    await code.click();
+    if (body) {
+      await page.keyboard.press("Control+A");
+      await page.keyboard.insertText(`export function damageOf(strength: number, armor: number): number {\n  ${body}\n}\n`);
+    }
+    await page.keyboard.press("Control+Enter");
+    await scene.getByText(`field · build ${build}`).waitFor();
+  };
+  const tap = async () => {
+    const box = await settled(picture);
+    await picture.click({ position: { x: ((320 + 120) / 640) * box.width, y: box.height / 2 } });
+  };
+  await run(1);
+  assert.equal(await isOn(), "false", "off at first");
+  await tap();
+  await output.getByText("The bear has 15 health left.").waitFor();
+  await stay.click();
+  assert.equal(await isOn(), "true");
+  // The same tap counts with the new rule too: 20 - 8, and then 8 less.
+  await run(2, "return 8;");
+  await tap();
+  await output.getByText("The bear has 4 health left.").waitFor();
+  assert.equal(await output.getByText("15 health").count(), 1, "what was said before is still there, and only once");
+  await shot("place-kept");
+  // After a mistake, the corrected code goes on right there.
+  await run(3, "throw new Error('oh no');");
+  await output.getByText("begins anew").waitFor(); // it can't come as far with this rule
+  await tap();
+  await scene.getByRole("alert").getByText("oh no").waitFor();
+  await run(4, "return 6;");
+  await tap();
+  await output.getByText("The bear has 8 health left.").waitFor();
+  assert.equal(await scene.getByRole("alert").count(), 0, "the mistake is gone");
+  // Without it, everything begins from the start.
+  await stay.click();
+  await run(5, "return 6 + 0;");
+  await tap();
+  await output.getByText("The bear has 14 health left.").waitFor();
+  assert.deepEqual(errors.filter((error) => !error.includes("oh no")), []);
+  await page.close();
+}
+
 /** The depth of a room is placed by hand, over the running scene. */
 async function placesDepth() {
   const { page, errors, shot } = await open({ wasm: true });
@@ -4033,7 +4083,7 @@ async function showsANotebook() {
   // A test for a file of the project, and one that doesn't count.
   await cell(4).getByRole("button", { name: "Check" }).click();
   await cell(4).getByText("It does everything it should:").waitFor();
-  await run(5);
+  await run(5, "return 6 + 0;");
   await cell(5).getByText("It does everything it should:").waitFor();
   await page.getByText("All 2 done").waitFor();
   assert.deepEqual(await events(), ["2/2", "2/2"]);
@@ -4071,7 +4121,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [followsAFolder, showsTheStart, playsByProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, fillsATurnedPhone, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, placesDepth, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, playsWithoutWebgl, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
+  const parts = [followsAFolder, showsTheStart, playsByProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, fillsATurnedPhone, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, keepsAPlace, placesDepth, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, playsWithoutWebgl, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

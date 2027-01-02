@@ -6,7 +6,7 @@ import { EndlessLoop, LoopGuard } from "@lasse-engine/studio/src/debug/guard";
 import { Modules, type Exports } from "@lasse-engine/studio/src/sandbox/modules";
 import * as world from "@lasse-engine/world";
 import { Inspector } from "./inspector";
-import type { FromFrame, Settings, ToFrame } from "./messages";
+import type { FromFrame, Settings, ToFrame, Went } from "./messages";
 
 const MAX_LOGS = 1000;
 const send = (message: FromFrame) => parent.postMessage(message, "*");
@@ -14,7 +14,7 @@ const send = (message: FromFrame) => parent.postMessage(message, "*");
 let inspector: Inspector | undefined;
 /** The file of every script of the project, by its name. */
 const scriptFiles = new Map<string, string>();
-let view: world.GameView | undefined, folder = "", scenes: Record<string, unknown> = {}, failed = false;
+let view: world.GameView | undefined, folder = "", scenes: Record<string, unknown> = {}, failed = false, catching = false;
 const seconds = () => view?.world.time ?? 0;
 
 const guard = new LoopGuard();
@@ -37,6 +37,8 @@ addEventListener("unhandledrejection", (event) => fail(event.reason));
 let logs = 0;
 const log = console.log;
 console.log = (...values: unknown[]) => {
+  // What was said before is said already.
+  if (catching) return;
   log(...values);
   if (++logs > MAX_LOGS) return;
   const text = values.map((value) => (typeof value === "string" ? value : describe(value).text)).join(" ");
@@ -60,16 +62,32 @@ function partsOf(files: Iterable<[string, Exports]>) {
   return { ...parts, scripts: { Walk: world.Walk, ...parts.scripts } as world.Scripts };
 }
 
-async function run({ build, scene, settings, title }: ToFrame & { type: "run" }): Promise<void> {
+async function run({ build, scene, settings, title, replay }: ToFrame & { type: "run" }): Promise<void> {
   ({ folder, scenes } = build);
   const { start: _, images = {}, recordings = {}, screen = { width: 800, height: 600, background: "#10151f" }, keys, touch, sheets = {}, ...project } = build.game;
   const parts = partsOf(await modules.load(build.scripts));
   document.documentElement.style.setProperty("--ratio", String(screen.width / screen.height));
-  view = await world.showGame(document.body, {
+  const options: world.GameOptions = {
     project: { ...project, sheets, scenes: build.scenes }, images, sounds: recordings, screen, label: title, start: scene, settings, ...parts, ...(keys && { keys }), ...(touch !== undefined && { touch }),
     // It goes on behind another tab of the project. While nobody can see the browser's own tab, it stands still.
     background: !document.hidden, onError: fail,
-  });
+  };
+  let went: Went | undefined;
+  if (replay !== undefined) {
+    catching = true;
+    try {
+      const recording = world.readRecording(replay);
+      view = await world.showGame(document.body, { ...options, replay: recording, ahead: true });
+      const other = view.world.otherAtEnd?.find(({ what }) => what === "room");
+      went = other ? { to: "elsewhere", room: view.world.room } : { to: "here" };
+    } catch (error) {
+      // From the beginning it may still work.
+      went = { to: "start", why: error instanceof Error ? error.message : String(error) };
+    } finally {
+      catching = false;
+    }
+  }
+  view ??= await world.showGame(document.body, options);
   const { world: game, loop, audio } = view;
   inspector = new Inspector(view, (script) => scriptFiles.get(script), send);
   if (failed) return loop.pause(); // something that it started went wrong already
@@ -84,7 +102,7 @@ async function run({ build, scene, settings, title }: ToFrame & { type: "run" })
   addEventListener("blur", active);
   document.addEventListener("pointerup", ({ pointerType }) => { if (pointerType !== "mouse") send({ type: "tapped" }); }, true);
   active();
-  send({ type: "running", settings: Object.fromEntries([...world.settingsOf(game, game.root)].map(([name, { value }]) => [name, value])) as Settings });
+  send({ type: "running", settings: Object.fromEntries([...world.settingsOf(game, game.root)].map(([name, { value }]) => [name, value])) as Settings, ...(went && { went }) });
 }
 
 window.addEventListener("keydown", (event) => {
@@ -109,6 +127,7 @@ addEventListener("message", (event) => {
     }
     // Also after a mistake, which is when someone wants to know how things are.
     else if (message.type === "inspect" || message.type === "choose" || message.type === "pick" || message.type === "value") inspector?.hear(message);
+    else if (message.type === "recall") send({ type: "recording", text: view ? JSON.stringify(view.world.recording) : "" });
     else if (!view || failed) return;
     else if (message.type === "pause") message.paused ? view.loop.pause() : view.loop.resume();
     else if (message.type === "step") view.loop.stepOnce();

@@ -18,8 +18,8 @@ From 2027-01-01, after a review of the engine that the owner asked for. The aim:
 
 ## Second: quicker, and for any game
 
-1. Times from a change to a playable page, and to the result of its tests. Measured first, so that what follows is worth it.
-2. Changed data goes into the running scene. For changed code, the recording is played up to the same moment (`specs/engines.md`).
+1. Times from a change to a playable page. Measured on 2027-01-02 with the small example: 0.2 to 0.4 seconds from a folder (`LIVE.md`), about two minutes from a push to the website. So beginning again is quick, and what it costs is the place in the game.
+2. For changed code, the recording is played up to the same moment. Done: **Keep my place** (`PLAYER.md`). Changed data that goes into the running scene without a new run isn't there, and is only worth it where playing up to the moment takes long.
 3. Several files that belong together arrive together.
 4. Autoplay for any game: whoever plays uses only `look`, actions and the log. What a game knows about its own goals stays in that game. First an example without any other game's code, and a game with a mistake that it has to find.
 
@@ -35,7 +35,7 @@ From 2027-01-01, after a review of the engine that the owner asked for. The aim:
 |---|---|
 | **Only changed files are sent** | On this computer (`LIVE.md`), for text files. On the websites, program files have names that change with their content, so browsers fetch only those |
 | **Only what changed is built again** | In the workspace, yes. The websites are built whole |
-| **The game goes on with new code** | No. The scene begins again, with the same settings |
+| **The game goes on with new code** | The scene begins again. With **Keep my place** it then plays the same keys very quickly, and goes on from the same moment |
 
 ## Not now
 

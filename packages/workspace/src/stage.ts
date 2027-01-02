@@ -1,7 +1,7 @@
 // The place of one running scene with what belongs to it: pause, which build it is, its mistakes and its output. Tabs and notebooks use the same one.
 import { BuildError, folderOf, Player, sceneName, type Mistake, type Settings } from "@lasse-engine/player";
 import { button, element } from "@lasse-engine/studio/src/parts";
-import { Pause, Play, StepForward } from "lucide";
+import { MapPin, Pause, Play, StepForward } from "lucide";
 import type { Bench } from "./bench";
 import { createNodes } from "./nodes";
 import { fillWhenTurned } from "./turned";
@@ -73,7 +73,7 @@ export function createStage(bench: Bench, { title, amongTexts = false, openFile,
   }
 
   /** Whether someone paused it. One that can't be seen also stands still, but that isn't shown. */
-  let paused = false, seen = true;
+  let paused = false, seen = true, stayed = false;
   const pauseIt = (is: boolean) => {
     paused = is;
     player.pause(paused || !seen);
@@ -82,6 +82,13 @@ export function createStage(bench: Bench, { title, amongTexts = false, openFile,
   const pause = button({ icon: Pause, label: "Pause", iconOnly: true, onClick: () => pauseIt(true) });
   const resume = button({ icon: Play, label: "Go on", iconOnly: true, onClick: () => pauseIt(false) });
   const step = button({ icon: StepForward, label: "One step", hint: "One step of the clock, then stand still", iconOnly: true, onClick: () => { paused = true; player.step(); update(); } });
+
+  const stay = button({ icon: MapPin, label: "Keep my place", hint: "Run goes on from the same moment, with the new code. The game so far is played again very quickly for that", iconOnly: true, onClick: () => {
+    stayed = !stayed;
+    stay.setAttribute("aria-pressed", String(stayed));
+    stay.appearance = stayed ? "accent" : "filled";
+  } });
+  stay.setAttribute("aria-pressed", "false");
 
   function update(): void {
     const { current } = player;
@@ -109,19 +116,24 @@ export function createStage(bench: Bench, { title, amongTexts = false, openFile,
 
   /** Runs a scene from its start, by the path of its file. Gives the mistake that kept it from starting. */
   async function run(path: string, settings: Settings = {}): Promise<Mistake | "replaced" | undefined> {
+    const isSame = asked?.path === path;
     asked = { path, settings };
     const keep = () => (player.current ? "The scene before it is still there." : "");
     let mistake: Mistake | "replaced" | undefined;
     try {
       const build = await bench.build(path), lines = [...output.children], { width, height } = build.game.screen ?? { width: 800, height: 600 };
-      mistake = await player.run({ build, scene: sceneName(path, folderOf(path, files.paths)), settings });
+      const replay = stayed && isSame ? await player.recall() : undefined;
+      mistake = await player.run({ build, scene: sceneName(path, folderOf(path, files.paths)), settings, replay });
       if (mistake === "replaced") return mistake;
       if (mistake) bench.show(mistake);
       else {
         place.style.setProperty("--ratio", String(width / height));
-        for (const line of lines) line.remove();
+        const { went } = player.current!;
+        // Whoever goes on from the same moment still has what was said before it.
+        if (!went || went.to === "start") for (const line of lines) line.remove();
         nodes.began();
         pauseIt(false);
+        if (went && went.to !== "here") write("", 0, went.to === "start" ? `This run begins anew. The way to where you were didn't work with the new version: ${went.why}` : `With the new version, the same keys led to another room: ${went.room}.`);
       }
     } catch (error) {
       if (!(error instanceof BuildError)) throw error;
@@ -138,7 +150,7 @@ export function createStage(bench: Bench, { title, amongTexts = false, openFile,
   update();
   return {
     /** The picture, with the nodes next to it. */
-    view, output, wrong, buttons: [pause, resume, step, nodes.toggle, turned.button], news: element("div", "ws-news-line", about, changed), player, run,
+    view, output, wrong, buttons: [pause, resume, step, stay, nodes.toggle, turned.button], news: element("div", "ws-news-line", about, changed), player, run,
     /** Lets it stand still while nobody can see it. */
     see(is: boolean) {
       if (is === seen) return;

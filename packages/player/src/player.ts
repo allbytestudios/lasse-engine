@@ -2,7 +2,7 @@
 import type { Build, Mistake } from "./build";
 import type { Simple } from "@lasse-engine/world";
 import { closedPage } from "@lasse-engine/studio/src/tools";
-import { readFromFrame, type FromFrame, type Settings, type ToFrame } from "./messages";
+import { readFromFrame, type FromFrame, type Settings, type ToFrame, type Went } from "./messages";
 import "./player.css";
 
 const STYLE = `html, body { height: 100%; margin: 0; background: #10151f; }
@@ -22,6 +22,8 @@ const STUCK_FOR = 60_000, MOMENT = 1500;
 const MOST_MESSAGES = 3000;
 /** A browser has about 16 drawing surfaces for all its pages. With more scenes than this, the one that nobody has seen for the longest time is closed. */
 const MOST_OPEN = 10;
+/** A scene that doesn't give its recording by then begins anew. */
+const RECALL = 2000;
 
 export interface PlayerOptions {
   /** What the scene is, for people who can't see it. */
@@ -43,7 +45,7 @@ export interface PlayerOptions {
 }
 
 export type Inspected = Extract<FromFrame, { type: "nodes" | "node" | "picked" | "refused" }>;
-export interface Run { build: Build; scene: string; settings: Settings }
+export interface Run { build: Build; scene: string; settings: Settings; /** How it went to come back to the moment before, if that was asked for. */ went?: Went }
 
 interface Frame { node: HTMLIFrameElement; send(message: ToFrame): void; close(): void; /** Without waiting for it to let go of everything. */ remove(): void }
 
@@ -59,6 +61,7 @@ export class Player {
   current: Run | undefined;
   private frame: Frame | undefined;
   private starting: { cancel(): void } | undefined;
+  private recalling: ((text: string | undefined) => void) | undefined;
   private stopped = false;
   private before: HTMLElement | undefined;
 
@@ -73,10 +76,10 @@ export class Player {
    * Starts a scene from its beginning. What was played before stays until the new one is there, and goes on if the new one can't start. Gives the mistake then, or
    * "replaced" if another run began meanwhile.
    */
-  run(run: Omit<Run, "settings"> & { settings?: Settings }): Promise<Mistake | "replaced" | undefined> {
+  run(run: Omit<Run, "settings" | "went"> & { settings?: Settings; /** What `recall` gave: it goes on from the end of that, if it can. */ replay?: string | undefined }): Promise<Mistake | "replaced" | undefined> {
     this.starting?.cancel();
     return new Promise((resolve) => {
-      const { build: { texts: _, ...build }, scene, settings = {} } = run;
+      const { build: { texts: _, ...build }, scene, settings = {}, replay } = run;
       // What it says before it is shown counts only if it will be.
       const early: FromFrame[] = [];
       let shown = false;
@@ -90,7 +93,7 @@ export class Player {
       const hear = (message: FromFrame): void => {
         if (shown) return this.hear(message);
         clearInterval(another);
-        if (message.type === "ready") return frame.send({ type: "run", build, scene, settings, title: this.options.title });
+        if (message.type === "ready") return frame.send({ type: "run", build, scene, settings, title: this.options.title, ...(replay !== undefined && { replay }) });
         if (message.type === "error") {
           for (const one of early) this.hear(one);
           return end(mistakeIn(message));
@@ -103,7 +106,7 @@ export class Player {
         this.frame = frame;
         this.stopped = false;
         frame.node.removeAttribute("data-starting");
-        this.current = { build: run.build, scene, settings: message.settings };
+        this.current = { build: run.build, scene, settings: message.settings, ...(message.went && { went: message.went }) };
         for (const one of early) this.hear(one);
         this.touch();
         resolve(undefined);
@@ -116,6 +119,22 @@ export class Player {
       }, MOMENT);
       const timer = setTimeout(() => end({ message: "The scene didn't start. Something in it takes very long." }), PATIENCE);
       this.starting = { cancel: () => end("replaced") };
+    });
+  }
+
+  /** What was played in the scene that is shown, for going on from there in another run. Also after a mistake. */
+  recall(): Promise<string | undefined> {
+    const { frame } = this;
+    this.recalling?.(undefined);
+    if (!frame) return Promise.resolve(undefined);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => this.recalling?.(undefined), RECALL);
+      this.recalling = (text) => {
+        clearTimeout(timer);
+        this.recalling = undefined;
+        resolve(text || undefined);
+      };
+      frame.send({ type: "recall" });
     });
   }
 
@@ -177,6 +196,7 @@ export class Player {
   destroy(): void {
     Player.open.delete(this);
     this.starting?.cancel();
+    this.recalling?.(undefined);
     this.frame?.close();
     this.node.remove();
   }
@@ -187,6 +207,7 @@ export class Player {
     else if (message.type === "report") options.onReport?.(message.name, message.value, message.seconds);
     else if (message.type === "error") options.onMistake?.(mistakeIn(message), message.seconds);
     else if (message.type === "nodes" || message.type === "node" || message.type === "picked" || message.type === "refused") options.onInspect?.(message);
+    else if (message.type === "recording") this.recalling?.(message.text);
     else if (message.type === "again") options.onAgain?.();
     else if (message.type === "tapped") options.onTapped?.();
     else if (message.type === "active") {
