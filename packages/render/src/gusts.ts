@@ -1,4 +1,4 @@
-import type { Moment, Sway } from "./sway";
+import type { Moment } from "./sway";
 
 /** Light and dark bands that go over a picture, as when wind goes through high grass. */
 export interface Gusts {
@@ -50,7 +50,6 @@ export interface Drift {
   size?: readonly [number, number];
   always: boolean;
 }
-export type Effect = Sway | Gusts | Drift;
 
 /** After this many bands the same ones come again. Numbers stay small that way, which graphics cards of phones need. */
 export const BANDS = 64;

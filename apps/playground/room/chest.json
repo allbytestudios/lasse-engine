@@ -2,7 +2,7 @@
   "scripts": { "Chest": {} },
   "uses": ["chest-open"],
   "children": [
-    { "kind": "Sprite", "name": "picture", "sheet": "chest" },
+    { "kind": "Sprite", "name": "picture", "sheet": "chest", "effects": ["glint"] },
     { "kind": "Solid", "children": [{ "kind": "Shape", "box": [50, 20], "y": -10 }] },
     { "kind": "Area", "name": "reach", "children": [{ "kind": "Shape", "box": [60, 50], "y": 5 }] }
   ]

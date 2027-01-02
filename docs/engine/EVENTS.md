@@ -58,7 +58,7 @@ Events hear the key before the scripts of the room do. When one begins, the scri
 | | |
 |---|---|
 | People | `moveTo`, `position`, `jump`, `speed`, `face`, `faceCharacter`, `animation` |
-| Seeing | `visibility`, `alpha`, `fadeIn`, `fadeOut`, `change` (several numbers of something, bit by bit), `add` and `remove` (a scene of the project, such as a picture) |
+| Seeing | `visibility`, `alpha`, `fadeIn`, `fadeOut`, `change` (several numbers of something, bit by bit), `effect` (how much of an effect a picture has, such as a white flash), `add` and `remove` (a scene of the project, such as a picture) |
 | Camera and screen | `moveCamera` (to a place or someone, and zoom), `shakeCamera`, `tint`, `flash` |
 | Talking | `dialogue` (lines of its own), `speak` (a dialogue of the project) |
 | Sound | `sound`, `music` (without `play`, it stops) |

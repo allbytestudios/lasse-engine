@@ -2615,6 +2615,22 @@ async function walksInARoom() {
     return picture() !== first;
   }, { trees, grass });
   assert.deepEqual([await later([], []), await later(["breeze"], []), await later([], ["gusts"])], [false, true, true]);
+  // A tree that dissolves looks different halfway, as if it weren't there at the end, and as before when it comes back.
+  assert.deepEqual(await page.evaluate(() => {
+    const { world, loop, picture } = window.room, tree = world.root.find("things/tree-3"), look = () => (loop.advance(0.02), picture());
+    world.root.find("grass").effects = [];
+    tree.effects = ["gone"];
+    const before = look(), gone = tree.effect("gone");
+    gone.amount = 0.5;
+    const half = look();
+    gone.amount = 1;
+    const away = look();
+    tree.visible = false;
+    const hidden = look();
+    tree.visible = true;
+    gone.amount = 0;
+    return [half !== before, half !== away, away === hidden, look() === before];
+  }), [true, true, true, true]);
   // The pictures of the room aren't kept, those of the yard are there, and the water can be heard.
   assert.deepEqual(await page.evaluate(() => {
     const { world, audio } = window.room;

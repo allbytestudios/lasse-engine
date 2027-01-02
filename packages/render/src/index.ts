@@ -1,12 +1,13 @@
 // Lets PixiJS run without generating code at runtime, so host pages can forbid `unsafe-eval`.
 import "pixi.js/unsafe-eval";
 import { cellBox, cellSize, type Grid } from "@lasse-engine/core";
-import type { Drift, Effect, Gusts } from "./gusts";
-import { Painted } from "./painted";
+import type { Worn } from "./looks";
+import { Painted, paintOf } from "./painted";
 import { leanOf, type Moment } from "./sway";
 import { Application, Container, Graphics, NineSliceSprite, Rectangle, Sprite, Text, Texture } from "pixi.js";
 
-export type { Drift, Effect, Gusts } from "./gusts";
+export type { Drift, Gusts } from "./gusts";
+export type { Effect, Worn } from "./looks";
 export type { Moment, Sway } from "./sway";
 
 /** Something on screen. `x` and `y` are its center. */
@@ -56,7 +57,7 @@ export interface FramePicture { picture: HTMLCanvasElement; detail: number }
 export interface Layer {
   /** Draws `count` pictures from back to front. Each is ten numbers: sheet, cell, x, y, the scale each way (below 0 for a mirrored one), how far it is turned in degrees, how much can be seen (0 to 1), and a color to multiply with. */
   /** A row with the sheet -1 isn't a picture: its cell is a number that `piecesOf` knows. As long as that gives the same list, nothing is made again. */
-  draw(rows: Float64Array, count: number, more?: { piecesOf?(cell: number): readonly Piece[]; /** What the last number of a row means. 0 is never asked. */ effectsOf?(set: number): readonly Effect[]; moment?: Moment }): void;
+  draw(rows: Float64Array, count: number, more?: { piecesOf?(cell: number): readonly Piece[]; /** What the last number of a row means. 0 is never asked. As long as nothing about it changes, it has to give the same list. */ effectsOf?(set: number): readonly Worn[]; moment?: Moment }): void;
   /** Whether it looks different since this was asked last. Drawing the same again costs as much as drawing something new. */
   changed(): boolean;
   /** Gives a sheet its picture, or takes it away. The memory is free once no sheet uses the picture. */
@@ -209,7 +210,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
       closing.add(close);
       let before = new Float64Array(), different = true, seen = "";
       /** Which pictures were on the screen, and where the camera looks: its middle, and how far it sees from there. */
-      let shownBefore: boolean[] = [], lastMoment = "";
+      let shownBefore: boolean[] = [], lastMoment = "", wornBefore: (readonly Worn[] | undefined)[] = [];
       const sees = { x: 0, y: 0, width: Infinity, height: Infinity };
       /** Whether any part of a picture could be on the screen, whichever way it is turned. */
       const isSeen = (look: NonNullable<ReturnType<typeof cellsOf>>, x: number, y: number, scaleX: number, scaleY: number, lean: number) => {
@@ -226,7 +227,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
           const size = count * ROW, clock = `${moment.game} ${moment.always}`, moves = lastMoment !== clock;
           if (before.length !== size) different = true;
           lastMoment = clock;
-          const shownNow: boolean[] = [];
+          const shownNow: boolean[] = [], wornNow: (readonly Worn[] | undefined)[] = [];
           while (sprites.length < count) sprites.push(world.addChild(new Sprite({ zIndex: sprites.length })));
           const used = new Map<number, number>(), now = new Set<Pieces>();
           for (const [i, sprite] of sprites.entries()) {
@@ -244,25 +245,24 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
               made.node.alpha = rows[at + 7]!;
             } else if (i < count && !look) onMissing?.(rows[at]!);
             const set = look ? rows[at + 9]! : 0, x = rows[at + 2]!, y = rows[at + 3]!;
-            let lean = 0, most = 0, gusts: Gusts | undefined, drift: Drift | undefined;
-            if (set !== 0) for (const effect of effectsOf?.(set) ?? []) {
-              if (effect.kind === "gusts") gusts = effect;
-              else if (effect.kind === "drift") drift = effect;
-              else {
-                lean += leanOf(effect, x, y, moment);
-                most += effect.strength[1];
-              }
+            let lean = 0, most = 0;
+            const worn = set === 0 ? undefined : effectsOf?.(set), wearing = worn && paintOf(worn);
+            if (worn) for (const { effect } of worn) {
+              if (effect.kind !== "sway") continue;
+              lean += leanOf(effect, x, y, moment);
+              most += effect.strength[1];
             }
             // What the camera can't see costs nothing more, also when it moves.
             const isHere = look !== undefined && isSeen(look, x, y, rows[at + 4]!, rows[at + 5]!, most);
-            const isPainted = isHere && (gusts !== undefined || drift !== undefined), isPlain = isHere && !isPainted;
+            const isPainted = isHere && wearing !== undefined, isPlain = isHere && !isPainted;
             if (sprite.visible !== isPlain) sprite.visible = isPlain;
             let paint = painted.get(i);
             if (isPainted && !paint) painted.set(i, (paint = new Painted(world, i)));
             if (paint) paint.node.visible = isPainted;
             shownNow.push(isHere);
+            wornNow.push(worn);
             if (!different && i < count && (isHere || shownBefore[i] || rows[at] === -1)) {
-              if (isHere !== (shownBefore[i] ?? false) || ((most > 0 || isPainted) && moves)) different = true;
+              if (isHere !== (shownBefore[i] ?? false) || worn !== wornBefore[i] || ((most > 0 || wearing?.gusts || wearing?.drift) && moves)) different = true;
               for (let j = at; j < at + ROW && !different; j++) different = before[j] !== rows[j];
             }
             if (!look || !isHere) continue;
@@ -281,9 +281,10 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
             node.alpha = rows[at + 7]!;
             node.tint = rows[at + 8]!;
             // It is drawn again until its other pictures are there.
-            if (isPainted && !paint!.paint({ texture, width: look.width, height: look.height, anchorX, anchorY }, gusts, drift, moment, frameOf)) different = true;
+            if (isPainted && !paint!.paint({ texture, width: look.width, height: look.height, anchorX, anchorY }, wearing!, moment, frameOf)) different = true;
           }
           shownBefore = shownNow;
+          wornBefore = wornNow;
           // A copy, because the same list is filled again for the next picture.
           if (different) before = rows.slice(0, size);
           for (const [key, one] of drawnPieces) {

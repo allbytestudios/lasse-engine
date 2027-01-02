@@ -12,7 +12,7 @@
         { "kind": "Sprite", "name": "tree-1", "sheet": "tree", "x": -420, "y": -60, "effects": ["breeze"] },
         { "kind": "Sprite", "name": "tree-2", "sheet": "tree", "x": -330, "y": 40, "effects": ["breeze"] },
         { "kind": "Sprite", "name": "tree-3", "sheet": "tree", "x": -125, "y": -85, "effects": ["breeze"] },
-        { "kind": "Sprite", "name": "tree-4", "sheet": "tree", "x": 125, "y": -95, "effects": ["breeze"] },
+        { "kind": "Sprite", "name": "tree-4", "sheet": "tree", "x": 125, "y": -95, "effects": ["breeze", "autumn"] },
         { "kind": "Sprite", "name": "tree-5", "sheet": "tree", "x": 330, "y": 30, "effects": ["breeze"] },
         { "kind": "Sprite", "name": "tree-6", "sheet": "tree", "x": 480, "y": -20, "effects": ["breeze"] },
         { "kind": "Sprite", "name": "house", "sheet": "house", "y": -150.5 },

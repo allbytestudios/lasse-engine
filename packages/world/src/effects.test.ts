@@ -40,6 +40,57 @@ it("reads gusts and pictures that drift", async () => {
   await expect(start({ one: { kind: "gusts" }, two: { kind: "gusts" } }, "one", "two")).rejects.toThrow('only one effect of the kind "gusts", not "one" and "two"');
 });
 
+it("has an amount of some effects for each picture", async () => {
+  const play = await Play.start({ project: project({ breeze, hit: { kind: "fill" }, young: { kind: "recolor", pale: 0.5 } }, plant("a", ["breeze", "hit", "young"]), plant("b", ["breeze", "hit", "young"])), start: "start" }), { world } = play;
+  const [a, b] = ["a", "b"].map((name) => world.root.find(name, Sprite)) as [Sprite, Sprite];
+  const worn = (row: number) => world.wornIn(world.drawing.rows[row * Draw.size + Draw.effect]!), amounts = (row: number) => worn(row).map(({ effect, amount }) => `${effect.kind} ${amount}`).join(", ");
+  expect([amounts(0), worn(0) === worn(1)]).toEqual(["sway 1, fill 0, recolor 1", true]);
+  a.effect("hit").amount = 1;
+  play.wait(0.05);
+  const before = worn(0);
+  expect([amounts(0), amounts(1), worn(0) === before, world.wornBy(a)]).toEqual(["sway 1, fill 1, recolor 1", "sway 1, fill 0, recolor 1", true, "breeze, hit 1, young 1"]);
+  world.tweens.add(a, a.effect("hit"), { amount: 0 }, 1, { curve: "even" });
+  play.wait(0.5);
+  expect(a.effect("hit").amount).toBeCloseTo(0.5, 1);
+  expect(worn(0)).not.toBe(before);
+  // Those that stay keep their amount, and the others stop changing.
+  a.effect("young").amount = 0.25;
+  a.effects = ["young"];
+  play.wait(0.05);
+  expect([amounts(0), amounts(1)]).toEqual(["recolor 0.25", "sway 1, fill 0, recolor 1"]);
+  const late = a.effect("young");
+  a.remove();
+  late.amount = 1;
+  b.effect("hit").amount = 0.5;
+  play.wait(0.05);
+  expect(amounts(0)).toBe("sway 1, fill 0.5, recolor 1");
+  expect(() => (b.effect("hit").amount = 2)).toThrow("from 0 to 1, not 2");
+  expect(() => b.effect("breeze")).toThrow('of the kind "sway", which has no amount');
+  b.effects = ["breeze"];
+  expect(() => b.effect("hit")).toThrow('"b" doesn\'t have the effect "hit". It has "breeze"');
+  expect(() => b.effect("rain")).toThrow('there is no effect "rain"');
+});
+
+it("changes an amount in an event", async () => {
+  const files = project({ hit: { kind: "fill" } }, { name: "beetle", children: [plant("shadow"), plant("body", ["hit"])] }, plant("b"));
+  const play = await Play.start({ project: { ...files, events: { ouch: { room: "start", starts: [{ on: "called" }], steps: [{ do: "effect", who: "beetle", effect: "hit", from: 1, to: 0, seconds: 1 }] } } }, start: "start" }), { world } = play;
+  expect(world.events.call("ouch")).toBe(true);
+  play.wait(0.25);
+  expect(world.root.find("beetle/body", Sprite).effect("hit").amount).toBeCloseTo(0.75, 1);
+  play.wait(1);
+  expect([world.root.find("beetle/body", Sprite).effect("hit").amount, world.events.now]).toEqual([0, undefined]);
+});
+
+it("reads flashes, dissolving and other colors", async () => {
+  const read = async (file: object) => (await Play.start({ project: project({ one: file as EffectFile }), start: "start" })).world.effects.one;
+  expect([await read({ kind: "fill" }), await read({ kind: "brighten" })]).toEqual([{ kind: "fill", color: [1, 1, 1] }, { kind: "brighten", light: 2 }]);
+  expect(await read({ kind: "dissolve", shape: "dots", glow: "#ff0000" })).toEqual({ kind: "dissolve", shape: "dots", grid: [10, 10], from: "top", glow: [1, 0, 0] });
+  expect(await read({ kind: "recolor", hue: 170, only: "#00ff00" })).toEqual({ kind: "recolor", hue: 170, saturation: 1, brightness: 1, pale: 0, tint: [1, 1, 1], only: { hue: 120, width: 30, soft: 15, saturation: 0.15 } });
+  await expect(read({ kind: "dissolve", grid: [2.5, 1] })).rejects.toThrow("whole numbers above 0");
+  await expect(read({ kind: "dissolve", from: "left" })).rejects.toThrow('there is no from "left"');
+  await expect(read({ kind: "recolor", width: 20 })).rejects.toThrow("it needs `only`, a color");
+});
+
 it("changes nothing in a recording, so a game with and without effects is the same", async () => {
   const play = await Play.start({ project: project(undefined, plant("a")), start: "start", seed: 1 });
   play.wait(2);

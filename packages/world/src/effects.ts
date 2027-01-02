@@ -1,4 +1,5 @@
-import type { Blades, Drift, Effect, Gusts } from "@lasse-engine/render/src/gusts";
+import type { Blades, Drift, Gusts } from "@lasse-engine/render/src/gusts";
+import { hueOf, type Brighten, type Dissolve, type Effect, type Fill, type Recolor } from "@lasse-engine/render/src/looks";
 import type { Sway } from "@lasse-engine/render/src/sway";
 import { FileError, list, named, number, object, only, text } from "./files";
 
@@ -73,8 +74,62 @@ export type DriftFile = Clock & {
   /** How large they are in the world. Default is their own size. */
   size?: [width: number, height: number];
 };
+/** The whole picture takes one color, such as white when someone is hit. What can be seen through stays so. */
+export type FillFile = { kind: "fill"; /** Default "#ffffff". */ color?: string };
+/** Every color gets lighter. */
+export type BrightenFile = { kind: "brighten"; /** How many times, from 0 to 10. Default 2. */ light?: number };
+/** The picture breaks into pieces that vanish. */
+export type DissolveFile = {
+  kind: "dissolve";
+  /** Default `squares`. Dots shrink away, and squares vanish one by one. */
+  shape?: "dots" | "squares";
+  /** How many pieces there are beside and below each other. Default `[10, 10]`. */
+  grid?: [columns: number, rows: number];
+  /** Where it begins. Default `top`. With `all` the pieces go in any order. */
+  from?: "top" | "bottom" | "all";
+  /** While it dissolves, each of red, green and blue is at least as bright as in this color. Default "#000000", which changes nothing. */
+  glow?: string;
+};
+/** Other colors for the same picture. First the hue, then saturation, brightness, pale and tint. */
+export type RecolorFile = {
+  kind: "recolor";
+  /** How far hues are turned, in degrees. Default 0. */
+  hue?: number;
+  /** 0 is gray, 1, the default, is as it was. Up to 4. */
+  saturation?: number;
+  /** From 0 to 10. Default 1. */
+  brightness?: number;
+  /** How much white is mixed in, from 0 to 1. Default 0. */
+  pale?: number;
+  /** A color to multiply with. Default "#ffffff". */
+  tint?: string;
+  /** Only what has about the hue of this color changes. */
+  only?: string;
+  /** With `only`: how many degrees from that hue still change fully, over how many more it fades out, and how much saturation it takes, from 0 to 1. Default 30, 15 and 0.15. */
+  width?: number;
+  soft?: number;
+  least?: number;
+};
 /** How a picture moves or looks beyond what its node says. It changes nothing else in the game. */
-export type EffectFile = SwayFile | GustsFile | DriftFile;
+export type EffectFile = SwayFile | GustsFile | DriftFile | FillFile | BrightenFile | DissolveFile | RecolorFile;
+
+/** What a picture can have more or less of, and how much it has without being told. */
+const usualAmounts: Partial<Record<Effect["kind"], number>> = { fill: 0, brighten: 0, dissolve: 0, recolor: 1 };
+export const usualAmount = ({ kind }: Effect): number => usualAmounts[kind] ?? 1;
+export const hasAmount = ({ kind }: Effect): boolean => usualAmounts[kind] !== undefined;
+
+/** How much of an effect one picture has, as `sprite.effect("hit")`. */
+export class SpriteEffect {
+  constructor(readonly name: string, private now: number, private readonly changed: () => void) {}
+  /** From 0 to 1. */
+  get amount(): number { return this.now; }
+  set amount(value) {
+    if (!(value >= 0 && value <= 1)) throw new Error(`the amount of "${this.name}" has to be from 0 to 1, not ${value}`);
+    if (value === this.now) return;
+    this.now = value;
+    this.changed();
+  }
+}
 
 function readBlades(file: unknown, where: string): Blades {
   const values = object(file, where);
@@ -109,6 +164,8 @@ export function readEffects(files: Readonly<Record<string, EffectFile>>): Record
       if (!/^#[\da-f]{6}$/i.test(read)) throw new FileError(`${where}, ${what}`, `it has to be like "#ff8080", not ${JSON.stringify(read)}`);
       return [1, 3, 5].map((at) => parseInt(read.slice(at, at + 2), 16) / 255) as [number, number, number];
     };
+    const shade = (what: string, usual: [number, number, number]) => (values[what] === undefined ? usual : color(what));
+    const choice = <T extends string>(what: string, usual: T, ...all: T[]) => named(Object.fromEntries(all.map((one) => [one, one])) as Record<string, T>, text(values[what] ?? usual, `${where}, ${what}`), what, where);
     const always = () => named({ game: false, always: true }, text(values.clock ?? "game", `${where}, clock`), "clock", where);
     const kinds = {
       sway: (): Sway => {
@@ -135,7 +192,27 @@ export function readEffects(files: Readonly<Record<string, EffectFile>>): Record
         if (size && Math.min(...size) <= 0) throw new FileError(`${where}, size`, "both have to be above 0");
         return { kind: "drift", ...image("lightImage"), ...image("darkImage"), light: between("light", 0.2, 0, 4), dark: between("dark", 0.2, 0, 1), speed: two("speed"), ...(size && { size }), always: always() };
       },
+      fill: (): Fill => {
+        only(values, ["kind", "color"], where);
+        return { kind: "fill", color: shade("color", [1, 1, 1]) };
+      },
+      brighten: (): Brighten => {
+        only(values, ["kind", "light"], where);
+        return { kind: "brighten", light: between("light", 2, 0, 10) };
+      },
+      dissolve: (): Dissolve => {
+        only(values, ["kind", "shape", "grid", "from", "glow"], where);
+        const grid = values.grid === undefined ? [10, 10] as [number, number] : two("grid");
+        if (!grid.every((one) => Number.isInteger(one) && one > 0)) throw new FileError(`${where}, grid`, "both have to be whole numbers above 0");
+        return { kind: "dissolve", shape: choice("shape", "squares", "dots", "squares"), grid, from: choice("from", "top", "top", "bottom", "all"), glow: shade("glow", [0, 0, 0]) };
+      },
+      recolor: (): Recolor => {
+        only(values, ["kind", "hue", "saturation", "brightness", "pale", "tint", "only", "width", "soft", "least"], where);
+        if (values.only === undefined) for (const what of ["width", "soft", "least"]) if (values[what] !== undefined) throw new FileError(`${where}, ${what}`, "it needs `only`, a color");
+        const around = values.only !== undefined && { only: { hue: hueOf(color("only")), width: between("width", 30, 0, 180), soft: between("soft", 15, 0, 180), saturation: between("least", 0.15, 0, 1) } };
+        return { kind: "recolor", hue: any("hue", 0), saturation: between("saturation", 1, 0, 4), brightness: between("brightness", 1, 0, 10), pale: between("pale", 0, 0, 1), tint: shade("tint", [1, 1, 1]), ...around };
+      },
     };
-    return [name, named(kinds, text(values.kind, `${where}, kind`), "kind", where)()];
+    return [name, named<() => Effect>(kinds, text(values.kind, `${where}, kind`), "kind", where)()];
   }));
 }

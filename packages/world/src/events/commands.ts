@@ -1,5 +1,5 @@
 import { directionOf } from "@lasse-engine/core";
-import { AnimatedSprite, type AnyNode } from "../nodes";
+import { AnimatedSprite, Sprite, type AnyNode } from "../nodes";
 import type { Steps, Wait } from "../stories";
 import { allSo, factsOf } from "./conditions";
 import { commandWith, fields, type CommandKind } from "./parts";
@@ -135,6 +135,16 @@ class Change extends commandWith({ who, to: fields.numbers, seconds: fields.seco
     yield (then) => stage.tween(node, to as object, seconds, { curve, then: () => then() });
   }
 }
+/** Changes how much someone's picture has of an effect, such as white when they are hit. The picture can be anywhere in them. */
+class Effect extends commandWith({ who, effect: fields.effect, from: optional(fields.number), to: fields.number, seconds: optional(fields.seconds), curve: optional(fields.choice("even", "slow-start", "slow-end", "smooth")) }) {
+  *run(stage: Stage): Steps {
+    const { effect, from, to, seconds = 0, curve = "even" } = this, search = (one: AnyNode): Sprite | undefined => (one instanceof Sprite && one.effects.includes(effect) ? one : one.children.map(search).find(Boolean)), sprite = search(stage.find(this.who));
+    if (!sprite) throw new Error(`nothing in "${this.who}" has the effect "${effect}"`);
+    const worn = sprite.effect(effect);
+    if (from !== undefined) worn.amount = from;
+    yield (then) => stage.tween(worn, { amount: to }, seconds, { curve, then: () => then() });
+  }
+}
 /** Puts a scene of the project into the room, such as a picture or someone who wasn't there. The next commands find it by its name. */
 class Add extends commandWith({ scene: fields.room, in: optional(who), at: optional(fields.place) }) {
   *run(stage: Stage): Steps {
@@ -197,6 +207,6 @@ export class Scene extends commandWith({ room: fields.room, at: optional(fields.
 export const commands = {
   delay: Delay, alpha: Alpha, visibility: Visibility, fadeIn: FadeIn, fadeOut: FadeOut, position: Position, moveTo: MoveTo, speed: Speed, face: Face, faceCharacter: FaceCharacter,
   animation: Animation, dialogue: Dialogue, speak: Speak, sound: Sound, music: Music,
-  jump: Jump, change: Change, add: Add, remove: Remove, moveCamera: MoveCamera, shakeCamera: ShakeCamera, tint: Tint, flash: Flash,
+  jump: Jump, change: Change, effect: Effect, add: Add, remove: Remove, moveCamera: MoveCamera, shakeCamera: ShakeCamera, tint: Tint, flash: Flash,
   remember: RememberNow, together: Together, if: If, scene: Scene,
 } satisfies Record<string, CommandKind>;

@@ -16,6 +16,9 @@ export class Chest extends Script<Node, { opened: Character }> {
     this.open = true;
     this.world.memory.set(this.key, true);
     this.showOpen();
+    const glint = this.node.find("picture", Sprite).effect("glint");
+    glint.amount = 1;
+    this.tween(glint, { amount: 0 }, 0.6, { curve: "slow-end" });
     this.emit("opened", who);
   }
 

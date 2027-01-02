@@ -1,3 +1,4 @@
+import type { SpriteEffect } from "./effects";
 import type { CueHeard } from "./cues";
 import { Emitter, type Point } from "@lasse-engine/core";
 import { Flag, Found, Int, Kind, Num, numberAt, wholeAt } from "@lasse-engine/wasm";
@@ -188,7 +189,11 @@ export class Sprite<Signals extends object = object> extends Node<Signals> {
 
   /** Effects of the project that the picture has, by their names, such as `["breeze"]`. They only change how it looks. */
   get effects(): readonly string[] { return this.world.effectSets[this.int(Int.effect)]!; }
-  set effects(names) { this.setInt(Int.effect, this.world.effectSet(names)); }
+  set effects(names) { this.world.wear(this as unknown as Sprite, names); }
+  /** How much it has of one of them, to change: `this.tween(sprite.effect("hit"), { amount: 0 }, 0.5)`. Only kinds such as `fill` and `dissolve` have an amount. */
+  effect(name: string): SpriteEffect { return this.world.effectOf(this as unknown as Sprite, name); }
+  /** For the world: the number of what it has now. */
+  wears(set: number): void { this.setInt(Int.effect, set); }
 
   /** Shows a sheet, by its name in the project. */
   show(sheet: string, cell = 0): void {

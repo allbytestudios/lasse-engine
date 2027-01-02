@@ -68,6 +68,7 @@ export const fields = {
   }),
   room: field<string>("room", (value, where, { project }) => oneOf(project.scenes, "scene")(value, where)),
   sound: field<string>("sound", (value, where, { project }) => oneOf(project.sounds, "sound")(value, where)),
+  effect: field<string>("effect", (value, where, { project }) => oneOf(project.effects, "effect")(value, where)),
   dialogue: field<string>("dialogue", (value, where, { project }) => oneOf(project.dialogues, "dialogue")(value, where)),
   person: field<string>("one of the project's people", (value, where, { project }) => oneOf(project.people, "person")(value, where)),
   lines: field<readonly DialogueLine[]>("lines of a conversation", (value, where, about) => {

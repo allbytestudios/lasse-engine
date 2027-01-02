@@ -4,7 +4,7 @@ export { browserKeeper, isSo, type FactFile, type Keeper, type Lasts, type Remem
 export { type EventFile, type EventHere, type GameEvent } from "./events/events";
 export { Command, commandWith, Condition, conditionWith, describe, fields, Trigger, triggerWith, type CommandKind, type ConditionKind, type Field, type Fields, type TriggerKind } from "./events/parts";
 export { type Actor, type Stage } from "./events/stage";
-export { type DriftFile, type EffectFile, type GustsFile, type SwayFile } from "./effects";
+export { type BrightenFile, type DissolveFile, type DriftFile, type EffectFile, type FillFile, type GustsFile, type RecolorFile, type SpriteEffect, type SwayFile } from "./effects";
 export { FileError, type AnimationFile, type NodeFile, type ProjectFile, type SheetFile, type SoundFile } from "./files";
 export { Arrow, Dial, Grid, type BoardWalkOptions, type MarkLook, type Pose, type Size, type Spot, type Square, type SquareKind, type Step, type StepsFrom, type WayOptions } from "./board";
 export { type Places, type Spot as TouchSpot, type Touch, type TouchFile } from "./touch";

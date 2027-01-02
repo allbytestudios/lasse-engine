@@ -1,10 +1,12 @@
 import { Geometry, Mesh, Shader, Texture, type Container, type TextureSource } from "pixi.js";
-import { BANDS, bandsGone, BLADES, bladesGone, driftGone, type Drift, type Gusts } from "./gusts";
+import { BANDS, bandsGone, BLADES, bladesGone, driftGone } from "./gusts";
+import type { Effect, Worn } from "./looks";
 import type { Moment } from "./sway";
 
 const vertex = `
 in vec2 aPosition;
 out vec2 vUv;
+out vec2 vOwn;
 out vec2 vPlace;
 out vec4 vColor;
 uniform mat3 uProjectionMatrix;
@@ -19,6 +21,7 @@ void main() {
   vec3 own = vec3(uBox.xy + aPosition * uBox.zw, 1.0);
   vUv = uFrame.xy + aPosition * uFrame.zw;
   vPlace = (uInRoom * own).xy;
+  vOwn = aPosition;
   vColor = uColor * uWorldColorAlpha;
   gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * own).xy, 0.0, 1.0);
 }`;
@@ -27,6 +30,7 @@ void main() {
 const fragment = `
 precision highp float;
 in vec2 vUv;
+in vec2 vOwn;
 in vec2 vPlace;
 in vec4 vColor;
 out vec4 finalColor;
@@ -42,6 +46,13 @@ uniform vec4 uBlades;
 uniform vec3 uBladesMore;
 uniform vec4 uDrift;
 uniform vec2 uDriftStrength;
+uniform vec4 uFill;
+uniform float uLighter;
+uniform vec4 uPieces;
+uniform vec4 uGlow;
+uniform vec4 uRecolor;
+uniform vec4 uTintTo;
+uniform vec4 uHues;
 
 float chance(vec2 at) {
   at = mod(at, ${BLADES}.0);
@@ -56,8 +67,42 @@ float cloudy(vec2 at) {
 float band(float from) { return 1.0 - smoothstep(0.0, 1.0, abs(from)); }
 float brightness(vec3 color) { return dot(color, vec3(0.299, 0.587, 0.114)); }
 
+vec3 toHsv(vec3 color) {
+  vec4 p = color.g < color.b ? vec4(color.bg, -1.0, 2.0 / 3.0) : vec4(color.gb, 0.0, -1.0 / 3.0);
+  vec4 q = color.r < p.x ? vec4(p.xyw, color.r) : vec4(color.r, p.yzx);
+  float range = q.x - min(q.w, q.y);
+  return vec3(abs(q.z + (q.w - q.y) / (6.0 * range + 1e-6)), range / (q.x + 1e-6), q.x);
+}
+vec3 fromHsv(vec3 color) {
+  vec3 p = abs(fract(color.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+  return color.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), color.y);
+}
+vec3 recolored(vec3 before) {
+  vec3 hsv = toHsv(before), now = before;
+  if (uRecolor.x != 0.0) now = fromHsv(vec3(fract(hsv.x + uRecolor.x / 360.0), hsv.yz));
+  now = mix(vec3(brightness(now)), now, uRecolor.y) * uRecolor.z;
+  now = mix(now, vec3(1.0), uRecolor.w) * uTintTo.rgb;
+  float part = uTintTo.a;
+  if (uHues.y >= 0.0) {
+    float away = abs(fract(hsv.x - uHues.x / 360.0 + 0.5) - 0.5) * 360.0;
+    part *= 1.0 - smoothstep(uHues.y, uHues.y + max(uHues.z, 0.001), away);
+    part *= smoothstep(uHues.w * 0.5, max(uHues.w, 0.001), hsv.y);
+  }
+  return clamp(mix(before, now, part), 0.0, 1.0);
+}
+/** Whether this point is still there. */
+bool isLeft() {
+  vec2 grid = uPieces.xy, at = vOwn * grid, piece = floor(at);
+  bool dots = uGlow.a < 3.0;
+  float from = mod(uGlow.a, 3.0), own = chance(piece + 5.0), high = dots ? vOwn.y : (piece.y + 0.5) / grid.y;
+  float late = from < 0.5 ? high : from < 1.5 ? 1.0 - high : own, far = dots ? distance(fract(at), vec2(0.5)) : chance(piece + 31.0) * 0.7;
+  return uPieces.z < 1.0 && far <= 1.0 - 2.0 * uPieces.z + late;
+}
+
 void main() {
+  if (uPieces.z > 0.0 && !isLeft()) discard;
   vec4 color = texture(uTexture, vUv);
+  if (uTintTo.a > 0.0 && color.a > 0.0) color.rgb = recolored(color.rgb / color.a) * color.a;
   vec3 more = vec3(1.0);
   if (uStrength.x + uStrength.y + uBladesMore.x > 0.0) {
     float width = uBands.x, every = uBands.y;
@@ -87,11 +132,24 @@ void main() {
     added = texture(uLightImage, at).rgb * uDriftStrength.x * color.a;
     more *= 1.0 - min(1.0, uDriftStrength.y * brightness(texture(uDarkImage, at).rgb));
   }
-  finalColor = vec4(min(color.rgb * more + added, vec3(color.a)), color.a) * vColor;
+  color.rgb = min(color.rgb * more + added, vec3(color.a));
+  if (uPieces.z > 0.0) color.rgb = max(color.rgb, uGlow.rgb * color.a);
+  color *= vColor;
+  // After the picture's own tint, so that white is white.
+  color.rgb = min(color.rgb * uLighter, vec3(color.a));
+  finalColor = vec4(mix(color.rgb, uFill.rgb * color.a, uFill.a), color.a);
 }`.replaceAll("half_", "halfWidth");
 
 /** What has to be known of a picture to paint it. All sizes are its own. */
 export interface PaintLook { texture: Texture; width: number; height: number; anchorX: number; anchorY: number }
+
+/** What a picture has now, at most one of each kind. */
+export type Wearing = { [Kind in Effect["kind"]]?: { effect: Extract<Effect, { kind: Kind }>; amount: number } };
+/** Leaves out what does nothing now, and what a sprite can do by itself. */
+export function paintOf(worn: readonly Worn[]): Wearing | undefined {
+  const needed = worn.filter(({ effect, amount }) => effect.kind !== "sway" && amount > 0);
+  return needed.length === 0 ? undefined : (Object.fromEntries(needed.map((one) => [one.effect.kind, one])) as Wearing);
+}
 
 let square: Geometry | undefined;
 
@@ -111,11 +169,12 @@ export class Painted {
         ...this.pictures,
         paint: {
           uInRoom: { value: new Float32Array(9), type: "mat3x3<f32>" }, uFrame: four(), uBox: four(), uBands: four(), uForm: four(), uOnly: four(), uBlades: four(), uDrift: four(),
+          uFill: four(), uPieces: four(), uGlow: four(), uRecolor: four(), uTintTo: four(), uHues: four(), uLighter: { value: 1, type: "f32" },
           uStrength: { value: new Float32Array(2), type: "vec2<f32>" }, uDriftStrength: { value: new Float32Array(2), type: "vec2<f32>" }, uLightColor: { value: new Float32Array(3), type: "vec3<f32>" }, uBladesMore: { value: new Float32Array(3), type: "vec3<f32>" },
         },
       },
     });
-    this.values = shader.resources.paint.uniforms as Record<string, Float32Array>;
+    this.values = shader.resources.paint.uniforms as Record<string, Float32Array> & { uLighter: number };
     this.node = parent.addChild(new Mesh({ geometry: square, shader, zIndex: row }));
   }
 
@@ -125,14 +184,24 @@ export class Painted {
   }
 
   /** The node has to be in its place already. `pictureOf` may not have a picture yet, and then it goes without. Says whether it has all. */
-  paint({ texture, width, height, anchorX, anchorY }: PaintLook, gusts: Gusts | undefined, drift: Drift | undefined, moment: Moment, pictureOf: (image: string) => { texture: Texture; detail: number } | undefined): boolean {
-    const { values, node } = this, { source, frame } = texture;
+  paint({ texture, width, height, anchorX, anchorY }: PaintLook, wearing: Wearing, moment: Moment, pictureOf: (image: string) => { texture: Texture; detail: number } | undefined): boolean {
+    const { values, node } = this, { source, frame } = texture, { fill, brighten, dissolve, recolor } = wearing, gusts = wearing.gusts?.effect, drift = wearing.drift?.effect;
     this.use("uTexture", source);
     values.uFrame!.set([frame.x / source.width, frame.y / source.height, frame.width / source.width, frame.height / source.height]);
     values.uBox!.set([-anchorX * width, -anchorY * height, width, height]);
     node.updateLocalTransform();
     const { a, b, c, d, tx, ty } = node.localTransform;
     values.uInRoom!.set([a, b, 0, c, d, 0, tx, ty, 1]);
+    values.uFill!.set(fill ? [...fill.effect.color, fill.amount] : [0, 0, 0, 0]);
+    values.uLighter = brighten ? 1 + (brighten.effect.light - 1) * brighten.amount : 1;
+    values.uPieces!.set(dissolve ? [...dissolve.effect.grid, dissolve.amount, 0] : [1, 1, 0, 0]);
+    if (dissolve) values.uGlow!.set([...dissolve.effect.glow, { top: 0, bottom: 1, all: 2 }[dissolve.effect.from] + (dissolve.effect.shape === "dots" ? 0 : 3)]);
+    values.uTintTo!.set(recolor ? [...recolor.effect.tint, recolor.amount] : [1, 1, 1, 0]);
+    if (recolor) {
+      const { hue, saturation, brightness, pale, only } = recolor.effect;
+      values.uRecolor!.set([hue, saturation, brightness, pale]);
+      values.uHues!.set(only ? [only.hue, only.width, only.soft, only.saturation] : [0, -1, 0, 0]);
+    }
     values.uStrength!.set(gusts ? [gusts.light, gusts.dark] : [0, 0]);
     const blades = gusts?.blades;
     values.uBladesMore!.set(blades ? [blades.strength, blades.grain, bladesGone(gusts!, blades, moment)] : [0, 0, 0]);

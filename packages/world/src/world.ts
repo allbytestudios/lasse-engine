@@ -12,7 +12,7 @@ import type { About, CommandKind, ConditionKind, Kinds, TriggerKind } from "./ev
 import { readText } from "./events/texts";
 import { Stage } from "./events/stage";
 import { FileError, list, named, number, object, only, text, wholeNumber, yesNo, type AnimationFile, type ProjectFile, type SheetFile, point as pairOf } from "./files";
-import { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Sound, type AnyNode } from "./nodes";
+import { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Sound, type AnyNode, Sprite } from "./nodes";
 import { CueTrack, readCues, type Cued, type CueHeard } from "./cues";
 import { defaultKeys, usualFor } from "./default-keys";
 import { Script, type AnyScript, type Scripts } from "./script";
@@ -23,7 +23,8 @@ import { defaultScripts } from "./default-scripts";
 import { lookOf, plain, type Change as FromOutside, type Plain, type Recording } from "./recording";
 import { readSaved, type Place, type Saved } from "./saves";
 import { Offers, type Offer } from "./offers";
-import { readEffects } from "./effects";
+import type { Worn } from "@lasse-engine/render/src/looks";
+import { hasAmount, readEffects, SpriteEffect, usualAmount } from "./effects";
 import { Sounds } from "./sounds";
 import { sheetsIn } from "./needs";
 import { States } from "./states";
@@ -170,6 +171,11 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   /** For whoever draws the game: the effects of the project, and which of them go together on a picture. The last column of a drawing says which set. */
   readonly effects: ReturnType<typeof readEffects>;
   readonly effectSets: (readonly string[])[] = [[]];
+  private readonly sharedSets = new Map<string, number>([["[]", 0]]);
+  private readonly worn: (readonly Worn[] | undefined)[] = [];
+  /** What pictures have amounts of their own. Each of them has a set for itself, which another one can have later. */
+  private readonly amounts = new Map<Sprite, { set: number; own: Map<string, SpriteEffect> }>();
+  private readonly freeSets: number[] = [];
   private flowed = 0;
   private menus: { menu: Menu; pauses: boolean }[] = [];
   private running: AnyScript[] = [];
@@ -553,12 +559,60 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     return this.core.drawing;
   }
 
-  /** For the nodes: the number of a set of effects. */
-  effectSet(names: readonly string[]): number {
+  /** For the nodes: a picture has these effects from now on. Those that it had before keep their amounts. */
+  wear(sprite: Sprite, names: readonly string[]): void {
     const kinds = names.map((name) => named(this.effects, name, "effect", "effects").kind);
-    for (const kind of ["gusts", "drift"] as const) if (kinds.filter((one) => one === kind).length > 1) throw new Error(`a picture can have only one effect of the kind "${kind}", not ${names.filter((_, i) => kinds[i] === kind).map((name) => `"${name}"`).join(" and ")}`);
-    const at = this.effectSets.findIndex((set) => set.length === names.length && set.every((name, i) => name === names[i]));
-    return at >= 0 ? at : this.effectSets.push([...names]) - 1;
+    for (const kind of new Set(kinds.filter((one) => one !== "sway"))) if (kinds.filter((one) => one === kind).length > 1) throw new Error(`a picture can have only one effect of the kind "${kind}", not ${names.filter((_, i) => kinds[i] === kind).map((name) => `"${name}"`).join(" and ")}`);
+    if (sprite.removed) return;
+    const before = this.amounts.get(sprite);
+    if (before) {
+      for (const [name, one] of before.own) if (!names.includes(name)) {
+        this.tweens.cancel(one);
+        before.own.delete(name);
+      }
+      if (before.own.size > 0) {
+        this.effectSets[before.set] = [...names];
+        this.worn[before.set] = undefined;
+        return;
+      }
+      this.loseAmounts(sprite);
+    }
+    const key = JSON.stringify(names), set = this.sharedSets.get(key) ?? this.effectSets.push([...names]) - 1;
+    this.sharedSets.set(key, set);
+    sprite.wears(set);
+  }
+  /** For the nodes: see `Sprite.effect`. */
+  effectOf(sprite: Sprite, name: string): SpriteEffect {
+    if (sprite.removed) throw new Error(`"${sprite.name}" was removed`);
+    const effect = named(this.effects, name, "effect", "effects"), { effects } = sprite;
+    if (!effects.includes(name)) throw new Error(`"${sprite.name}" doesn't have the effect "${name}". It has ${effects.map((one) => `"${one}"`).join(", ") || "none"}`);
+    if (!hasAmount(effect)) throw new Error(`"${name}" is of the kind "${effect.kind}", which has no amount`);
+    let mine = this.amounts.get(sprite);
+    if (!mine) {
+      const set = this.freeSets.pop() ?? this.effectSets.length;
+      this.effectSets[set] = [...effects];
+      this.worn[set] = undefined;
+      this.amounts.set(sprite, (mine = { set, own: new Map() }));
+      sprite.wears(set);
+    }
+    const { own, set } = mine;
+    let one = own.get(name);
+    if (!one) own.set(name, (one = new SpriteEffect(name, usualAmount(effect), () => { if (this.amounts.get(sprite)?.own.get(name) === one) this.worn[set] = undefined; })));
+    return one;
+  }
+  /** For tools: what a picture has, in words. */
+  wornBy(sprite: Sprite): string { return sprite.effects.map((name) => (hasAmount(this.effects[name]!) ? `${name} ${Math.round((this.amounts.get(sprite)?.own.get(name)?.amount ?? usualAmount(this.effects[name]!)) * 100) / 100}` : name)).join(", "); }
+  private loseAmounts(sprite: Sprite): void {
+    const mine = this.amounts.get(sprite);
+    if (!mine) return;
+    for (const one of mine.own.values()) this.tweens.cancel(one);
+    this.amounts.delete(sprite);
+    this.freeSets.push(mine.set);
+  }
+  /** For whoever draws the game: the effects of a set, and how much of each. The same list, until something about it changes. */
+  wornIn(set: number): readonly Worn[] {
+    const mine = () => [...this.amounts.values()].find((one) => one.set === set)?.own;
+    return (this.worn[set] ??= ((own) => this.effectSets[set]!.map((name) => ({ effect: this.effects[name]!, amount: own?.get(name)?.amount ?? usualAmount(this.effects[name]!) })))(mine()));
   }
   /** For whoever draws the game: how long effects have been going on, also without the time under a menu. */
   get moment(): { game: number; always: number } { return { game: this.time, always: this.flowed }; }
@@ -670,6 +724,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   forget(node: AnyNode): void {
     this.nodes.delete(node.id);
     if (node instanceof AnimatedSprite) this.cued.delete(node);
+    if (node instanceof Sprite) this.loseAmounts(node);
     if (node instanceof Camera) this.cameras.delete(node);
     if (node instanceof Grid) this.grids.delete(node);
     for (const grid of this.grids) grid.lost(node);

@@ -73,6 +73,7 @@ export function valuesOf(node: AnyNode): Value[] {
   const read = (names: string[], open: boolean) => names.map((name) => ({ name, value: simple((node as unknown as Record<string, unknown>)[name]), open: open && named }));
   return [
     ...read([...common, ...words(can)], true), ...read(words(only), false),
+    ...(node instanceof Sprite && node.effects.length > 0 ? [{ name: "effects", value: node.world.wornBy(node), open: false }] : []),
     ...(node instanceof Area ? [{ name: "visitors", value: [...node.visitors].map(({ name }) => name).join(", "), open: false }] : []),
     ...own(node).flatMap((script) => fieldsOf(script).map((name) => {
       const value = (script as unknown as Record<string, unknown>)[name];

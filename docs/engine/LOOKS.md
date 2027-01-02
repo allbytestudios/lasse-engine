@@ -105,7 +105,39 @@ The project describes an effect, and any number of sprites have it. It only chan
 - Both have a `clock`, as `sway` does, and a picture can have one of each kind: `"effects": ["breeze", "wind"]`.
 - They belong to places in the room, so a band goes on from one picture to the next. In a backdrop that moves slower than the room they shift a little when the camera moves.
 - Each picture with one of these is drawn by itself, in the same pass. That is fine for a meadow and for a few dozen pictures, and not meant for hundreds of small ones.
-- Not yet: effects that change colors, such as a flash when someone is hit.
+
+### Effects with an amount: flashes, dissolving, other colors
+
+Of these a picture can have more or less, from 0 to 1, and each picture has an amount of its own.
+
+```json
+"effects": {
+  "hit": { "kind": "fill", "color": "#ffffff" },
+  "glint": { "kind": "brighten", "light": 2.5 },
+  "gone": { "kind": "dissolve", "shape": "dots", "glow": "#ffa000" },
+  "young": { "kind": "recolor", "saturation": 0.5, "pale": 0.4, "tint": "#ffe0c0" },
+  "purple": { "kind": "recolor", "hue": 150, "only": "#00ff00", "width": 40 }
+}
+```
+
+| Kind | | Starts at |
+|---|---|---|
+| `fill` | The whole picture takes one `color`. What can be seen through stays so | 0 |
+| `brighten` | Every color gets `light` times lighter. Default 2 | 0 |
+| `dissolve` | Breaks into pieces that vanish. `shape` is `squares` (default) or `dots`, `grid` how many there are beside and below each other (`[10, 10]`), and `from` where it begins: `top`, `bottom` or `all`. With `glow`, red, green and blue are at least as bright as in that color meanwhile | 0 |
+| `recolor` | Turns the `hue` by degrees, then changes `saturation` (0 is gray), `brightness`, how much white is mixed in (`pale`), and multiplies with `tint`. With `only` just the hues around that color change: fully within `width` degrees (30), less and less for `soft` more (15), and only from a saturation of `least` (0.15) | 1 |
+
+```ts
+const hit = this.node.find("body", Sprite).effect("hit");
+hit.amount = 1;
+this.tween(hit, { amount: 0 }, 0.5, { curve: "slow-end" });
+```
+
+- In an event: `{ "do": "effect", "who": "beetle", "effect": "hit", "from": 1, "to": 0, "seconds": 0.5, "curve": "slow-end" }`. The event waits for it.
+- It only changes looks. Someone who has dissolved is still there until a script removes them.
+- At 0 the picture is drawn together with all others and costs nothing more.
+- They come in this order: `recolor`, light and shadow that go over it, `dissolve`, the sprite's own `tint`, `brighten`, `fill`. So white is white, also for a sprite with a tint.
+- In the example the chests glint when they are opened, and one tree in the yard has autumn colors.
 
 ## 3. Backdrops
 
