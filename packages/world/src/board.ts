@@ -82,6 +82,8 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
   private wide = 8;
   private high = 8;
   private unit = 48;
+  /** How high a square is drawn for its width. Less than 1 is a board seen at a slant from in front. */
+  private slant = 1;
   /** How wide and high the drawing of a square is, on a board of diamonds. */
   private diamond: Size | undefined;
   /** For a board whose corners are given: how places on it, where the whole is 1 by 1, go to the picture and back. */
@@ -110,6 +112,7 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
   get side(): number { return this.cell[0]; }
   set side(value) {
     this.unit = this.size(value, "side");
+    this.slant = 1;
     if (this.diamond) this.diamond = [value, value / 2];
     this.fit();
   }
@@ -135,14 +138,13 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
     this.changed(undefined);
     this.fit();
   }
-  /** How wide and high a square is drawn. */
-  get cell(): Size { return this.diamond ?? [this.unit, this.unit]; }
+  /** How wide and high a square is drawn. One that is less high than wide lies as flat as the ground in a picture that is seen from in front and above. */
+  get cell(): Size { return this.diamond ?? [this.unit, this.unit * this.slant]; }
   set cell([width, height]) {
     this.size(width, "width of a cell");
     this.size(height, "height of a cell");
     if (this.diamond) this.diamond = [width, height];
-    else if (width === height) this.unit = width;
-    else throw new Error(`the squares of "${this.name}" are as wide as they are high. Only with the form "diamond" can they differ`);
+    else [this.unit, this.slant] = [width, height / width];
     this.fit();
   }
 
@@ -205,12 +207,12 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
   private middleOf([column, row]: Square, [columns, rows]: Size): Point {
     const right = column + (columns - this.wide) / 2, down = row + (rows - this.high) / 2, { unit, diamond, tilted } = this;
     if (tilted) return through(tilted.there, right / this.wide + 0.5, down / this.high + 0.5);
-    return diamond ? { x: ((right - down) * diamond[0]) / 2, y: ((right + down) * diamond[1]) / 2 } : { x: right * unit, y: down * unit };
+    return diamond ? { x: ((right - down) * diamond[0]) / 2, y: ((right + down) * diamond[1]) / 2 } : { x: right * unit, y: down * unit * this.slant };
   }
   /** The square at a place, measured from the middle of the board. Undefined beside the board. */
   squareAt({ x, y }: Point): Square | undefined {
     const { unit, diamond, tilted } = this, flat = tilted && through(tilted.back, x, y);
-    const [right, down] = flat ? [(flat.x - 0.5) * this.wide, (flat.y - 0.5) * this.high] : diamond ? [y / diamond[1] + x / diamond[0], y / diamond[1] - x / diamond[0]] : [x / unit, y / unit];
+    const [right, down] = flat ? [(flat.x - 0.5) * this.wide, (flat.y - 0.5) * this.high] : diamond ? [y / diamond[1] + x / diamond[0], y / diamond[1] - x / diamond[0]] : [x / unit, y / unit / this.slant];
     const square: Square = [Math.floor(right + this.wide / 2), Math.floor(down + this.high / 2)];
     return this.has(square) ? square : undefined;
   }
@@ -530,11 +532,12 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
   override get says(): string { return `grid ${this.wide} by ${this.high}${this.ground ? `, squares ${JSON.stringify(this.squares)}` : ""}${this.marked.size === 0 ? "" : `, marks ${JSON.stringify([...this.marked])}`}${this.cursor ? `, chosen ${this.cursor.join()}` : ""}`; }
 
   protected override make(): Piece[] {
-    const { wide, high, diamond, tilted, ground, paints: { line, back } } = this, side = this.flat, width = wide * side, height = high * side, [across, down] = this.cell;
+    const { wide, high, diamond, tilted, slant, ground, paints: { line, back } } = this, side = this.flat, width = wide * side, height = high * side, [across, down] = this.cell;
     // Everything flat is worked out on squares. For a board of diamonds or one with corners it is laid down afterwards. Lines of diamonds stay as wide as they are, and those with depth get thinner far away.
     const lay = (x: number, y: number) => tilted ? Object.values(through(tilted.there, x / width + 0.5, y / height + 0.5)) : [((x - y) / side) * (across / 2), ((x + y) / side) * (down / 2)];
     const box = (x: number, y: number, width: number, height: number, color: string, edge?: string): Piece[] => {
-      if (!diamond && !tilted) return [{ kind: "box", x, y, width, height, color, round: 0, ...(edge !== undefined && { edge }) }];
+      // Lines stay as thick as they are, also on a board that is seen at a slant.
+      if (!diamond && !tilted) return [{ kind: "box", x, y: y * slant, width, height: height <= LINE ? height : height * slant, color, round: 0, ...(edge !== undefined && { edge }) }];
       const right = width / 2, low = height / 2, part = (left: number, top: number, right: number, low: number, color: string): Piece =>
         ({ kind: "shape", x: 0, y: 0, color, corners: [lay(x + left, y + top), lay(x + right, y + top), lay(x + right, y + low), lay(x + left, y + low)].flat() });
       return [

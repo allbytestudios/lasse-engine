@@ -114,7 +114,7 @@ this.addAction("use item", {
 - It always ends. A step that fails ends it, and the answer has the number of the `step` and why: `not now`, `interrupted`, `too long`. `broken` means that the game's own code for it has a mistake.
 - `needs` can be `text`, `number`, `yes or no`, `square`, each also with `?` when it can be left out, or a list of words. What is given is checked before the game hears of it.
 - `can` is asked with what was given, and without anything for the list in `look`.
-- End with a `wait` until the effect is there. Then "done" means done, and nobody has to guess how long it takes.
+- End with a `wait` until the effect is there. It can wait through a story that the action itself began. Then "done" means done, and nobody has to guess how long it takes.
 - They are there as long as their script. What happens in between, such as a hit, a game tells with `this.report("hit", { … })`, and the log has it.
 
 ## 7. Not yet

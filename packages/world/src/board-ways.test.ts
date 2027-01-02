@@ -30,7 +30,6 @@ describe("a board with holes and kinds of squares", () => {
     await expect(open([".."], {}, { columns: 3 })).rejects.toThrow("it can't have both");
     await expect(open([".."], { big: { square: [1, 0], size: [2, 1] } })).rejects.toThrow("has no square [2,0]");
     await expect(open([".."], {}, { kinds: { "##": {} } })).rejects.toThrow('a kind of square has one sign, and not "##"');
-    await expect(open([".."], {}, { cell: [40, 20] })).rejects.toThrow('Only with the form "diamond" can they differ');
   });
 
   it("lets the keys go over holes", async () => {

@@ -59,13 +59,23 @@ export class KeyInput<Action extends string> extends Emitter<{ press: Action; /*
 
   /**
    * Mouse buttons only count when they go down on the game's picture, so the rest of the page works as always. With `browserMenu` false, a right-click there doesn't open
-   * the browser's menu.
+   * the browser's menu. One click is one thing: where `isTap` says that there is something to tap, the left button isn't a key, and `wasKey` says whether it was.
    */
-  watchMouse(picture: EventTarget, browserMenu?: boolean): void {
+  watchMouse(picture: EventTarget, browserMenu?: boolean, isTap: (event: MouseEvent) => boolean = () => false): void {
+    this.isTap = isTap;
     this.picture = picture;
     this.browserMenu = browserMenu;
     picture.addEventListener("mousedown", this.onButtonDown);
     picture.addEventListener("contextmenu", this.onMenu);
+  }
+
+  private isTap: (event: MouseEvent) => boolean = () => false;
+  private clicked = false;
+  /** Whether the last click on the picture counted as a key, so that it isn't a tap too. It says so once. */
+  get wasKey(): boolean {
+    const was = this.clicked;
+    this.clicked = false;
+    return was;
   }
 
   /** Gamepads don't say when something is pressed, so they have to be asked before each step. They only count while the page with the game has the focus, as the keys do. */
@@ -128,6 +138,10 @@ export class KeyInput<Action extends string> extends Emitter<{ press: Action; /*
 
   private readonly onButtonDown = (event: Event): void => {
     const code = BUTTONS[(event as MouseEvent).button];
+    if (code === "MouseLeft") {
+      this.clicked = this.uses(code) && !this.catching && !this.isTap(event as MouseEvent);
+      if (!this.clicked) return;
+    }
     if (code === undefined || !this.uses(code)) return;
     // Otherwise the page starts to scroll along with the mouse. The other buttons also give the page the focus, so they keep what they do.
     if (code === "MouseMiddle") event.preventDefault();

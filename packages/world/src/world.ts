@@ -479,6 +479,14 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     }
   }
 
+  /** Whether a click there is for a button, a menu or a square that can be chosen, and not for what the left mouse button does as a key. Beside an open menu it is for nothing. */
+  isTap(at: Point): boolean {
+    if (["loading", "talk", "story"].includes(this.keysOf)) return false;
+    if (this.menu || this.buttonAt(at)) return true;
+    const on = this.squareAt(at);
+    return on !== undefined && on.grid.canChoose(on.square);
+  }
+
   /** How far to the right of its middle a button was tapped. */
   private placeOn(button: Button, at: Point): number | undefined {
     const placed = this.interface.find(({ node }) => node.id === button.id);

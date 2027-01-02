@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 // Knowledge goes one way (docs/engine/LAYERS.md): the interface knows the game, and nothing below knows of the interface.
 const importsOf = (folder: string) => readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts") && !file.includes("generated"))
-  .flatMap((file) => [...readFileSync(`${folder}/${file}`, "utf8").matchAll(/(?:from|import)\s*\(?\s*"([^"]+)"/g)].map(([, from]) => ({ file, from: from! })));
+  .flatMap((file) => [...readFileSync(`${folder}/${file}`, "utf8").matchAll(/(?<!")(?:from|import)\s*\(?\s*"([^"]+)"/g)].map(([, from]) => ({ file, from: from! })));
 
 it("keeps the layers apart", () => {
   for (const below of ["core", "wasm", "render", "audio", "assets", "world", "player"]) {

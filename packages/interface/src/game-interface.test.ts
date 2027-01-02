@@ -229,7 +229,9 @@ describe("what a game adds itself", () => {
         grid.choices = [];
         this.used = `${this.item} on ${square.join()}`;
         if (this.breaks === "talk") this.talk({ lines: ["Stop!"] });
-        if (this.breaks !== "never") this.after(0.5, () => void (this.acted = true));
+        // The hit itself plays as a story.
+        if (this.breaks === "story") this.story(function* () { yield 0.5; this.acted = true; });
+        else if (this.breaks !== "never") this.after(0.5, () => void (this.acted = true));
       });
       this.addView("fight", () => ({ turn: "fox", health: "9/13", acted: this.acted }));
       this.addQuestion("reach", { about: "The squares that someone can get to", needs: { from: "square?" }, answer: ({ from }) => [from ?? [0, 0], [1, 0]] });
@@ -270,6 +272,7 @@ describe("what a game adds itself", () => {
   it("says which step failed, and why", async () => {
     expect((await start()).act({ do: "game", action: "use item", with: { item: "plum", on: [1, 0] } })).toMatchObject({ why: "bad command", about: 'use item: item: expected "apple" or "pear", not "plum"' });
     expect((await start()).act({ do: "game", action: "use item", with: { item: "pear", on: [0, 0] } })).toMatchObject({ why: "not now", step: 3, about: expect.stringContaining("step 3 (choose): the square 0, 0 can't be chosen") });
+    expect((await start({ breaks: "story" })).act(pear)).toEqual({ ok: true, used: "pear on 1,0" });
     expect((await start({ breaks: "never" })).act(pear)).toMatchObject({ why: "too long", step: 4 });
     const talked = await start({ breaks: "talk" });
     talked.fight.addAction("twice", { about: "Goes on after it", *steps() { yield { do: "tap", button: "open" }; yield { do: "choose", item: "pear" }; yield { do: "choose", square: [1, 0] }; yield { do: "tap", button: "open" }; } });

@@ -14,7 +14,8 @@ export class PointerInput extends Emitter<{ tap: Point; /** Where the mouse is, 
   private readonly onMove = (event: PointerEvent) => { if (event.pointerType !== "touch") this.emit("point", this.placeOf(event)); };
   private readonly onLeave = () => this.emit("point", undefined);
 
-  private placeOf(event: MouseEvent): Point | undefined {
+  /** Where that is in the game, or nothing beside its picture. */
+  placeOf(event: MouseEvent): Point | undefined {
     const box = this.element.getBoundingClientRect();
     // Where the element has another form than the game, the picture is in the middle of it, as large as it fits.
     const size = Math.min(box.width / this.width, box.height / this.height);

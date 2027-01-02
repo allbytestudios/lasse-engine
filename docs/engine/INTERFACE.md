@@ -243,6 +243,7 @@ board.on("choose", (square) => board.move(board.find("fox"), square));
 The example is `board/march.scene` at `#play`.
 
 - `form: "diamond"` draws the board as if seen from a corner: columns go down to the right, rows down to the left. `cell` is how wide and high a square is drawn. Rules, squares and the arrow keys stay the same.
+- Without a form, `"cell": [64, 42]` makes squares that are less high than wide, for pictures where the ground is seen from in front and above. The lower the second number, the flatter the ground. A script can change `cell` at any time, and everything on the board goes along.
 - `squares` has one line for each row, instead of `columns` and `rows`: "." is an empty square, a space is none, and the other signs are in `kinds`. `kindAt(square)` says what one is, and `setKind(square, "#")` changes it.
 - With `size` something covers more squares, and its `square` is the upper left of them. `squaresOf(node)` has them all. The node is in the middle of them. `put` and `move` can change it.
 

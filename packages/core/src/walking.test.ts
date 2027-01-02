@@ -98,6 +98,18 @@ describe("KeyInput", () => {
       expect(keys.isDown("run")).toBe(false);
     });
 
+    it("is a key or a tap, and never both", () => {
+      const page = new EventTarget(), picture = new EventTarget(), keys = new KeyInput(page, { use: ["MouseLeft"] }), heard: string[] = [];
+      let button = true;
+      keys.on("press", (action) => heard.push(action));
+      keys.watchMouse(picture, undefined, () => button);
+      const click = () => { picture.dispatchEvent(Object.assign(new Event("mousedown"), { button: 0 })); page.dispatchEvent(Object.assign(new Event("mouseup"), { button: 0 })); return keys.wasKey; };
+      expect([click(), heard]).toEqual([false, []]);
+      // Whatever opens now under the mouse doesn't get the same click.
+      button = false;
+      expect([click(), heard, keys.wasKey]).toEqual([true, ["use"], false]);
+    });
+
     it("keeps the browser's menu closed when the game uses the right button, or wants that", () => {
       const { keys, send } = mouse();
       send("keydown", { code: "KeyS" });

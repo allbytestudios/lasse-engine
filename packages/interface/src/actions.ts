@@ -71,7 +71,8 @@ export class Actions {
           if (spent > LONGEST) return end(fail("too long", `it took more than ${LONGEST} steps of the game`));
           yield NONE;
         }
-        const other = world.room !== room || !world.ready ? "the room is changing" : world.keysOf === "story" ? "something began to happen" : undefined;
+        // What an action sets off is often a story itself, and it can wait for the end of that.
+        const other = world.room !== room || !world.ready ? "the room is changing" : world.keysOf === "story" && step.do !== "wait" ? "something began to happen" : undefined;
         if (other) return end(fail("interrupted", other));
         if (world.keysOf === "talk" && !["next", "answer", "press", "wait"].includes(step.do)) return end(fail("interrupted", "a conversation began"));
         const walks = step.do === "walk" || step.do === "use";

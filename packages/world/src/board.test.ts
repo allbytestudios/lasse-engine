@@ -165,3 +165,20 @@ describe("drawings", () => {
     expect(() => (dial.parts = 0)).toThrow("whole number of parts");
   });
 });
+
+it("has squares that lie flat, for a picture that is seen from in front and above", async () => {
+  const { grid, play } = await open({ rows: 4, cell: [30, 18], choices: [[1, 3]] }, []);
+  expect([grid.cell, grid.side, grid.placeOf([0, 0]), grid.placeOf([5, 3])]).toEqual([[30, 18], 30, { x: -75, y: -27 }, { x: 75, y: 27 }]);
+  for (const square of [[0, 0], [5, 3], [1, 2]] as const) expect(grid.squareAt(grid.placeOf(square))).toEqual(square);
+  expect(grid.squareAt({ x: 0, y: 40 })).toBeUndefined();
+  const pieces = () => grid.pieces.filter((piece) => piece.kind === "box"), lines = pieces().filter(({ width, height }) => width === 1 || height === 1);
+  expect(pieces()[0]).toMatchObject({ width: 180, height: 72 });
+  expect([lines.filter(({ width }) => width === 1).every(({ height }) => height === 72), Math.max(...lines.filter(({ height }) => height === 1).map(({ y }) => y))]).toEqual([true, 36]);
+  // It can change while the game runs, and whoever is on it goes along.
+  const fox = new Node(play.world.root, "fox");
+  grid.put(fox, [0, 3]);
+  grid.cell = [30, 10];
+  expect({ x: fox.x, y: fox.y }).toEqual({ x: -75, y: 15 });
+  grid.side = 20;
+  expect(grid.cell).toEqual([20, 20]);
+});

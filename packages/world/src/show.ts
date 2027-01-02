@@ -103,9 +103,13 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
     }
     const { canvas } = renderer;
     canvas.setAttribute("role", "img");
-    keys.watchMouse(canvas, browserMenu);
-    pointer = new PointerInput(canvas, screen.width, screen.height);
-    pointer.on("tap", (at) => taps.emit("tap", at));
+    const mouse = (pointer = new PointerInput(canvas, screen.width, screen.height));
+    keys.watchMouse(canvas, browserMenu, (event) => {
+      const at = mouse.placeOf(event);
+      return at !== undefined && world.isTap(at);
+    });
+    // Pressing the button down was a key already, and what that opened is under the mouse by now.
+    pointer.on("tap", (at) => { if (!keys.wasKey) taps.emit("tap", at); });
     pointer.on("point", (at) => taps.emit("point", at));
     canvas.setAttribute("aria-label", label);
     // The canvas has more pixels than it needs, to stay sharp. Its size on the page is the size that was asked for, or less if that doesn't fit. Whatever the page does to that size, the picture keeps its form.

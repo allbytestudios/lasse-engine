@@ -180,3 +180,9 @@ describe("the words on a button", () => {
     expect([shown(), fire.pieces]).toEqual([['button "Fire, worn"'], drawn]);
   });
 });
+
+it("says whether a click is for something on the screen, and not for a key", async () => {
+  const { world } = await open([button("go", { x: -100, width: 40, height: 20 }), { kind: "Grid", name: "field", x: 100, columns: 2, rows: 1, side: 20, choices: [[0, 0]] }]);
+  const { screen: { width, height }, view } = world, at = (x: number, y: number) => world.isTap({ x: width / 2 + (x - view.x) * view.zoom, y: height / 2 + (y - view.y) * view.zoom });
+  expect([at(-100, 0), at(0, 50), at(90, 0), at(110, 0)]).toEqual([true, false, true, false]);
+});
