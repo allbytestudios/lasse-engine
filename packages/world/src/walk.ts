@@ -56,7 +56,7 @@ export class Walk extends Script<Character> {
 
   /**
    * Walks to a place in the world by itself, around what is in the way. The keys don't move it meanwhile. Someone who can't get there stays where they are, and
-   * `then` hears false. Gives a function that cancels it.
+   * `then` hears false. On a board only the board moves it, so there it is over at once, as `replaced`. Gives a function that cancels it.
    */
   to(place: Point, { speed = this.speed, near = 0, through = false, then }: WalkOptions = {}): () => void {
     if (!(speed > 0 && speed < Infinity)) throw new Error(`"${this.node.name}" can't walk with a speed of ${speed}`);
@@ -91,9 +91,9 @@ export class Walk extends Script<Character> {
   }
 
   override update(dt: number): void {
+    // On a board it is the board that moves it, and a fight can show other animations. Whoever is sent somewhere meanwhile stays.
+    if (this.world.standsOn.get(this.node)?.squareOf(this.node)) return this.leave();
     if (this.trip) return this.travel(this.trip, dt);
-    // On a board it is the board that moves it, and a fight can show other animations.
-    if (this.world.standsOn.get(this.node)?.squareOf(this.node)) return;
     if (!this.player) return this.show(false);
     const toward: Point = this.locked ? { x: 0, y: 0 } : heldDirection(this.world.keys);
     this.facing = directionOf(toward) ?? this.facing;

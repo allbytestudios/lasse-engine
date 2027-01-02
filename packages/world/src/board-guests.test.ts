@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Grid, type Square } from "./board";
 import type { NodeFile, ProjectFile } from "./files";
-import { AnimatedSprite, Character } from "./nodes";
+import { AnimatedSprite, Area, Character } from "./nodes";
 import { Play } from "./play";
 import { Script } from "./script";
 import { Walk } from "./walk";
@@ -91,4 +91,29 @@ it("finds the nearest free place in the room", async () => {
   grid.take(fox, [4, 3], { seconds: 0 });
   expect(grid.nearest({ x: at([4, 3]).x, y: at([4, 3]).y - 5 })).toEqual([4, 2]);
   expect([grid.nearest(at([4, 3]), { free: ([column]) => column === 0 }), grid.nearest(at([0, 0]), { free: () => false })]).toEqual([[0, 3], undefined]);
+});
+
+it("keeps someone on the board who is sent somewhere, or who was on the way when it took them", async () => {
+  // Sent off while on the board, such as by a click on the floor.
+  const late = await open(), told: unknown[] = [];
+  late.grid.take(late.fox, [1, 2], { seconds: 0.2 });
+  late.play.wait(0.5);
+  late.walk.to({ x: 300, y: 0 }, { then: (...how) => told.push(how) });
+  late.play.wait(1);
+  expect([where(late.fox.worldPosition), told, late.walk.walking]).toEqual([placeOf(late.grid, [1, 2]), [[false, true]], false]);
+  // Let go, the way is free again.
+  late.grid.leave(late.fox);
+  late.walk.to({ x: 100, y: 60 }, { through: true });
+  late.play.wait(5);
+  expect(where(late.fox.worldPosition)).toEqual([100, 60]);
+
+  // The fight begins where someone walks in, in the middle of a step, and at the end of the way too.
+  for (const [goal, place] of [[300, -60], [-150, -150]] as const) {
+    const { play, root, fox, walk, grid } = await open({}, [{ kind: "Area", name: "trap", x: place, children: [{ kind: "Shape", box: [20, 60] }] }] as unknown as NodeFile[]), heard: unknown[] = [];
+    let taken = 0;
+    root.find("trap", Area).on("enter", (who) => { taken++; grid.take(who as Character, [4, 4], { seconds: 0.3 }); });
+    walk.to({ x: goal, y: 0 }, { through: true, then: (...how) => heard.push(how) });
+    play.wait(4);
+    expect([taken, where(fox.worldPosition), heard.length, walk.walking], String(goal)).toEqual([1, placeOf(grid, [4, 4]), 1, false]);
+  }
 });

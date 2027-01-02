@@ -294,7 +294,7 @@ board.leave(player);                                         // stands where it 
 ```
 
 - It stays the same node in the same place of the tree, with its scripts, children and effects. Furniture is still in front of it or behind it.
-- The player's keys don't move someone on a board, and the way they were on ends, with `then(false, true)`.
+- The player's keys don't move someone on a board, and the way they were on ends, with `then(false, true)`. So does one that they are sent on later with `walk.to`, such as by a click: use `board.walk` there.
 - `Walk` shows each step: `walk-left` and so on, and `stand-left` at the end. `walk.standing = "ready"` makes that `ready-left`. Between steps it changes nothing, so the fight can play what it wants. A script of a game's own hears of steps too, if it has `goes(toward)`, where undefined means standing still.
 - If there is no way back from where a character stands, such as behind a wall, `leave` puts them where they came from. Solids don't stop anyone on a board, because its squares say where one can go.
 - Areas still notice them, but doors and events that begin by walking into something wait for the keys to be the player's.
