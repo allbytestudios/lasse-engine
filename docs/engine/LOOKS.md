@@ -186,6 +186,33 @@ vec4 effect(vec4 color, vec2 at) {
 - With `repeat` it begins again after that distance, as often as it takes to fill the screen. A picture in it may reach one whole repeat to either side.
 - Only the drawing changes. Positions stay as they are, and `lookAt` leaves backdrops out.
 
+### Particles
+
+Many small things that fly for a while, such as sparks, dust, leaves or rain:
+
+```json
+{ "kind": "Particles", "name": "dust", "from": [400, 200], "rate": 12, "life": [3, 5], "ahead": 5, "toward": [1, 0], "spread": 20, "speed": [4, 10], "alphas": [0, 0.5, 0], "colors": ["#fff2c0"] }
+```
+
+| Property | What it is |
+|---|---|
+| `rate` 10, `life` 1 | How many come in a second, and for how many seconds each is there. So about `rate × life` are there at once, and 1000 at most |
+| `from` 0 | Where they come from, around the node: a box `[width, height]`, or the radius of a circle |
+| `toward` [0, -1], `spread` 0 | The direction they set off in, and how many degrees to each side of it. 180 is every way |
+| `speed` 50, `pull` [0, 0] | Distance per second, and what pulls at them: `[0, 200]` lets them fall |
+| `spin` 0 | Degrees per second. They begin at any angle then |
+| `sizes` [1], `alphas` [1], `colors` ["#ffffff"] | From birth to end, evenly spread: `[1, 0]` shrinks to nothing |
+| `sheet`, `cells` [0] | Their picture, chosen from these cells. Without a sheet they are round dots, 8 wide. Put the `feet` of the sheet in the middle |
+| `ahead` 0 | So many seconds are over already at the start, so that the air is full |
+| `active` true | Whether new ones come. Those that fly go on to their end |
+
+- `life`, `speed` and `spin` can have two numbers. Each one gets something between them.
+- **For a hit or an explosion:** `"active": false`, and `node.burst(20)` in a script. `node.on("end", …)` comes when the last one is gone.
+- They only look. Nothing notices them, `look()` doesn't count them one by one, and they have a chance of their own, so a game and its recording go the same way with and without them.
+- They move with their node and are in its place of the drawing order.
+
+The example is the chest at `#room`, when it opens.
+
 ## 4. Changes over time
 
 `this.tween(this.node, { alpha: 0, y: 20 }, 0.5, { curve: "slow-end", then: () => this.node.remove() })` in a script. The curves are `even`, `slow-start`, `slow-end` and `smooth`, which is the default.

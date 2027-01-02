@@ -651,6 +651,26 @@ export class Arrow extends Drawn {
   }
 }
 
+/** A filled form with any number of corners, such as a beam of light or a patch of ground. */
+export class Polygon extends Drawn {
+  static override readonly kind = Kind.Polygon;
+  private ends: readonly Point[] = [];
+  private ink = "#ffffff";
+
+  /** At least three, in order around the form, measured from the node. */
+  get corners(): readonly Point[] { return this.ends; }
+  set corners(value) {
+    if (value.length < 3) throw new Error(`"${this.name}" needs at least three corners, not ${value.length}`);
+    for (const { x, y } of value) if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error(`"${this.name}" can't have a corner at ${x}, ${y}`);
+    this.ends = this.changed(value.map(({ x, y }) => ({ x, y })));
+  }
+  get color(): string { return this.ink; }
+  set color(value) { this.ink = this.paint(value); }
+
+  override get says(): string { return `form with ${this.ends.length} corners`; }
+  protected override make(): Piece[] { return this.ends.length < 3 ? [] : [{ kind: "shape", x: 0, y: 0, color: this.ink, corners: this.ends.flatMap(({ x, y }) => [x, y]) }]; }
+}
+
 /** A ring in equal parts, of which some are filled, such as for how many turns something waits. It fills clockwise from the top. */
 export class Dial extends Drawn {
   static override readonly kind = Kind.Dial;

@@ -1,7 +1,8 @@
 // For looking inside a running scene with a tool: its nodes, their values, and where they are in the picture. A game never needs it.
 import type { Point } from "@lasse-engine/core";
 import { fieldsOf } from "./build";
-import { Arrow, Dial, Grid } from "./board";
+import { Arrow, Dial, Grid, Polygon } from "./board";
+import { Particles } from "./particles";
 import { Bar, Box, Button, Check, Drawn, Slider, Text, type Piece } from "./interface";
 import { pathOf } from "./look";
 import { AnimatedSprite, Area, Backdrop, Camera, Character, Shape, Solid, Sound, Sprite, type AnyNode } from "./nodes";
@@ -41,7 +42,7 @@ export function listNodes(world: World): Listed[] {
   const visit = (node: AnyNode, depth: number, above: boolean) => {
     const visible = above && node.visible && node.alpha > 0, scene = depth === 0 ? undefined : world.sceneOf(node);
     found.push({ id: node.id, depth, name: node.name, kind: node.kind, ...(scene !== undefined && { scene }), visible, scripts: own(node).map((script) => world.scriptName(script)) });
-    for (const child of node.children) visit(child, depth + 1, visible);
+    if (!(node instanceof Particles)) for (const child of node.children) visit(child, depth + 1, visible);
   };
   visit(world.root, 0, true);
   return found;
@@ -63,7 +64,7 @@ const common = ["x", "y", "scale", "turn", "alpha", "visible"];
 const more: [new (...given: never[]) => AnyNode, string][] = [
   [AnimatedSprite, "flipped tint speed | animations animation frame"], [Sprite, "flipped tint | sheet cell"], [Text, "text fontSize color outline outlineColor width | align"],
   [Bar, "value most width height round color background"], [Box, "width height round color background"], [Slider, "text enabled value width height fontSize color background fill | from to step shows"], [Check, "text enabled checked width height color background fill"], [Button, "text enabled fontSize width height color outline outlineColor background | align padding"], [Grid, "columns rows side color background keys | form squares choices"], [Arrow, "width gap color | from to"], [Dial, "parts filled width color background"], [Solid, "active"], [Area, "active"],
-  [Camera, "zoom follow smooth free"], [Sound, "playing volume reach | sound music"], [Backdrop, "| paceX paceY repeatX repeatY"],
+  [Polygon, "color"], [Particles, "active rate spread | ahead sheet count"], [Camera, "zoom follow smooth free"], [Sound, "playing volume reach | sound music"], [Backdrop, "| paceX paceY repeatX repeatY"],
 ];
 
 /** What a node is like now, with the settings of its scripts. */

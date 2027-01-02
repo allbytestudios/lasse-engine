@@ -1,4 +1,4 @@
-import { Script, Sprite, type Character, type Node } from "@lasse-engine/world";
+import { Particles, Script, Sprite, type Character, type Node } from "@lasse-engine/world";
 
 /** Opens once, for someone who stands in front of it and faces it. */
 export class Chest extends Script<Node, { opened: Character }> {
@@ -19,6 +19,7 @@ export class Chest extends Script<Node, { opened: Character }> {
     const glint = this.node.find("picture", Sprite).effect("glint");
     glint.amount = 1;
     this.tween(glint, { amount: 0 }, 0.6, { curve: "slow-end" });
+    this.node.find("sparks", Particles).burst(16);
     this.emit("opened", who);
   }
 

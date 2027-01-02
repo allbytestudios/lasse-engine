@@ -1,4 +1,5 @@
 import { AnimatedSprite, Area, Backdrop, Sprite, type AnyNode } from "./nodes";
+import { Particles } from "./particles";
 import type { World } from "./world";
 
 /** A picture in the room. */
@@ -64,6 +65,8 @@ const round = (value: number) => Math.round(value * 10) / 10 + 0;
 
 /** All nodes. `near` leaves out backdrops, because nobody can go there. */
 function* all(node: AnyNode, path = "", visible = true, near = false): Generator<{ node: AnyNode; path: string; visible: boolean }> {
+  // What flies there is one thing, and not hundreds.
+  if (node instanceof Particles) return;
   for (const child of node.children) {
     if (near && child instanceof Backdrop) continue;
     const here = { node: child, path: path + child.name, visible: visible && child.visible };

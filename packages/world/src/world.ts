@@ -17,6 +17,7 @@ import { CueTrack, readCues, type Cued, type CueHeard } from "./cues";
 import { defaultKeys, usualFor } from "./default-keys";
 import { Script, type AnyScript, type Scripts } from "./script";
 import { Button, covers, Drawn, outOf, within, type Piece, type Placed } from "./interface";
+import { Particles } from "./particles";
 import { Touch, touchFor, type TouchFile } from "./touch";
 import { Fullscreen, Preferences, type Chosen } from "./preferences";
 import { defaultScripts } from "./default-scripts";
@@ -153,6 +154,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   private settings: Record<string, Plain>;
   private readonly cameras = new Set<Camera>();
   private readonly grids = new Set<Grid>();
+  private readonly particles = new Set<Particles>();
   /** Where the mouse counts as being, and the square that is there. */
   private pointer: Point | undefined;
   /** Where it was in the last step, to know that it moved. */
@@ -388,6 +390,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     }
     // A script may remove nodes that come later.
     for (const script of [...this.running]) if (!script.node.removed && (!still || open.some((node) => isIn(script.node, node)))) script.update(dt);
+    for (const one of [...this.particles]) if (!one.removed && (!still || open.some((node) => isIn(one, node)))) one.advance(dt);
     // During a story or a fight this waits, so that nobody is pulled out of it.
     if (this.memory.changed && this.keysOf === "player") {
       this.memory.changed = false;
@@ -729,6 +732,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     if (node instanceof Sprite) this.loseAmounts(node);
     if (node instanceof Camera) this.cameras.delete(node);
     if (node instanceof Grid) this.grids.delete(node);
+    if (node instanceof Particles) this.particles.delete(node);
     for (const grid of this.grids) grid.lost(node);
     this.states.forget(node);
     if (!(node instanceof Character || node instanceof Area)) return;
@@ -745,6 +749,7 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     this.nodes.set(node.id, node);
     if (node instanceof Camera) this.cameras.add(node);
     if (node instanceof Grid) this.grids.add(node);
+    if (node instanceof Particles) this.particles.add(node);
   }
 
   private afterStep(): void {

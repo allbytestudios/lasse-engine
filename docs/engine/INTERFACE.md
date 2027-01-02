@@ -309,12 +309,13 @@ turns.ahead(5);                       // whose turns come then, for showing them
 - `change(who, { every })`, `delay(who, time)`, `first(who)` and `remove(who)`. With `delay(who, time, { ignoresRound: true })` that one turn comes at its time, whatever the round.
 - `save()` gives plain data, and `Turns.from(data)` goes on from it.
 
-Two drawings that also work without a board:
+Three drawings that also work without a board:
 
 | Node | Properties |
 |---|---|
 | `Arrow` | `from`, `to` (places, measured from the node), `width` 4, `gap` 0 (stays free at both ends), `color` |
 | `Dial` | `parts` 4, `filled` 0, `width` 24, `color`, `background`. It fills clockwise from the top |
+| `Polygon` | `corners`, such as `[[0, 0], [40, 0], [20, 30]]`, at least three in order around it, and `color` |
 
 ## For programs and tests
 

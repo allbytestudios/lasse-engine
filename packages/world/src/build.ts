@@ -1,13 +1,14 @@
 // Makes the nodes that a scene file describes.
 import { FileError, list, named, number, object, only, point, text, wholeNumber, yesNo, type NodeFile, type Values } from "./files";
-import { Arrow, Dial, Grid, type Square, type SquareKind } from "./board";
+import { Arrow, Dial, Grid, Polygon, type Square, type SquareKind } from "./board";
+import { Particles, type Range } from "./particles";
 import { Bar, Box, Button, Check, Slider, Text, type Align, type Frame } from "./interface";
 import { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode } from "./nodes";
 import type { AnyScript } from "./script";
 import type { World } from "./world";
 
 /** The kinds a scene file can use. */
-export const kinds = { Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Text, Bar, Box, Button, Slider, Check, Grid, Arrow, Dial };
+export const kinds = { Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Text, Bar, Box, Button, Slider, Check, Grid, Arrow, Dial, Polygon, Particles };
 
 /** Where someone can look up a mistake, and which scenes this one is in. */
 interface Place {
@@ -211,7 +212,24 @@ function setProperties(world: World, node: AnyNode, file: NodeFile, where: strin
     set("parts", number, (value) => (node.parts = value));
     set("filled", number, (value) => (node.filled = value));
   }
-  if (node instanceof Grid || node instanceof Arrow || node instanceof Dial) set("color", text, (value) => (node.color = value));
+  if (node instanceof Particles) {
+    const range = (value: unknown, place: string): Range => (Array.isArray(value) ? [number(value[0], place), number(value[1], place)] : number(value, place));
+    const numbers = (value: unknown, place: string) => (Array.isArray(value) ? value : [value]).map((one) => number(one, place));
+    set("active", yesNo, (value) => (node.active = value));
+    for (const name of ["rate", "ahead", "spread"] as const) set(name, number, (value) => (node[name] = value));
+    for (const name of ["life", "speed", "spin"] as const) set(name, range, (value) => (node[name] = value));
+    for (const name of ["toward", "pull"] as const) set(name, point, (value) => (node[name] = value));
+    for (const name of ["sizes", "alphas"] as const) set(name, numbers, (value) => (node[name] = value));
+    set("colors", names, (value) => (node.colors = value));
+    set("from", (value, place) => (Array.isArray(value) ? { box: point(value, place) } : { circle: number(value, place) }), (value) => (node.from = value));
+    set("cells", (value, place) => list(value, place).map((cell) => wholeNumber(cell, place, 0)), () => {});
+    set("sheet", text, (value) => node.show(value, file.cells as number[] | undefined));
+  }
+  if (node instanceof Polygon) {
+    if (file.corners === undefined && file.scene === undefined) throw new FileError(where, "a Polygon needs its corners, such as [[0, 0], [40, 0], [20, 30]]");
+    set("corners", (value, place) => list(value, place).map((corner) => point(corner, place)), (value) => (node.corners = value));
+  }
+  if (node instanceof Grid || node instanceof Arrow || node instanceof Dial || node instanceof Polygon) set("color", text, (value) => (node.color = value));
   if (node instanceof Grid || node instanceof Dial) set("background", text, (value) => (node.background = value));
   if (node instanceof Arrow || node instanceof Dial) set("width", number, (value) => (node.width = value));
   if (node instanceof Sprite) {
