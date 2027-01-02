@@ -1,5 +1,6 @@
 // What Autoplay remembers of a game while it plays: what it saw and tried, and which door leads where. It learns only from what a player can notice.
-import type { Action, Can, Sight } from "@lasse-engine/interface";
+import type { Action, Can, Entry, Sight } from "@lasse-engine/interface";
+import type { Suspect } from "./suspect";
 
 export const nameOf = ({ thing, does }: Can) => `${thing}, ${does}`;
 /** What can be done now, and can be reached. */
@@ -7,6 +8,10 @@ export const possibleIn = ({ can }: Sight): Can[] => can.filter(({ now, way }) =
 
 /** What to do, and under which name it is remembered. */
 export interface Idea { command: Action; key?: string }
+
+/** So many lines in a row that were all said before. */
+const SAID_BEFORE = 40;
+export const endlessTalk: Suspect = { layer: "game", because: "its conversation begins again by itself", check: "Read it on by hand, with each answer once" };
 
 export class Scout {
   private readonly tries = new Map<string, number>();
@@ -18,6 +23,7 @@ export class Scout {
   private readonly visits = new Map<string, number>();
   private here: string | undefined;
   private clock = 0;
+  private repeated = 0;
   private state: number;
 
   constructor(seed: number) { this.state = seed >>> 0; }
@@ -53,6 +59,17 @@ export class Scout {
       const was = this.offers.get(key);
       this.offers.set(key, { room, why, far: (was?.far ?? true) && one.now === true && why !== undefined });
     }
+  }
+
+  /** Remembers what was said. It gives a sentence about it if a conversation goes round in a circle. */
+  hear(entries: readonly Entry[], { says, state }: Sight): string | undefined {
+    for (const entry of entries) {
+      if (!("happened" in entry) || entry.happened !== "says") continue;
+      this.repeated = this.lines.has(entry.text) ? this.repeated + 1 : 0;
+      this.lines.add(entry.text);
+    }
+    if (state.keys !== "talk") this.repeated = 0;
+    return this.repeated > SAID_BEFORE ? `"${says?.text ?? ""}" and what was said before it come again and again` : undefined;
   }
 
   /** Rooms where something was seen that was never done, and could be. */

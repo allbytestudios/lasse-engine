@@ -1,5 +1,5 @@
 // Whose fault is it? Names the layer where the search should begin, what speaks for it, and how to make sure. See docs/engine/LAYERS.md, section 5.
-import type { Action, Result, Sight } from "@lasse-engine/interface";
+import type { Action, Entry, Result, Sight } from "@lasse-engine/interface";
 
 /**
  * - `data`: what was given to Autoplay for this game, such as its goals.
@@ -45,6 +45,15 @@ export function suspectOf(command: Action, result: Result, { from = "autoplay", 
     case "blocked": return is("nobody", "something came into the way", "If it happens every time, see what stands there");
     default: return is("nobody", about || "something else began first, or it was taken back", "If it happens every time, see what begins there");
   }
+}
+
+/** Whether the game can't go on after an action. `entries` is what happened since, and `sight` what is seen now. */
+export function endOf(command: Action, result: Result, { entries, before, sight }: { entries: readonly Entry[]; before: Sight; sight: Sight }): { what: "error" | "hangs"; about: string; suspect: Suspect } | undefined {
+  const error = entries.find((entry) => "happened" in entry && entry.happened === "error");
+  if (error && "message" in error) return { what: "error", about: error.message, suspect: { layer: "game", because: "its code was running when it stopped", check: "Play the recording again, without Autoplay. If a small scene without this game stops as well, it is the engine" } };
+  // `next` says with `over` whether the conversation is.
+  if (result.over !== false || command.do === "next") return undefined;
+  return { what: "hangs", about: `${command.do} never came to an end`, suspect: sight.state.waitsFor === "story" ? { layer: "game", because: "something that happens by itself never gets to its end", check: "See in `state` and in the log which event began last" } : suspectOf(command, { ok: false, over: false }, { before })! };
 }
 
 /** One line for a report. */

@@ -1,11 +1,11 @@
 // Plays any game without knowing it: does everything that it can find at least once, and says what went wrong on the way.
-import type { Action, Can, Entry, Playable, Result, Sight } from "@lasse-engine/interface";
-import { possibleIn, nameOf, Scout, type Idea } from "./scout";
-import { describeSuspect, suspectOf, type Suspect } from "./suspect";
+import type { Action, Entry, Playable, Result, Sight } from "@lasse-engine/interface";
+import { endlessTalk, possibleIn, nameOf, Scout, type Idea } from "./scout";
+import { describeSuspect, endOf, suspectOf, type Suspect } from "./suspect";
 
 // TODO: playing to win needs work before other games can build on it. Which goals follow each other (such as story, then training, then a boss) and how someone
 // plays (fast, careful, everything) depend on the kind of game. They must come in from outside, as data or from a library of their own, and never become
-// defaults here: another game can't safely follow them. What belongs here is only what holds for every game. See docs/engine/AUTOPLAY.md, "What stays outside".
+// defaults here: another game can't safely follow them. A plan (plan.ts) is a first form for that, and it was only tried with one kind of game so far. What belongs here is only what holds for every game. See docs/engine/AUTOPLAY.md, "What stays outside".
 
 /** What a game wants from whoever plays it. Only the game knows this. */
 export interface Goal {
@@ -67,26 +67,22 @@ export interface Tour {
   findings: Finding[];
 }
 
-/** So many lines in a row that were all said before. */
-const SAID_BEFORE = 40;
 /** So often it waits for a second before it says that nothing can be done. */
 const WAITS = 15;
 /** So often everything in a room was done without getting out. */
 const ROUNDS = 3;
 
 /** Where to look first for what shows in the rooms and not in a single action. */
-const inGame: Record<"error" | "stuck" | "no way out" | "endless talk" | "out of reach", Suspect> = {
-  error: { layer: "game", because: "its code was running when it stopped", check: "Play the recording again, without Autoplay. If a small scene without this game stops as well, it is the engine" },
+const inGame: Record<"stuck" | "no way out" | "out of reach", Suspect> = {
   stuck: { layer: "game", because: "it takes input and offers nothing that can be done", check: "See whether a person finds something to do there. If so, the game doesn't tell of it with `offer`" },
   "no way out": { layer: "game", because: "everything in the room was done, and nothing leads out", check: "See whether a person gets out. If so, the game doesn't tell of that way with `offer`. It can also be meant, such as at the end of a story" },
-  "endless talk": { layer: "game", because: "its conversation begins again by itself", check: "Read it on by hand, with each answer once" },
   "out of reach": { layer: "game", because: "the room has no way to it that was ever open", check: "See whether a person gets there. If so, it is the engine that doesn't find the way" },
 };
 
 export async function explore(game: Playable, { goals = [], most = 1000, patience = 60, seed = 1, stop, onAction }: ExploreOptions = {}): Promise<Tour> {
-  const scout = new Scout(seed), { offers, leads, rooms, lines } = scout;
+  const scout = new Scout(seed), { offers, leads, rooms } = scout;
   const findings: Finding[] = [], reached: Tour["reached"] = [], path: Action[] = [], told = new Set<string>();
-  let sight = await game.look(), last = (await game.since(0)).last, idle = 0, waits = 0, repeated = 0, actions = 0, end: Tour["end"] = "enough";
+  let sight = await game.look(), last = (await game.since(0)).last, idle = 0, waits = 0, actions = 0, end: Tour["end"] = "enough";
   const first = sight.step;
   const find = (what: Finding["what"], about: string, suspect: Suspect, key = about) => {
     if (told.has(`${what} ${key}`)) return;
@@ -130,26 +126,11 @@ export async function explore(game: Playable, { goals = [], most = 1000, patienc
     ({ last } = news);
     sight = await game.look();
 
-    const error = news.entries.find((entry) => "happened" in entry && entry.happened === "error");
-    if (error && "message" in error) {
-      find("error", error.message, inGame.error);
-      end = "the game";
-    } else if (result.over === false && command.do !== "next") {
-      // `next` says with `over` whether the conversation is.
-      const { waitsFor } = sight.state;
-      find("hangs", `${command.do} never came to an end`, waitsFor === "story" ? { layer: "game", because: "something that happens by itself never gets to its end", check: "See in `state` and in the log which event began last" } : suspectOf(command, { ok: false, over: false }, { before: saw })!);
-      end = "the game";
-    }
-    for (const entry of news.entries) {
-      if (!("happened" in entry) || entry.happened !== "says") continue;
-      repeated = lines.has(entry.text) ? repeated + 1 : 0;
-      lines.add(entry.text);
-    }
-    if (sight.state.keys !== "talk") repeated = 0;
-    if (repeated > SAID_BEFORE) {
-      find("endless talk", `"${sight.says?.text ?? ""}" and what was said before it come again and again`, inGame["endless talk"]);
-      end = "the game";
-    }
+    const over = endOf(command, result, { entries: news.entries, before: saw, sight });
+    if (over) find(over.what, over.about, over.suspect);
+    const endless = scout.hear(news.entries, sight);
+    if (endless) find("endless talk", endless, endlessTalk);
+    if (over || endless) end = "the game";
     for (const goal of goals) if (!reached.some((one) => one.goal === goal.name)) try {
       if (goal.reached(sight, news.entries)) reached.push({ goal: goal.name, actions: actions + 1, step: sight.step });
     } catch (error) {
