@@ -20,6 +20,18 @@ console.log(describeTour(tour));
 - It ends when every goal is reached, when nothing new has come for 60 actions (`patience`), or after 1000 actions (`most`). Another `seed` takes other turns. The same one plays the same.
 - **Only the game knows its goals.** They are given along, and each is asked after every action. So no game's rules are in the engine.
 
+### Watching it
+
+`#room/watch` in the playground lets it play the room on the page, with a report at the end. In a game of your own:
+
+```ts
+const player = playOnPage(view); // what showGame gave, from @lasse-engine/interface
+const tour = await explore(player, { stop: () => stopped, onAction: (action) => console.log(action) });
+player.close(); // gives the controls back
+```
+
+`view.loop.speed = 4` makes it quicker. While the page can't be seen, both stand still.
+
 ## What it finds
 
 | `what` | Meaning |
@@ -40,5 +52,5 @@ Each finding has the room, the step and the last eight actions. `game.recording`
 
 - It only finds what the game tells of with `offer`, as buttons, in menus, on boards or in conversations. It doesn't search for places that nobody mentions.
 - It doesn't play well. In a fight it takes each choice in turn, without a plan. Play styles and goals on the way belong to the next step.
-- No adapter for a game on a page or over MCP is there yet. What it needs is `Playable`: `look`, `act` and `since`.
+- There is no adapter for MCP yet. What it needs is `Playable`: `look`, `act` and `since`.
 - How a person presses keys, and how fast, isn't imitated.

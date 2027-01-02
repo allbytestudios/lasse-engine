@@ -17,12 +17,14 @@ export class Door extends Script<Node, { through: string }> {
   private holding = false;
 
   override ready(): void {
-    const entry = this.node.find("entry", Area);
-    entry.on("enter", (who) => {
-      // Someone who starts in the door has to step out of it first.
-      if (this.to === "" || this.holding || !entry.walkedIn(who) || !walkOf(who)) return;
-      this.emit("through", this.to);
-      this.world.go(this.to, { at: this.at, who });
+    // Offered, so that a program that plays knows of it too. Someone who starts in the door has to step out of it first.
+    this.offer({
+      does: this.to === "" ? "go through" : `go to ${this.to}`, by: "enter", area: this.node.find("entry", Area),
+      can: () => (this.to === "" ? "it leads nowhere yet" : !this.holding || "the key from the way here is still held"),
+      then: (who) => {
+        this.emit("through", this.to);
+        this.world.go(this.to, { at: this.at, who });
+      },
     });
     const inside = (name: string): AnyNode | undefined => this.node.children.find((child) => child.name === name);
     const near = inside("near"), picture = inside("picture");

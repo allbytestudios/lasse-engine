@@ -16,6 +16,10 @@ export interface ExploreOptions {
   patience?: number;
   /** Another number takes other turns. The same one plays the same. */
   seed?: number;
+  /** Asked before every action. Once it is true, it ends. */
+  stop?(): boolean;
+  /** Hears of every action before it begins. */
+  onAction?(command: Action): void;
 }
 
 /**
@@ -39,7 +43,7 @@ export interface Finding {
 
 export interface Tour {
   /** Why it ended. */
-  end: "nothing new" | "every goal" | "enough" | "the game";
+  end: "nothing new" | "every goal" | "enough" | "the game" | "stopped";
   actions: number;
   /** Steps of the game. */
   steps: number;
@@ -62,7 +66,7 @@ const ROUNDS = 3;
 
 const nameOf = ({ thing, does }: Can) => `${thing}, ${does}`;
 
-export async function explore(game: Playable, { goals = [], most = 1000, patience = 60, seed = 1 }: ExploreOptions = {}): Promise<Tour> {
+export async function explore(game: Playable, { goals = [], most = 1000, patience = 60, seed = 1, stop, onAction }: ExploreOptions = {}): Promise<Tour> {
   const tries = new Map<string, number>(), offers = new Map<string, { room: string; why: string | undefined; far: boolean }>(), leads = new Map<string, string>(), rooms = new Set<string>(), lines = new Set<string>();
   const findings: Finding[] = [], reached: Tour["reached"] = [], path: Action[] = [], told = new Set<string>();
   let state = seed >>> 0, sight = await game.look(), last = (await game.since(0)).last, idle = 0, waits = 0, repeated = 0, actions = 0, end: Tour["end"] = "enough";
@@ -126,6 +130,7 @@ export async function explore(game: Playable, { goals = [], most = 1000, patienc
   };
 
   for (; actions < most; actions++) {
+    if (stop?.()) { end = "stopped"; break; }
     const before = { room: sight.room, known: offers.size + lines.size + rooms.size, tries: tries.size };
     rooms.add(sight.room);
     if (sight.state.keys === "player") for (const one of sight.can) {
@@ -142,6 +147,7 @@ export async function explore(game: Playable, { goals = [], most = 1000, patienc
     }
     if (next?.key !== undefined) tries.set(next.key, tried(next.key) + 1);
     path.push(command);
+    onAction?.(command);
     const result: Result = await game.act(command), news = await game.since(last);
     ({ last } = news);
     sight = await game.look();
@@ -195,7 +201,7 @@ export async function explore(game: Playable, { goals = [], most = 1000, patienc
 /** The same in sentences. */
 export function describeTour({ end, actions, steps, rooms, done, left, reached, missed, findings }: Tour): string {
   return [
-    `${actions} actions in ${Math.round(steps / 60)} seconds of the game: ${rooms.length} ${rooms.length === 1 ? "room" : "rooms"}, ${done.length} things done. It ended because ${{ "nothing new": "nothing new came any more", "every goal": "every goal was reached", enough: "it had done enough actions", "the game": "it couldn't go on" }[end]}.`,
+    `${actions} actions in ${Math.round(steps / 60)} seconds of the game: ${rooms.length} ${rooms.length === 1 ? "room" : "rooms"}, ${done.length} things done. It ended because ${{ "nothing new": "nothing new came any more", "every goal": "every goal was reached", enough: "it had done enough actions", "the game": "it couldn't go on", stopped: "it was stopped" }[end]}.`,
     ...reached.map(({ goal, actions }) => `Reached after ${actions} actions: ${goal}`), ...missed.map((goal) => `Not reached: ${goal}`),
     ...findings.map(({ what, room, step, about }) => `${what.toUpperCase()} in "${room}", step ${step}: ${about}`),
     ...left.map(({ what, why }) => `Never done: ${what} (${why})`),

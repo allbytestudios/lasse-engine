@@ -2399,6 +2399,40 @@ async function showsTheStart() {
   await page.close();
 }
 
+/** A program that doesn't know the room plays it on the page, and says what it found. */
+async function watchesAProgram() {
+  const { page, errors, shot } = await open({ wasm: true, phone: true });
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto(`${SITE}/#`);
+  await page.getByRole("button", { name: "Watch it play" }).click();
+  const panel = page.locator(".watch"), press = (name) => panel.getByRole("button", { name }).click(), holder = () => page.evaluate(() => window.room.hands.holder);
+  await panel.getByText(/^Goes to/).waitFor();
+  assert.equal(await holder(), "program");
+  const [bar, picture] = [await panel.boundingBox(), await settled(page.locator("#studio canvas"))];
+  assert.ok(picture.y >= bar.y + bar.height - 1 && picture.y + picture.height <= 701, JSON.stringify([bar, picture]));
+  await panel.getByRole("button", { name: "Speed 1×" }).click();
+  assert.equal(await page.evaluate(() => window.room.loop.speed), 2);
+  await shot("watch");
+  await press("Stop");
+  await panel.getByRole("status").getByText("Stopped.").waitFor();
+  assert.equal(await holder(), "person");
+  // The whole tour, quicker than anyone could watch it.
+  await page.reload();
+  await panel.getByText(/^Goes to/).waitFor();
+  await page.evaluate(() => (window.room.loop.speed = 10));
+  await panel.getByRole("status").getByText(/^Done/).waitFor({ timeout: 60_000 });
+  const report = await panel.locator("pre").textContent();
+  console.log(report.split("\n").map((line) => `  ${line}`).join("\n"));
+  assert.match(report, /2 rooms/);
+  assert.equal(await page.evaluate(() => window.room.reports.includes("chest opened")), true);
+  assert.deepEqual([await holder(), await page.evaluate(() => window.room.loop.speed)], ["person", 1]);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await shot("watch-done");
+  await press("Close");
+  assert.deepEqual([await panel.count(), errors], [0, []]);
+  await page.close();
+}
+
 /** The sounds of an animation are placed with sliders, heard at their time, and saved in a file. */
 async function placesSounds() {
   const folder = await mkdtemp(join(tmpdir(), "lasse-sounds-")), file = join(folder, "animations.json"), port = PORT + 4000, relay = `http://127.0.0.1:${port}`;
@@ -2495,7 +2529,7 @@ async function playsByProgram() {
     await page.waitForFunction(() => window.room);
     while (!(await rpc("tools/list")).tools.some(({ name }) => name === "look")) await page.waitForTimeout(50);
     const { can } = await call("look", { ways: true });
-    assert.deepEqual(can.filter(({ way }) => way === true).map(({ does }) => does).sort(), ["open", "talk"]);
+    assert.deepEqual(can.filter(({ way }) => way === true).map(({ does }) => does).sort(), ["go to yard", "open", "talk"]);
     assert.equal((await call("use", { thing: can.find(({ does }) => does === "open").thing })).ok, true);
     assert.equal(await page.evaluate(() => window.room.reports.includes("chest opened")), true);
     assert.equal((await call("use", { thing: can.find(({ does }) => does === "talk").thing })).state.keys, "talk");
@@ -4121,7 +4155,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [followsAFolder, showsTheStart, playsByProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, fillsATurnedPhone, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, keepsAPlace, placesDepth, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, playsWithoutWebgl, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
+  const parts = [followsAFolder, showsTheStart, playsByProgram, watchesAProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, fillsATurnedPhone, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, keepsAPlace, placesDepth, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, playsWithoutWebgl, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

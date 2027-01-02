@@ -1,0 +1,7 @@
+/* Above the game and not over it. The controls of a phone are at the bottom. */
+body:has(> .watch) { display: flex; flex-direction: column; }
+body:has(> .watch) > #studio { flex: 1; min-height: 0; height: auto; }
+.watch { flex: none; max-height: 45%; overflow: auto; background: #10151f; color: #f2f5fb; font: 15px/1.4 system-ui, sans-serif; }
+.watch-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
+.watch-now { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.watch-report { margin: 0; padding: 0 10px 10px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 system-ui, sans-serif; }
