@@ -264,6 +264,10 @@ These only answer a question, and change nothing.
 - Between two ways that cost the same, the one with the smaller sum of `tie` is taken. A step can have one, such as 1 for each turn.
 - `put` and `move` don't look whether a square is free, because some things may share one. `reach` and `way` only give places that are.
 
+### A board in a room with depth
+
+`"corners": [[-82, -70], [82, -70], [227, 150], [-227, 150]]` lays the board between four points of the picture: the corner of the first square, then along its row, and around. Squares get narrower and shorter far away, and taps, marks, ways and everyone on it follow. It takes the place of `side` and `form`. How large the people on it are is for the `Ground` of the room (`LOOKS.md`).
+
 ### Walking a way
 
 ```ts

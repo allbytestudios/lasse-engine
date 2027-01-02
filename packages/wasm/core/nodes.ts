@@ -47,7 +47,7 @@ export function create(kind: i32): i32 {
   setInt(node, Int.cell, 0);
   setInt(node, Int.kind, kind);
   setInt(node, Int.flags, Flag.visible | Flag.active | Flag.changed);
-  for (let i: i32 = Num.scale; i <= Num.stretchY; i++) if (i != Num.turn) setNum(node, i, 1);
+  for (let i: i32 = Num.scale; i <= Num.depth; i++) if (i != Num.turn) setNum(node, i, 1);
   for (let i: i32 = Num.worldScale; i <= Num.acrossX; i++) if (i != Num.worldTurn) setNum(node, i, 1);
   setNum(node, Num.paceX, 1);
   setNum(node, Num.paceY, 1);
@@ -119,7 +119,7 @@ export function reserve(node: i32, count: i32): i32 {
 /** Works out where a node and everything in it is in the world. */
 export function place(node: i32): void {
   const parent = int(node, Int.parent);
-  let x = num(node, Num.x), y = num(node, Num.y), scale = num(node, Num.scale), turn = num(node, Num.turn), alpha = num(node, Num.alpha);
+  let x = num(node, Num.x), y = num(node, Num.y), scale = num(node, Num.scale) * num(node, Num.depth), turn = num(node, Num.turn) + num(node, Num.lean), alpha = num(node, Num.alpha);
   if (parent >= 0) {
     const acrossX = num(parent, Num.acrossX), acrossY = num(parent, Num.acrossY), px = x;
     x = num(parent, Num.worldX) + px * acrossX - y * acrossY;

@@ -68,7 +68,7 @@ export class Node<Signals extends object = object> extends Emitter<Signals> {
   get worldPosition(): Point {
     let { x, y } = this;
     for (let node = this.above; node; node = node.above) {
-      const at = turned({ x: x * node.scale, y: y * node.scale }, node.turn);
+      const size = node.scale * node.depth, at = turned({ x: x * size, y: y * size }, node.turn + node.leaning);
       x = node.x + at.x;
       y = node.y + at.y;
     }
@@ -82,10 +82,25 @@ export class Node<Signals extends object = object> extends Emitter<Signals> {
   }
 
   /** How many times larger it is than its own size, with the scale of everything it is in. */
-  get worldScale(): number { return this.scale * (this.above?.worldScale ?? 1); }
+  get worldScale(): number { return this.scale * this.depth * (this.above?.worldScale ?? 1); }
 
   /** How far it is turned in the world, in degrees. */
-  get worldTurn(): number { return this.turn + (this.above?.worldTurn ?? 0); }
+  get worldTurn(): number { return this.turn + this.leaning + (this.above?.worldTurn ?? 0); }
+
+  /** Whether it stands on the ground of a room with depth (`Ground`), and so gets smaller far away. Every character does. */
+  get onGround(): boolean { return this.world.standing.has(this); }
+  set onGround(value) {
+    if (value && !this.gone) this.world.standing.add(this);
+    else if (this.world.standing.delete(this)) this.stands(1, 0);
+  }
+  /** How much smaller it looks because of the ground, and how far it leans. `scale` and `turn` are its own. */
+  get depth(): number { return this.number(Num.depth); }
+  get leaning(): number { return this.number(Num.lean); }
+  /** For the world. */
+  stands(depth: number, lean: number): void {
+    this.setNumber(Num.depth, depth);
+    this.setNumber(Num.lean, lean);
+  }
 
   /** What kind of node it is, such as "Sprite". */
   get kind(): string { return Kind[(this.constructor as typeof Node).kind]!; }

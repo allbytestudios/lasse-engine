@@ -213,6 +213,24 @@ Many small things that fly for a while, such as sparks, dust, leaves or rain:
 
 The example is the chest at `#room`, when it opens.
 
+### Rooms with depth
+
+In a picture of a deep hall or a hill, people get smaller and slower the further they go. A `Ground` says how large things are at each place:
+
+```json
+{ "kind": "Ground", "shapes": [[[-320, -90, 0.3], [320, -90, 0.3], [320, 200, 1], [-320, 200, 1]]], "vantage": [0, -400], "lean": 0.3 }
+```
+
+- **Places stay points of the picture.** Walls, areas, ways and the camera know nothing about depth. Only sizes and speeds change.
+- Each shape has three or four corners, `[x, y, size]`. Between them the size changes evenly, which is exact for flat ground. A hill or stairs are several shapes that share corners. Beside all of them, the nearest edge counts.
+- People walk as many times slower as they are smaller. A fourth number at a corner says otherwise: `[0, 0, 0.6, 0.4]`.
+- It counts for every `Character`, and for other nodes with `"onGround": true`, with all that is in them: pictures, feet, reach. Their own `scale` stays free for scripts, and `node.depth` is what the ground makes of it.
+- With `vantage` everyone leans toward that point, and `lean` says how much: 1 is exactly toward it. Never more than 30 degrees.
+- In a script: `world.ground.at(place)` gives `{ size, pace }`. For a program, `look()` has the `size` of everything that the ground makes smaller.
+- A board gets the same depth with `corners`, its four corners in the picture (`INTERFACE.md`).
+
+The example is `board/hall.scene` at `#play`. Not yet: placing the corners in the editor.
+
 ## 4. Changes over time
 
 `this.tween(this.node, { alpha: 0, y: 20 }, 0.5, { curve: "slow-end", then: () => this.node.remove() })` in a script. The curves are `even`, `slow-start`, `slow-end` and `smooth`, which is the default.

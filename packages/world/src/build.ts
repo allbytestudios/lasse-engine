@@ -1,6 +1,7 @@
 // Makes the nodes that a scene file describes.
 import { FileError, list, named, number, object, only, point, text, wholeNumber, yesNo, type NodeFile, type Values } from "./files";
 import { Arrow, Dial, Grid, Polygon, type Square, type SquareKind } from "./board";
+import { Ground, type GroundCorner } from "./ground";
 import { Particles, type Range } from "./particles";
 import { Bar, Box, Button, Check, Slider, Text, type Align, type Frame } from "./interface";
 import { AnimatedSprite, Area, Backdrop, Camera, Character, Node, Shape, Solid, Sound, Sprite, type AnyNode } from "./nodes";
@@ -8,7 +9,7 @@ import type { AnyScript } from "./script";
 import type { World } from "./world";
 
 /** The kinds a scene file can use. */
-export const kinds = { Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Text, Bar, Box, Button, Slider, Check, Grid, Arrow, Dial, Polygon, Particles };
+export const kinds = { Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Ground, Text, Bar, Box, Button, Slider, Check, Grid, Arrow, Dial, Polygon, Particles };
 
 /** Where someone can look up a mistake, and which scenes this one is in. */
 interface Place {
@@ -198,6 +199,7 @@ function setProperties(world: World, node: AnyNode, file: NodeFile, where: strin
     set("side", number, (value) => (node.side = value));
     set("form", text, (value) => (node.form = value as Grid["form"]));
     set("cell", point, ({ x, y }) => (node.cell = [x, y]));
+    set("corners", (value, place) => list(value, place).map((corner) => point(corner, place)), (value) => (node.corners = value));
     set("kinds", squareKinds, (value) => (node.kinds = value));
     set("squares", names, (value) => (node.squares = value));
     set("keys", yesNo, (value) => (node.keys = value));
@@ -211,6 +213,17 @@ function setProperties(world: World, node: AnyNode, file: NodeFile, where: strin
   if (node instanceof Dial) {
     set("parts", number, (value) => (node.parts = value));
     set("filled", number, (value) => (node.filled = value));
+  }
+  set("onGround", yesNo, (value) => (node.onGround = value));
+  if (node instanceof Ground) {
+    const corner = (value: unknown, place: string): GroundCorner => {
+      const [x, y, size, pace, ...more] = list(value, place).map((one) => number(one, place));
+      if (size === undefined || more.length > 0) throw new FileError(place, "a corner of the ground is [x, y, size], or [x, y, size, pace]");
+      return { x: x!, y: y!, size, ...(pace !== undefined && { pace }) };
+    };
+    set("shapes", (value, place) => list(value, place).map((piece) => list(piece, place).map((one) => corner(one, place))), (value) => (node.shapes = value));
+    set("vantage", point, (value) => (node.vantage = value));
+    set("lean", number, (value) => (node.lean = value));
   }
   if (node instanceof Particles) {
     const range = (value: unknown, place: string): Range => (Array.isArray(value) ? [number(value[0], place), number(value[1], place)] : number(value, place));

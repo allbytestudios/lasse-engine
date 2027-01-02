@@ -84,6 +84,8 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
   private unit = 48;
   /** How wide and high the drawing of a square is, on a board of diamonds. */
   private diamond: Size | undefined;
+  /** For a board whose corners are given: how places on it, where the whole is 1 by 1, go to the picture and back. */
+  private tilted: { corners: readonly Point[]; there: Lens; back: Lens } | undefined;
   /** The signs of all squares, for a board that isn't simply full. */
   private ground: string[][] | undefined;
   private sorts: Readonly<Record<string, SquareKind>> = {};
@@ -116,6 +118,21 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
   set form(value) {
     if (value !== "square" && value !== "diamond") throw new Error(`the form of "${this.name}" can be "square" or "diamond", not "${String(value)}"`);
     if (value !== this.form) this.diamond = value === "diamond" ? [this.unit, this.unit / 2] : undefined;
+    this.fit();
+  }
+  /**
+   * Where the four corners of the board are in the picture, measured from the node, for a room with depth: the corner of the first square, then on along its row, and around. The squares get narrower and shorter as they should.
+   * It takes the place of `side` and `form`. Undefined is a board without it.
+   */
+  get corners(): readonly Point[] | undefined { return this.tilted?.corners; }
+  set corners(value) {
+    if (value) {
+      const turn = value.map((at, i) => { const next = value[(i + 1) % 4]!, after = value[(i + 2) % 4]!; return (next.x - at.x) * (after.y - next.y) - (next.y - at.y) * (after.x - next.x); });
+      if (value.length !== 4 || !(turn.every((one) => one > 1e-6) || turn.every((one) => one < -1e-6))) throw new Error(`"${this.name}" needs four corners in order around it, with none of them pointing inward`);
+      const there = lensTo(value);
+      this.tilted = { corners: value.map(({ x, y }) => ({ x, y })), there, back: backOf(there) };
+    } else this.tilted = undefined;
+    this.changed(undefined);
     this.fit();
   }
   /** How wide and high a square is drawn. */
@@ -186,12 +203,14 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
     return this.middleOf(square, [1, 1]);
   }
   private middleOf([column, row]: Square, [columns, rows]: Size): Point {
-    const right = column + (columns - this.wide) / 2, down = row + (rows - this.high) / 2, { unit, diamond } = this;
+    const right = column + (columns - this.wide) / 2, down = row + (rows - this.high) / 2, { unit, diamond, tilted } = this;
+    if (tilted) return through(tilted.there, right / this.wide + 0.5, down / this.high + 0.5);
     return diamond ? { x: ((right - down) * diamond[0]) / 2, y: ((right + down) * diamond[1]) / 2 } : { x: right * unit, y: down * unit };
   }
   /** The square at a place, measured from the middle of the board. Undefined beside the board. */
   squareAt({ x, y }: Point): Square | undefined {
-    const { unit, diamond } = this, [right, down] = diamond ? [y / diamond[1] + x / diamond[0], y / diamond[1] - x / diamond[0]] : [x / unit, y / unit];
+    const { unit, diamond, tilted } = this, flat = tilted && through(tilted.back, x, y);
+    const [right, down] = flat ? [(flat.x - 0.5) * this.wide, (flat.y - 0.5) * this.high] : diamond ? [y / diamond[1] + x / diamond[0], y / diamond[1] - x / diamond[0]] : [x / unit, y / unit];
     const square: Square = [Math.floor(right + this.wide / 2), Math.floor(down + this.high / 2)];
     return this.has(square) ? square : undefined;
   }
@@ -511,11 +530,11 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
   override get says(): string { return `grid ${this.wide} by ${this.high}${this.ground ? `, squares ${JSON.stringify(this.squares)}` : ""}${this.marked.size === 0 ? "" : `, marks ${JSON.stringify([...this.marked])}`}${this.cursor ? `, chosen ${this.cursor.join()}` : ""}`; }
 
   protected override make(): Piece[] {
-    const { wide, high, diamond, ground, paints: { line, back } } = this, side = this.flat, width = wide * side, height = high * side, [across, down] = this.cell;
-    // Everything flat is worked out on squares. For a board of diamonds it is laid down afterwards, and its lines stay as wide as they are.
-    const lay = (x: number, y: number) => [((x - y) / side) * (across / 2), ((x + y) / side) * (down / 2)];
+    const { wide, high, diamond, tilted, ground, paints: { line, back } } = this, side = this.flat, width = wide * side, height = high * side, [across, down] = this.cell;
+    // Everything flat is worked out on squares. For a board of diamonds or one with corners it is laid down afterwards. Lines of diamonds stay as wide as they are, and those with depth get thinner far away.
+    const lay = (x: number, y: number) => tilted ? Object.values(through(tilted.there, x / width + 0.5, y / height + 0.5)) : [((x - y) / side) * (across / 2), ((x + y) / side) * (down / 2)];
     const box = (x: number, y: number, width: number, height: number, color: string, edge?: string): Piece[] => {
-      if (!diamond) return [{ kind: "box", x, y, width, height, color, round: 0, ...(edge !== undefined && { edge }) }];
+      if (!diamond && !tilted) return [{ kind: "box", x, y, width, height, color, round: 0, ...(edge !== undefined && { edge }) }];
       const right = width / 2, low = height / 2, part = (left: number, top: number, right: number, low: number, color: string): Piece =>
         ({ kind: "shape", x: 0, y: 0, color, corners: [lay(x + left, y + top), lay(x + right, y + top), lay(x + right, y + low), lay(x + left, y + low)].flat() });
       return [
@@ -534,7 +553,7 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
         edges.push(...this.outline(squares, EDGE * level, (x, y, width, height) => box(x, y, width, height, edge)).flat());
       }
       for (const square of squares) {
-        const { x, y } = this.flatOf(square), place = this.placeOf(square);
+        const { x, y } = this.flatOf(square), place = this.placeOf(square), [across, down] = this.sizeAt(square);
         // The second color covers half of the first one, the third a third of both: each has an equal part.
         if (fill !== undefined) fills.push(...box(x, y, side, side, seen(fill, 1 / (next(filled, square) + 1))));
         if (edge !== undefined && !around) {
@@ -543,7 +562,7 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
         }
         if (picture !== undefined) extras.push({ kind: "frame", ...place, width: Math.min(across, down) / 2, height: Math.min(across, down) / 2, image: picture, over: true });
         if (text !== undefined) {
-          const size = down * 0.22, low = diamond ? down * 0.3 : down / 2; // a diamond is narrow at the bottom
+          const size = down * 0.22, low = diamond || tilted ? down * 0.3 : down / 2; // a diamond is narrow at the bottom
           extras.push({ kind: "words", x: place.x, y: place.y + low - size * (0.8 + 1.15 * next(written, square)), text, size, color, align: "center", width: 0, ...(font !== undefined && { font }) });
         }
       }
@@ -564,7 +583,21 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
   }
 
   /** How far the opposite sides of a square are from each other. */
-  private get flat(): number { return this.diamond ? (this.diamond[0] * this.diamond[1]) / Math.hypot(...this.diamond) : this.unit; }
+  private get flat(): number {
+    const { tilted } = this;
+    if (tilted) {
+      const [a, b, c, d] = tilted.corners as [Point, Point, Point, Point];
+      return Math.sqrt(Math.abs((c.x - a.x) * (d.y - b.y) - (d.x - b.x) * (c.y - a.y)) / 2 / (this.wide * this.high));
+    }
+    return this.diamond ? (this.diamond[0] * this.diamond[1]) / Math.hypot(...this.diamond) : this.unit;
+  }
+  /** How wide and high one square is drawn. Only on a board with corners they differ. */
+  private sizeAt([column, row]: Square): Size {
+    const { tilted } = this;
+    if (!tilted) return this.cell;
+    const all = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([right, down]) => through(tilted.there, (column + right!) / this.wide, (row + down!) / this.high)), xs = all.map(({ x }) => x), ys = all.map(({ y }) => y);
+    return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+  }
   /** The middle of a square as if the board was seen from above. */
   private flatOf([column, row]: Square): Point { return { x: (column + 0.5 - this.wide / 2) * this.flat, y: (row + 0.5 - this.high / 2) * this.flat }; }
 
@@ -605,6 +638,22 @@ export class Grid extends Drawn<{ choose: Square; tap: Square; point: Square | u
     this.can = kept(this.can);
     if (this.cursor && !this.has(this.cursor)) this.cursor = undefined;
   }
+}
+
+/** Three rows of three numbers, which lay something flat into a picture with depth. */
+type Lens = readonly number[];
+function through([a, b, c, d, e, f, g, h, i]: Lens, x: number, y: number): Point {
+  const far = g! * x + h! * y + i!;
+  return { x: (a! * x + b! * y + c!) / far, y: (d! * x + e! * y + f!) / far };
+}
+/** Lays the square from 0, 0 to 1, 1 onto four corners. */
+function lensTo([p, q, r, s]: readonly Point[]): Lens {
+  const x = p!.x - q!.x + r!.x - s!.x, y = p!.y - q!.y + r!.y - s!.y, ax = q!.x - r!.x, ay = q!.y - r!.y, bx = s!.x - r!.x, by = s!.y - r!.y, all = ax * by - bx * ay;
+  const g = (x * by - bx * y) / all, h = (ax * y - x * ay) / all;
+  return [q!.x - p!.x + g * q!.x, s!.x - p!.x + h * s!.x, p!.x, q!.y - p!.y + g * q!.y, s!.y - p!.y + h * s!.y, p!.y, g, h, 1];
+}
+function backOf([a, b, c, d, e, f, g, h, i]: Lens): Lens {
+  return [e! * i! - f! * h!, c! * h! - b! * i!, b! * f! - c! * e!, f! * g! - d! * i!, a! * i! - c! * g!, c! * d! - a! * f!, d! * h! - e! * g!, b! * g! - a! * h!, a! * e! - b! * d!];
 }
 
 /** A color of which only a part can be seen. */

@@ -1,7 +1,7 @@
 // Where everything is in the core's memory. The core and the TypeScript side both use this file, so they can't disagree.
 // Each node is one row in two tables: `Num` has its numbers with decimals and `Int` its whole numbers.
 
-export enum Kind { None, Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Text, Bar, Button, Box, Grid, Arrow, Dial, Polygon, Particles }
+export enum Kind { None, Node, Sprite, AnimatedSprite, Shape, Solid, Character, Area, Camera, Backdrop, Sound, Ground, Text, Bar, Button, Box, Grid, Arrow, Dial, Polygon, Particles }
 
 export enum Num {
   /** Measured from the parent. */
@@ -12,6 +12,8 @@ export enum Num {
   alpha,
   /** A picture's own width and height, on top of the scale. Nothing else is stretched, so a round shape stays round. */
   stretchX, stretchY,
+  /** How much smaller it looks because it is far away, and how far it leans, in degrees. They come from the ground that it stands on. */
+  depth, lean,
   /** Measured in the world. */
   worldX, worldY, worldScale, worldTurn, worldAlpha,
   /** One step to the right inside this node is this far to the right and down in the world. */

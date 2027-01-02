@@ -3,6 +3,8 @@ import { browserKeep, browserStore } from "@lasse-engine/notebook";
 import { Files, Player } from "@lasse-engine/player";
 import { Bench, code, forgetWorkspace, givenIn, mountWorkspace, notebooks, placesIn, readProject, scenes, startAgain } from "@lasse-engine/workspace";
 import bear from "./play/animals/bear.scene?raw";
+import hall from "./play/board/hall.scene?raw";
+import hallScript from "./play/board/hall.ts?raw";
 import jump from "./play/board/jump.scene?raw";
 import jumpScript from "./play/board/jump.ts?raw";
 import march from "./play/board/march.scene?raw";
@@ -19,7 +21,7 @@ import runGame from "./play/run/game.json?raw";
 import runner from "./play/run/runner.ts?raw";
 import rules from "./play/rules.ts?raw";
 
-export const texts: Record<string, string> = { "notes.jnote": notes, "rules.ts": rules, "fight.ts": fight, "duel.scene": duel, "duel.ts": duelScript, "field.scene": field, "animals/bear.scene": bear, "board/jump.scene": jump, "board/jump.ts": jumpScript, "board/march.scene": march, "board/march.ts": marchScript, "run/game.json": runGame, "run/catch.scene": catchScene, "run/runner.ts": runner, "game.json": game };
+export const texts: Record<string, string> = { "notes.jnote": notes, "rules.ts": rules, "fight.ts": fight, "duel.scene": duel, "duel.ts": duelScript, "field.scene": field, "animals/bear.scene": bear, "board/hall.scene": hall, "board/hall.ts": hallScript, "board/jump.scene": jump, "board/jump.ts": jumpScript, "board/march.scene": march, "board/march.ts": marchScript, "run/game.json": runGame, "run/catch.scene": catchScene, "run/runner.ts": runner, "game.json": game };
 
 export async function mountPlay(page: HTMLElement): Promise<{ destroy(): void }> {
   const project = readProject(list), paths = placesIn(project).flatMap(({ file: { path } }) => path ?? []);

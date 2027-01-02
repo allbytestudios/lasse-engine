@@ -11,6 +11,8 @@ export interface Seen {
   /** Where its feet are in the room, rounded. */
   x: number;
   y: number;
+  /** How many times its own size it is drawn, in a room with depth (`Ground`). Without it, nothing makes it smaller there. */
+  size?: number;
   /** Whether its feet are on the screen. A large picture can still be partly there when they aren't. */
   onScreen: boolean;
 }
@@ -37,7 +39,7 @@ export interface Look {
   ready: boolean;
   /** Who the keys belong to now: `player`, `talk`, `story`, `loading`, or something of the game's own, such as `fight`. */
   keys: string;
-  player?: { x: number; y: number };
+  player?: { x: number; y: number; size?: number };
   sees: Seen[];
   /** The conversation that is open. Until it is over, keys only work for it. */
   says?: Says;
@@ -63,6 +65,12 @@ export interface Inside {
 
 const round = (value: number) => Math.round(value * 10) / 10 + 0;
 
+/** How much smaller the ground makes it, or what it is in. */
+function sizeOf(node: AnyNode): { size?: number } {
+  for (let one: AnyNode | undefined = node; one; one = one.parent) if (one.depth !== 1) return { size: Math.round(one.depth * 100) / 100 };
+  return {};
+}
+
 /** All nodes. `near` leaves out backdrops, because nobody can go there. */
 function* all(node: AnyNode, path = "", visible = true, near = false): Generator<{ node: AnyNode; path: string; visible: boolean }> {
   // What flies there is one thing, and not hundreds.
@@ -83,7 +91,7 @@ export function lookAt(world: World): Look {
   const look: Look = { step, time: Math.round(time * 1000) / 1000, room, ready, keys: world.keysOf, sees: [], hears: world.sound.music ? [world.sound.music.sound] : [] };
   if (player) {
     const { x, y } = player.worldPosition;
-    look.player = { x: round(x), y: round(y) };
+    look.player = { x: round(x), y: round(y), ...sizeOf(player) };
   }
   if (!ready) return look;
   const { now } = world.talk;
@@ -100,7 +108,7 @@ export function lookAt(world: World): Look {
     const { x, y } = node.worldPosition;
     const shows = node instanceof AnimatedSprite && node.animation ? node.animation : `${node.sheet} ${node.cell}`;
     const onScreen = Math.abs(x - middle.x) * zoom <= screen.width / 2 && Math.abs(y - middle.y) * zoom <= screen.height / 2;
-    look.sees.push({ node: path, shows, x: round(x), y: round(y), onScreen });
+    look.sees.push({ node: path, shows, x: round(x), y: round(y), ...sizeOf(node), onScreen });
   }
   for (const { node, x, y } of world.interface) {
     const onScreen = Math.abs(x - middle.x) * zoom <= screen.width / 2 && Math.abs(y - middle.y) * zoom <= screen.height / 2;

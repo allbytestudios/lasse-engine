@@ -17,6 +17,7 @@ import { CueTrack, readCues, type Cued, type CueHeard } from "./cues";
 import { defaultKeys, usualFor } from "./default-keys";
 import { Script, type AnyScript, type Scripts } from "./script";
 import { Button, covers, Drawn, outOf, within, type Piece, type Placed } from "./interface";
+import { Ground } from "./ground";
 import { Particles } from "./particles";
 import { Touch, touchFor, type TouchFile } from "./touch";
 import { Fullscreen, Preferences, type Chosen } from "./preferences";
@@ -155,6 +156,9 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   private readonly cameras = new Set<Camera>();
   private readonly grids = new Set<Grid>();
   private readonly particles = new Set<Particles>();
+  private readonly grounds = new Set<Ground>();
+  /** For the nodes: who stands on the ground. */
+  readonly standing = new Set<AnyNode>();
   /** Where the mouse counts as being, and the square that is there. */
   private pointer: Point | undefined;
   /** Where it was in the last step, to know that it moved. */
@@ -733,6 +737,9 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     if (node instanceof Camera) this.cameras.delete(node);
     if (node instanceof Grid) this.grids.delete(node);
     if (node instanceof Particles) this.particles.delete(node);
+    this.standing.delete(node);
+    // Without it, everything has its own size again.
+    if (node instanceof Ground && this.grounds.delete(node)) for (const one of this.standing) one.stands(1, 0);
     for (const grid of this.grids) grid.lost(node);
     this.states.forget(node);
     if (!(node instanceof Character || node instanceof Area)) return;
@@ -750,6 +757,8 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     if (node instanceof Camera) this.cameras.add(node);
     if (node instanceof Grid) this.grids.add(node);
     if (node instanceof Particles) this.particles.add(node);
+    if (node instanceof Ground) this.grounds.add(node);
+    if (node instanceof Character) this.standing.add(node);
   }
 
   private afterStep(): void {
@@ -901,7 +910,25 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   }
 
   /** `going` are nodes in which animations go on, also when nothing else does. */
+  /** The ground of this room, if it has depth. */
+  get ground(): Ground | undefined { return [...this.grounds][0]; }
+  /** How fast someone walks where they stand, where 1 is their own speed. */
+  paceOf(node: AnyNode): number { return this.standing.has(node) ? this.ground?.at(node.worldPosition).pace ?? 1 : 1; }
+  /** Everyone who stands on the ground looks as large as that says. What is in them comes along. */
+  private settle(): void {
+    const { ground, standing } = this;
+    if (!ground) return;
+    for (const node of standing) {
+      let above = node.parent;
+      while (above && !standing.has(above)) above = above.parent;
+      if (above) continue;
+      const at = node.worldPosition;
+      node.stands(ground.at(at).size, ground.leanAt(at));
+    }
+  }
+
   private finish(dt: number, going: readonly AnyNode[] = []): void {
+    this.settle();
     const playing = [...this.cued].filter(([sprite]) => sprite.playing);
     this.core.finish(this.root.id, dt);
     if (going.length > 0) for (const node of this.nodes.values()) if (node instanceof AnimatedSprite && going.some((menu) => isIn(node, menu))) this.core.animateOne(node.id, this.seconds);

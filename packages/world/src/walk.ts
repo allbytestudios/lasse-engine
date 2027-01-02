@@ -97,7 +97,7 @@ export class Walk extends Script<Character> {
     if (!this.player) return this.show(false);
     const toward: Point = this.locked ? { x: 0, y: 0 } : heldDirection(this.world.keys);
     this.facing = directionOf(toward) ?? this.facing;
-    const faster = this.run !== 1 && this.world.keys.isDown("run") ? this.run : 1, speed = this.speed * faster;
+    const faster = this.run !== 1 && this.world.keys.isDown("run") ? this.run : 1, speed = this.speed * faster * this.world.paceOf(this.node);
     // Walking diagonally isn't faster.
     const distance = (speed * dt) / (Math.hypot(toward.x, toward.y) || 1);
     const moved = this.node.move(toward.x * distance, toward.y * distance);
@@ -109,7 +109,7 @@ export class Walk extends Script<Character> {
   }
 
   private travel(trip: Trip, dt: number): void {
-    const { path, speed, through } = trip, whole = speed * dt;
+    const { path, through } = trip, whole = trip.speed * this.world.paceOf(this.node) * dt;
     let left = whole, came = 0;
     while (left > 1e-9 && path.length > 0) {
       const from = this.node.worldPosition, goal = path[0]!, x = goal.x - from.x, y = goal.y - from.y, far = Math.hypot(x, y);

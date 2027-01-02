@@ -8,6 +8,7 @@ interface Card { title: string; about: string; to: string; button: string; icon:
 const games: Card[] = [
   { title: "Catch", about: "Run and jump with a fox. Made for two thumbs on a phone, and for keys.", to: "try/run/catch.scene", button: "Play Catch", icon: Gamepad2 },
   { title: "The room", about: "Walk around, open the chest, talk to someone and go out into the yard.", to: "room", button: "Play The room", icon: Gamepad2 },
+  { title: "Hall", about: "A hall with depth: whoever goes to the back gets smaller, and so do the squares.", to: "try/board/hall.scene", button: "Open the hall", icon: Gamepad2 },
   { title: "Jump", about: "A fox that jumps like the knight in chess has to get to the bear.", to: "try/board/jump.scene", button: "Play Jump", icon: Gamepad2 },
   { title: "March", about: "A board with turns, ways and things to go around.", to: "try/board/march.scene", button: "Play March", icon: Gamepad2 },
   { title: "Duel", about: "A short fight against a bear.", to: "try/duel.scene", button: "Play Duel", icon: Gamepad2 },

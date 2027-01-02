@@ -1,0 +1,19 @@
+{
+  "scripts": { "Hall": {} },
+  "sorted": true,
+  "children": [
+    {"kind": "Polygon", "name": "wall", "y": -400, "corners": [[-320, 200], [320, 200], [320, 310], [-320, 310]], "color": "#4b3f46"},
+    {"kind": "Polygon", "name": "floor", "y": -399, "corners": [[-82, 309], [82, 309], [320, 599], [-320, 599]], "color": "#6e5c50"},
+    {"kind": "Ground", "name": "ground", "shapes": [[[-320, -90, 0.286], [320, -90, 0.286], [320, 200, 1.082], [-320, 200, 1.082]]], "vantage": [0, -400], "lean": 0.3},
+    {"kind": "Grid", "name": "board", "columns": 6, "rows": 7, "corners": [[-82, -70], [82, -70], [227, 150], [-227, 150]], "sorted": true, "background": "#00000000", "color": "#ffffff40", "children": [
+      {"name": "fox", "square": [2, 6], "onGround": true, "children": [{"kind": "Sprite", "name": "picture", "sheet": "fox", "scale": 1.3}]},
+      {"name": "bear", "square": [3, 1], "onGround": true, "children": [{"kind": "Sprite", "name": "picture", "sheet": "bear", "scale": 0.9}]}
+    ] },
+    {"name": "left-1", "x": -105, "y": -60, "onGround": true, "children": [{"kind": "Polygon", "corners": [[-22, 0], [22, 0], [18, -170], [-18, -170]], "color": "#8d7f72"}, {"kind": "Polygon", "corners": [[-26, 4], [26, 4], [26, -10], [-26, -10]], "color": "#a89988"}]},
+    {"name": "right-1", "x": 105, "y": -60, "onGround": true, "children": [{"kind": "Polygon", "corners": [[-22, 0], [22, 0], [18, -170], [-18, -170]], "color": "#8d7f72"}, {"kind": "Polygon", "corners": [[-26, 4], [26, 4], [26, -10], [-26, -10]], "color": "#a89988"}]},
+    {"name": "left-2", "x": -168, "y": 20, "onGround": true, "children": [{"kind": "Polygon", "corners": [[-22, 0], [22, 0], [18, -170], [-18, -170]], "color": "#8d7f72"}, {"kind": "Polygon", "corners": [[-26, 4], [26, 4], [26, -10], [-26, -10]], "color": "#a89988"}]},
+    {"name": "right-2", "x": 168, "y": 20, "onGround": true, "children": [{"kind": "Polygon", "corners": [[-22, 0], [22, 0], [18, -170], [-18, -170]], "color": "#8d7f72"}, {"kind": "Polygon", "corners": [[-26, 4], [26, 4], [26, -10], [-26, -10]], "color": "#a89988"}]},
+    {"name": "left-3", "x": -246, "y": 120, "onGround": true, "children": [{"kind": "Polygon", "corners": [[-22, 0], [22, 0], [18, -170], [-18, -170]], "color": "#8d7f72"}, {"kind": "Polygon", "corners": [[-26, 4], [26, 4], [26, -10], [-26, -10]], "color": "#a89988"}]},
+    {"name": "right-3", "x": 246, "y": 120, "onGround": true, "children": [{"kind": "Polygon", "corners": [[-22, 0], [22, 0], [18, -170], [-18, -170]], "color": "#8d7f72"}, {"kind": "Polygon", "corners": [[-26, 4], [26, 4], [26, -10], [-26, -10]], "color": "#a89988"}]}
+  ]
+}
