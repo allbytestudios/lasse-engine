@@ -23,6 +23,7 @@ let shown: { destroy(): void } | undefined;
 async function show(): Promise<void> {
   shown?.destroy();
   shown = undefined;
+  page.replaceChildren();
   const name = decodeURIComponent(location.hash.slice(1));
   if (name.startsWith("lesson/")) {
     const [, id = "", step] = name.split("/");
@@ -39,6 +40,9 @@ async function show(): Promise<void> {
   else shown = mountStart(page);
 }
 
-addEventListener("hashchange", show);
-void show();
+/** One after the other. Otherwise two that open slowly would both end up on the page. */
+let turn = Promise.resolve();
+const next = () => void (turn = turn.then(show).catch((error: unknown) => console.error(error)));
+addEventListener("hashchange", next);
+next();
 followVersion(() => location.hash.length < 2);

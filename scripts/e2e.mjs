@@ -2278,6 +2278,11 @@ async function showsTheStart() {
     await page.getByRole("button", { name: "All games" }).click();
     await start.waitFor();
   }
+  // Going on before a page is there leaves nothing of it behind.
+  await page.evaluate(() => { for (const name of ["try/duel.scene", "room", "", "room"]) location.hash = name; });
+  await page.locator("#studio canvas").first().waitFor();
+  await page.waitForTimeout(1500);
+  assert.deepEqual([await page.locator("#studio canvas").count(), await page.locator(".try-bar").count()], [1, 0]);
   await page.goto(`${SITE}/#try/nothing.scene`);
   await page.getByText("There is no game at nothing.scene.").waitFor();
   await page.setViewportSize({ width: 1280, height: 800 });
