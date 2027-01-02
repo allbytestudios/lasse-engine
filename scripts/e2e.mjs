@@ -2151,6 +2151,7 @@ async function playsWithThumbs() {
   await page.evaluate(() => { window.room.world.touch.swapped = false; });
   await page.setViewportSize({ width: 740, height: 360 });
   const sideways = [await settled(picture), await settled(stick), await settled(use)];
+  assert.ok(!overlap(sideways[0], sideways[1]) && !overlap(sideways[0], sideways[2]), `beside the picture: ${JSON.stringify(sideways)}`);
   assert.ok(Math.abs(sideways[0].height - 360) < 2 && sideways[1].x < 40 && sideways[2].x > 550 && !overlap(sideways[1], sideways[2]), `the picture has the whole height, with the thumbs in the corners: ${JSON.stringify(sideways)}`);
   // The bar of the browser goes with the turn or the next tap, and comes back upright.
   await touch({ 1: [370, 100] });

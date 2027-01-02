@@ -4,8 +4,8 @@ import { Emitter } from "@lasse-engine/core";
 export interface TouchFile {
   /** What one thumb does: two actions beside each other, such as `["left", "right"]`, or four, in the order left, right, up, down. Sliding goes from one to the other. */
   move?: readonly string[];
-  /** For the other thumb. Each holds its action for as long as a finger is on it. */
-  buttons?: readonly { does: string; /** Words in place of the symbol that this place has on a gamepad. */ text?: string; /** Such as `"PadSouth"`. Default is where its action is on a gamepad. */ at?: Spot }[];
+  /** For the other thumb. Each holds its action for as long as a finger is on it. It can have several, such as `["cancel", "run"]`, or `[]`: that one is there, pale, and does nothing yet. */
+  buttons?: readonly { does: string | readonly string[]; /** Words in place of the symbol that this place has on a gamepad. */ text?: string; /** Such as `"PadSouth"`. Default is where its action is on a gamepad. */ at?: Spot }[];
 }
 
 /** For scripts, as `world.touch`: what the controls on a touch screen look like. What they do comes as `keys`, as from a keyboard. */
@@ -59,15 +59,15 @@ export class Touch extends Emitter<{ change: void }> {
 export const spots = ["PadSouth", "PadEast", "PadWest", "PadNorth", "PadR1", "PadL1", "PadR2", "PadL2", "PadStart", "PadSelect"] as const;
 export type Spot = (typeof spots)[number];
 /** The same with nothing left open. */
-export interface Places { move: readonly string[]; buttons: readonly { does: string; text?: string; at: Spot }[] }
+export interface Places { move: readonly string[]; buttons: readonly { does: readonly string[]; text?: string; at: Spot }[] }
 
 /** What a game has if it doesn't say: nothing, unless someone walks in it. A button without a place goes where its action is on a gamepad, or to the first place that is free. */
 export function touchFor(given: TouchFile | false | undefined, actions: readonly string[], walks: boolean, codes: (action: string) => readonly string[] = () => []): Places | undefined {
   if (given === false || (!given && !walks)) return undefined;
-  const has = (action: string) => actions.includes(action), way = ["left", "right", "up", "down"];
-  const { move = [], buttons = [] }: TouchFile = given ?? { move: way.every(has) ? way : [], buttons: [{ does: "use" }, { does: "cancel" }].filter(({ does }) => has(does)) };
+  const all = (does: string | readonly string[]) => (typeof does === "string" ? [does] : does), has = (action: string) => actions.includes(action), way = ["left", "right", "up", "down"];
+  const { move = [], buttons = [] }: TouchFile = given ?? { move: way.every(has) ? way : [], buttons: ["use", "cancel"].filter(has).map((does) => ({ does })) };
   if (![0, 2, 4].includes(move.length)) throw new Error(`touch, move: expected two actions (left, right) or four (left, right, up, down), not ${move.length}`);
-  for (const action of [...move, ...buttons.map(({ does }) => does)]) if (!has(action)) throw new Error(`touch: there is no key for "${action}". There is ${actions.map((known) => `"${known}"`).join(", ")}`);
+  for (const action of [...move, ...buttons.flatMap(({ does }) => all(does))]) if (!has(action)) throw new Error(`touch: there is no key for "${action}". There is ${actions.map((known) => `"${known}"`).join(", ")}`);
   if (buttons.length > spots.length) throw new Error(`touch, buttons: there is only room for ${spots.length}, not ${buttons.length}`);
   const taken = new Set<Spot>();
   for (const { at } of buttons) {
@@ -77,9 +77,9 @@ export function touchFor(given: TouchFile | false | undefined, actions: readonly
     taken.add(at);
   }
   const placed = buttons.map(({ does, text, at }) => {
-    const free = (spot: Spot) => !taken.has(spot), spot = at ?? spots.find((one) => free(one) && codes(does).includes(one)) ?? spots.find(free)!;
+    const free = (spot: Spot) => !taken.has(spot), spot = at ?? spots.find((one) => free(one) && all(does).some((action) => codes(action).includes(one))) ?? spots.find(free)!;
     taken.add(spot);
-    return { does, ...(text !== undefined && { text }), at: spot };
+    return { does: all(does), ...(text !== undefined && { text }), at: spot };
   });
   return move.length + placed.length === 0 ? undefined : { move, buttons: placed };
 }
@@ -105,19 +105,27 @@ export function buttonAt<Button extends { at: Spot }>(buttons: readonly Button[]
 }
 
 export interface Layout {
-  /** Sideways the picture takes all the room there is, and what the thumbs need lies over its corners, where it can be seen through. Upright it is below the picture. */
+  /** Sideways the picture takes all the room there is, and the places for the thumbs are beside it. Where that is too narrow they lie over its edges, as little as possible, and it can be seen through them. Upright they are below the picture. */
   over: boolean;
   /** The picture. */
   width: number;
   /** The height of what is below the picture. */
   room: number;
-  /** How large the place for each thumb is. */
+  /** How large the place for each thumb is, and how far from the edge of the screen. */
   size: number;
+  from: number;
 }
+/** Smaller than this, a thumb can't find the buttons. */
+const LEAST = 116;
+const GAP = 12;
 
-/** Where the places for the thumbs go. `extra` is the height that buttons above them need. */
-export function layoutFor(width: number, height: number, ratio: number, extra = 0): Layout {
-  if (width > height) return { over: true, width: Math.min(width, height * ratio), room: 0, size: Math.min(Math.max(120, Math.min(height * 0.48, 200)), width * 0.32, height * 0.7) };
+/** Where the places for the thumbs go. `extra` is the height that buttons above them need, and `edge` what the round corners or the camera of a phone take at a side. */
+export function layoutFor(width: number, height: number, ratio: number, extra = 0, edge = 0): Layout {
+  if (width > height) {
+    const picture = Math.min(width, height * ratio), beside = (width - picture) / 2 - edge;
+    const size = Math.min(Math.max(beside - 8, LEAST), Math.max(120, Math.min(height * 0.48, 200)), width * 0.32, height * 0.7);
+    return { over: true, width: picture, room: 0, size, from: edge + Math.max(4, (beside - size) / 2) };
+  }
   const wanted = Math.min(width * 0.44, 200) + extra + 24, room = Math.min(wanted, Math.max(height - width / ratio, height * 0.4));
-  return { over: false, width: Math.min(width, (height - room) * ratio), room, size: room - extra - 24 };
+  return { over: false, width: Math.min(width, (height - room) * ratio), room, size: room - extra - 24, from: GAP + edge };
 }

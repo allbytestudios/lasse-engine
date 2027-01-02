@@ -36,7 +36,7 @@ export class TouchPads {
   /** Those outside the diamond. */
   private readonly small = new Map<HTMLElement, Spot>();
   /** What lights up while its action is held. */
-  private readonly lit = new Map<HTMLElement | SVGElement, string>();
+  private readonly lit = new Map<HTMLElement | SVGElement, readonly string[]>();
   private readonly watch: ResizeObserver;
   /** How the host was. */
   private before: Partial<Record<"position" | "boxSizing" | "paddingBottom", string>> = {};
@@ -59,14 +59,14 @@ export class TouchPads {
     this.over.addEventListener("contextmenu", (event) => event.preventDefault());
 
     const zone = { position: "absolute", touchAction: "none" } as const, { move } = places;
-    const measured = (node: HTMLElement, mean: (x: number, y: number) => string[]) => (event: PointerEvent) => {
+    const measured = (node: HTMLElement, mean: (x: number, y: number) => readonly string[]) => (event: PointerEvent) => {
       const box = node.getBoundingClientRect();
       return mean((event.clientX - box.left) / box.width * 2 - 1, (event.clientY - box.top) / box.height * 2 - 1);
     };
     if (move.length > 0) {
       const arms = (["left", "right", "up", "down"] as const).slice(0, move.length).map((way, i) => {
         const [arm, arrow] = ARMS[way], made = drawn("g", {}, drawn("path", { d: arm, fill: GLASS, stroke: EDGE, "stroke-width": "1.5" }), drawn("path", { d: arrow, fill: "currentColor" }));
-        this.lit.set(made, move[i]!);
+        this.lit.set(made, [move[i]!]);
         return made;
       });
       // With only two ways, their arms are all there is of the cross.
@@ -89,7 +89,7 @@ export class TouchPads {
     if (inDiamond.length > 0) {
       this.pressing = part(zone, ...inDiamond.map(({ does, text, at }) => {
         const button = part({ ...label, position: "absolute", borderRadius: "50%", transform: "translate(-50%, -50%)" }, face(at, text));
-        button.dataset.does = does;
+        button.dataset.does = does.join(" ");
         this.lit.set(button, does);
         this.round.set(button, at);
         return button;
@@ -97,16 +97,16 @@ export class TouchPads {
       // The whole place catches a thumb, which can also slide from one button to another.
       this.follow(this.pressing, "button", measured(this.pressing, (x, y) => {
         const meant = buttonAt(inDiamond, x, y);
-        return meant ? [meant.does] : [];
+        return meant?.does ?? [];
       }));
     }
     for (const { does, text, at } of places.buttons) {
       if (diamond[at]) continue;
       const button = part({ ...label, ...zone, minWidth: "64px", padding: "0 12px", borderRadius: /St|Se/.test(at) ? "999px" : "10px" }, face(at, text));
-      button.dataset.does = does;
+      button.dataset.does = does.join(" ");
       this.lit.set(button, does);
       this.small.set(button, at);
-      this.follow(button, at, () => [does]);
+      this.follow(button, at, () => [...does]);
     }
     for (const one of [this.moving, this.pressing, ...this.small.keys()]) if (one) this.over.append(one);
     host.append(this.over);
@@ -125,8 +125,8 @@ export class TouchPads {
     }
     if (changed || this.late) this.place();
     this.late = false;
-    for (const [node, action] of this.lit) {
-      const held = this.keys.isDown(action), color = held ? HELD : "#ffffff", opacity = held || this.look.isUseful(action) ? "1" : "0.4";
+    for (const [node, actions] of this.lit) {
+      const held = actions.some((action) => this.keys.isDown(action)), color = held ? HELD : "#ffffff", opacity = held || actions.some((action) => this.look.isUseful(action)) ? "1" : "0.4";
       if (node.dataset.now === color + opacity) continue;
       node.dataset.now = color + opacity;
       Object.assign(node.style, { color, opacity });
@@ -141,7 +141,7 @@ export class TouchPads {
     if (this.shown) this.leave();
   }
 
-  private follow(node: HTMLElement, name: string, means: (event: PointerEvent) => string[]): void {
+  private follow(node: HTMLElement, name: string, means: (event: PointerEvent) => readonly string[]): void {
     node.style.pointerEvents = "auto";
     const finger = (event: PointerEvent) => `${name} ${event.pointerId}`;
     node.addEventListener("pointerdown", (event) => {
@@ -166,16 +166,15 @@ export class TouchPads {
     const grows = host.clientHeight < full;
     canvas.style.display = usual;
     const shoulders = [...this.small.values()], rows = shoulders.some((at) => /2$/.test(at)) ? 2 : shoulders.some((at) => /1$/.test(at)) ? 1 : 0, middle = shoulders.some((at) => /^PadS/.test(at));
-    const upper = rows * (SHOULDER + GAP), layout = layoutFor(width, grows ? innerHeight : full, ratio, upper + (middle ? SHOULDER : 0)), { size } = layout;
+    const upper = rows * (SHOULDER + GAP), layout = layoutFor(width, grows ? innerHeight : full, ratio, upper + (middle ? SHOULDER : 0), this.edge()), { size, from: aside } = layout;
     canvas.style.maxWidth = px(layout.width);
     host.style.boxSizing = "border-box";
     if (!layout.over) host.style.paddingBottom = px(layout.room);
-    // Not under the round corners or the camera of a phone.
-    const side = (left: boolean, from: number) => ({ left: left ? `calc(${px(from)} + env(safe-area-inset-left, 0px))` : "auto", right: left ? "auto" : `calc(${px(from)} + env(safe-area-inset-right, 0px))` });
-    const low = (from: number) => `calc(${px(from)} + env(safe-area-inset-bottom, 0px))`, floor = GAP + (middle && !layout.over ? SHOULDER : 0);
+    const side = (left: boolean) => ({ left: left ? px(aside) : "auto", right: left ? "auto" : px(aside) });
+    const low = (from: number) => `calc(${px(from)} + env(safe-area-inset-bottom, 0px))`, floor = layout.over ? Math.max(GAP, innerHeight * 0.08) : GAP + (middle ? SHOULDER : 0);
     const flat = this.moving?.firstElementChild?.getAttribute("viewBox") === "0 25 100 50";
-    if (this.moving) Object.assign(this.moving.style, { width: px(size), height: px(flat ? size / 2 : size), bottom: low(floor + (flat ? size / 4 : 0)), ...side(!swapped, GAP) });
-    if (this.pressing) Object.assign(this.pressing.style, { width: px(size), height: px(size), bottom: low(floor), ...side(swapped, GAP) });
+    if (this.moving) Object.assign(this.moving.style, { width: px(size), height: px(flat ? size / 2 : size), bottom: low(floor + (flat ? size / 4 : 0)), ...side(!swapped) });
+    if (this.pressing) Object.assign(this.pressing.style, { width: px(size), height: px(size), bottom: low(floor), ...side(swapped) });
     for (const [button, at] of this.round) {
       const alone = this.round.size === 1, [x, y] = alone ? [0, 0] : diamond[at]!, wide = size * (alone ? 0.62 : 0.37);
       Object.assign(button.style, { left: `${50 + x * 50}%`, top: `${50 + y * 50}%`, width: px(wide), height: px(wide), fontSize: px(Math.min(17, wide / Math.max(3.2, (button.textContent ?? "").length * 0.68))) });
@@ -185,11 +184,20 @@ export class TouchPads {
       if (shoulder) {
         const from = (Number(shoulder[2]) - 1) * (SHOULDER + GAP);
         // Sideways they are in the upper corners, and upright above the thumbs, with the first ones nearer to them.
-        Object.assign(style, side(shoulder[1] === "L", GAP), layout.over ? { top: `calc(${px(GAP + (rows - 1) * (SHOULDER + GAP) - from)} + env(safe-area-inset-top, 0px))` } : { bottom: low(floor + size + GAP + from) });
+        Object.assign(style, side(shoulder[1] === "L"), layout.over ? { top: `calc(${px(GAP + (rows - 1) * (SHOULDER + GAP) - from)} + env(safe-area-inset-top, 0px))` } : { bottom: low(floor + size + GAP + from) });
       } else Object.assign(style, { bottom: low(6), left: "50%", transform: `translateX(${shoulders.includes("PadStart") && shoulders.includes("PadSelect") ? (at === "PadStart" ? "6px" : "calc(-100% - 6px)") : "-50%"})` });
       Object.assign(button.style, style);
     }
     over.style.display = "block";
+  }
+
+  /** What the round corners or the camera of a phone take at the sides. The same on both, so that the picture stays in the middle. */
+  private edge(): number {
+    const { style } = this.over, before = style.display;
+    Object.assign(style, { display: "block", paddingLeft: "env(safe-area-inset-left, 0px)", paddingRight: "env(safe-area-inset-right, 0px)" });
+    const { paddingLeft, paddingRight } = getComputedStyle(this.over), most = Math.max(parseFloat(paddingLeft) || 0, parseFloat(paddingRight) || 0);
+    style.display = before;
+    return most;
   }
 
   private leave(): void {

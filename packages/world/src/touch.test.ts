@@ -4,7 +4,9 @@ import { buttonAt, layoutFor, meantBy, Touch, touchFor } from "./touch";
 const keys = ["left", "right", "up", "down", "use", "cancel"];
 
 it("gives a game in which someone walks a stick and buttons, and others only what they ask for", () => {
-  expect(touchFor(undefined, keys, true)).toEqual({ move: ["left", "right", "up", "down"], buttons: [{ does: "use", at: "PadSouth" }, { does: "cancel", at: "PadEast" }] });
+  expect(touchFor(undefined, keys, true)).toEqual({ move: ["left", "right", "up", "down"], buttons: [{ does: ["use"], at: "PadSouth" }, { does: ["cancel"], at: "PadEast" }] });
+  expect(touchFor({ buttons: [{ does: ["cancel", "use"] }, { does: [], at: "PadNorth" }] }, keys, false, (action) => (action === "use" ? ["PadSouth"] : []))!.buttons).toEqual([{ does: ["cancel", "use"], at: "PadSouth" }, { does: [], at: "PadNorth" }]);
+  expect(() => touchFor({ buttons: [{ does: ["use", "jump"] }] }, keys, false)).toThrow('there is no key for "jump"');
   expect([touchFor(undefined, keys, false), touchFor(false, keys, true), touchFor({}, keys, true), touchFor(undefined, ["jump"], true)]).toEqual([undefined, undefined, undefined, undefined]);
   expect(touchFor({ move: ["left", "right"] }, keys, false)).toEqual({ move: ["left", "right"], buttons: [] });
   expect(() => touchFor({ buttons: [{ does: "jump" }] }, keys, false)).toThrow('touch: there is no key for "jump". There is "left"');
@@ -32,6 +34,13 @@ it("gives a thumb the nearest button, and none between them", () => {
   const four = (["PadSouth", "PadEast", "PadWest", "PadNorth"] as const).map((at) => ({ at })), meant = (x: number, y: number, of = four) => buttonAt(of, x, y)?.at;
   expect([meant(0, 1), meant(0.9, 0.2), meant(-1, 0), meant(0.1, -0.5), meant(0, 0), meant(0.4, 0.5)]).toEqual(["PadSouth", "PadEast", "PadWest", "PadNorth", undefined, "PadSouth"]);
   expect([meant(0, -0.64, four.slice(0, 2)), meant(0.3, 0.3, four.slice(0, 1))]).toEqual([undefined, "PadSouth"]);
+});
+
+it("keeps the thumbs beside the picture where there is room, and over it as little as possible", () => {
+  const over = (width: number, height: number, ratio: number, edge = 0) => { const { width: picture, size, from } = layoutFor(width, height, ratio, 0, edge); expect(from).toBeGreaterThanOrEqual(edge); return Math.round(from + size - (width - picture) / 2); };
+  expect([over(844, 390, 1.38), over(740, 360, 4 / 3), over(915, 412, 1.38)].every((much) => much <= 0)).toBe(true);
+  // With the camera of a phone, and with a wide picture.
+  expect([over(844, 390, 1.38, 47), over(844, 390, 16 / 9)].every((much) => much > 0 && much < 50)).toBe(true);
 });
 
 it("lays the thumbs over the picture sideways, and below it upright", () => {
