@@ -555,7 +555,8 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
 
   /** For the nodes: the number of a set of effects. */
   effectSet(names: readonly string[]): number {
-    for (const name of names) named(this.effects, name, "effect", "effects");
+    const kinds = names.map((name) => named(this.effects, name, "effect", "effects").kind);
+    for (const kind of ["gusts", "drift"] as const) if (kinds.filter((one) => one === kind).length > 1) throw new Error(`a picture can have only one effect of the kind "${kind}", not ${names.filter((_, i) => kinds[i] === kind).map((name) => `"${name}"`).join(" and ")}`);
     const at = this.effectSets.findIndex((set) => set.length === names.length && set.every((name, i) => name === names[i]));
     return at >= 0 ? at : this.effectSets.push([...names]) - 1;
   }

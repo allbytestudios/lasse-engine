@@ -72,7 +72,39 @@ The project describes an effect, and any number of sprites have it. It only chan
 - It is a lean, and not a bend. All plants are still drawn in one go: 300 of them took about 2 ms for each picture on a processor slowed down to a quarter.
 - A script changes it with `sprite.effects = ["storm"]`.
 - **What the camera can't see isn't drawn** and costs next to nothing, whether it moves or not. While something that sways can be seen, each picture is drawn anew, which uses more battery than a still one.
-- The example is the yard at `#room`. Not yet: light and dark bands over grass, and effects that change colors.
+- The example is the yard at `#room`.
+
+### Effects: light and shadow that go over a picture
+
+`gusts` are the light and dark bands that wind draws over high grass. They are made by the engine and need no picture. `drift` moves one or two pictures over something without end, such as the shadows of clouds.
+
+```json
+"effects": {
+  "wind": { "kind": "gusts", "light": 0.22, "dark": 0.18, "width": 50, "every": 320, "speed": 90, "angle": 12, "color": "#fff2c0", "only": "#5f9050" },
+  "clouds": { "kind": "drift", "darkImage": "clouds", "dark": 0.3, "speed": [20, 5], "size": [800, 600] }
+}
+```
+
+| `gusts` | |
+|---|---|
+| `light`, `dark` | How much lighter (0 to 4) and darker (0 to 1) it gets in the middle of a band. Default 0.25 and 0.2 |
+| `width`, `every` | How wide a band is, and how far it is from one to the next, at least twice the width. Default 80 and 500 |
+| `speed`, `angle` | In the world per second, and the direction in degrees: 0 is to the right, 90 is down. Default 120 and 0 |
+| `rough`, `patchy` | From 0 to 1: how wavy the edges are, and how much of a band is missing here and there. Default 0.5 |
+| `color` | The color of the light. Default white |
+| `only` | Only what has about this color changes. So in one picture of a whole village the grass gets gusts, and the houses don't |
+
+| `drift` | |
+|---|---|
+| `lightImage`, `darkImage` | Images of the project, at least one. The brighter the picture is, the lighter or darker it gets; black does nothing. Its edges should fit together |
+| `light`, `dark` | How much they do. Default 0.2 |
+| `speed` | `[x, y]` in the world per second |
+| `size` | How large the picture is in the world. Default is its own size |
+
+- Both have a `clock`, as `sway` does, and a picture can have one of each kind: `"effects": ["breeze", "wind"]`.
+- They belong to places in the room, so a band goes on from one picture to the next. In a backdrop that moves slower than the room they shift a little when the camera moves.
+- Each picture with one of these is drawn by itself, in the same pass. That is fine for a meadow and for a few dozen pictures, and not meant for hundreds of small ones.
+- Not yet: effects that change colors, such as a flash when someone is hit.
 
 ## 3. Backdrops
 

@@ -1,9 +1,13 @@
-import type { Effect } from "@lasse-engine/render/src/sway";
+import type { Drift, Effect, Gusts } from "@lasse-engine/render/src/gusts";
+import type { Sway } from "@lasse-engine/render/src/sway";
 import { FileError, list, named, number, object, only, text } from "./files";
 
-/** How a picture moves or looks beyond what its node says. It changes nothing else in the game. */
-export type EffectFile = {
-  /** Leans like a plant in the wind: its foot stays, and its top moves. */
+type Clock = {
+  /** `game`, the default, stands still while a menu lets the game stand still. */
+  clock?: "game" | "always";
+};
+/** Leans like a plant in the wind: its foot stays, and its top moves. */
+export type SwayFile = Clock & {
   kind: "sway";
   /** How far the top moves, as a part of its height. With two numbers the wind goes between them. Default `[0.02, 0.08]`. */
   strength?: number | [least: number, most: number];
@@ -15,26 +19,95 @@ export type EffectFile = {
   push?: number;
   /** How fast a stronger wind goes through the room, in the world per second, so that it reaches one plant after the other. Below 0 it goes to the left. With 0, the default, each has its own wind. */
   travel?: number;
-  /** `game`, the default, stands still while a menu lets the game stand still. */
-  clock?: "game" | "always";
 };
+/** Light and dark bands that go over a picture, as when wind goes through high grass. */
+export type GustsFile = Clock & {
+  kind: "gusts";
+  /** How much lighter it gets in the middle of a light band, from 0 to 4. Default 0.25. */
+  light?: number;
+  /** How much darker it gets in the dark band that follows, from 0 to 1. Default 0.2. */
+  dark?: number;
+  /** How wide a band is, in the world. Default 80. */
+  width?: number;
+  /** How far it is from one light band to the next, at least twice the width. Default 500. */
+  every?: number;
+  /** How far they go in a second, in the world. Below 0 they go the other way. Default 120. */
+  speed?: number;
+  /** Which way they go, in degrees: 0, the default, is to the right, and 90 is down. */
+  angle?: number;
+  /** How wavy their edges are, from 0 to 1. Default 0.5. */
+  rough?: number;
+  /** How much of them is missing here and there, from 0 to 1. Default 0.5. */
+  patchy?: number;
+  /** The color of the light. Default "#ffffff". */
+  color?: string;
+  /** Only what has about this color changes, such as the green in a picture of a whole village. */
+  only?: string;
+};
+/** One or two pictures that go over another one without end, such as the shadows of clouds. The brighter they are, the lighter or darker it gets. */
+export type DriftFile = Clock & {
+  kind: "drift";
+  /** Images of the project. At least one. */
+  lightImage?: string;
+  darkImage?: string;
+  /** How much they do, from 0 to 4 and from 0 to 1. Default 0.2. */
+  light?: number;
+  dark?: number;
+  /** How far they go in a second, in the world. */
+  speed: [x: number, y: number];
+  /** How large they are in the world. Default is their own size. */
+  size?: [width: number, height: number];
+};
+/** How a picture moves or looks beyond what its node says. It changes nothing else in the game. */
+export type EffectFile = SwayFile | GustsFile | DriftFile;
 
 /** Reads the effects of a project, with everything filled in. */
 export function readEffects(files: Readonly<Record<string, EffectFile>>): Record<string, Effect> {
   return Object.fromEntries(Object.entries(object(files, "effects")).map(([name, file]) => {
     const where = `effect ${name}`, values = object(file, where);
-    named({ sway: 1 }, text(values.kind, `${where}, kind`), "kind", where);
-    only(values, ["kind", "strength", "interval", "speed", "push", "travel", "clock"], where);
-    const { strength = [0.02, 0.08], interval = 3.5, speed = 0.4, push = 0, travel = 0, clock = "game" } = values;
-    const between = (value: unknown, what: string, least: number, most: number) => {
+    const between = (what: string, usual: number, least: number, most: number, value: unknown = values[what] ?? usual) => {
       const read = number(value, `${where}, ${what}`);
       if (read < least || read > most) throw new FileError(`${where}, ${what}`, `it has to be from ${least} to ${most}, not ${read}`);
       return read;
     };
-    const both = (Array.isArray(strength) ? list(strength, where) : [strength, strength]).map((one) => between(one, "strength", 0, 2)), [least, most] = both as [number, number];
-    if (both.length !== 2 || least > most) throw new FileError(`${where}, strength`, "expected one number, or the least and the most");
-    named({ game: 1, always: 1 }, text(clock, `${where}, clock`), "clock", where);
-    return [name, { kind: "sway", strength: [least, most], interval: between(interval, "interval", 0.05, 600), speed: between(speed, "speed", 0, 20), push: between(push, "push", -1, 1), travel: number(travel, `${where}, travel`), always: clock === "always" }];
+    const any = (what: string, usual: number) => number(values[what] ?? usual, `${where}, ${what}`);
+    const two = (what: string): [number, number] => {
+      const read = list(values[what], `${where}, ${what}`).map((one) => number(one, `${where}, ${what}`));
+      if (read.length !== 2) throw new FileError(`${where}, ${what}`, `expected two numbers, not ${read.length}`);
+      return read as [number, number];
+    };
+    const color = (what: string): [number, number, number] => {
+      const read = text(values[what], `${where}, ${what}`);
+      if (!/^#[\da-f]{6}$/i.test(read)) throw new FileError(`${where}, ${what}`, `it has to be like "#ff8080", not ${JSON.stringify(read)}`);
+      return [1, 3, 5].map((at) => parseInt(read.slice(at, at + 2), 16) / 255) as [number, number, number];
+    };
+    const always = () => named({ game: false, always: true }, text(values.clock ?? "game", `${where}, clock`), "clock", where);
+    const kinds = {
+      sway: (): Sway => {
+        only(values, ["kind", "strength", "interval", "speed", "push", "travel", "clock"], where);
+        const { strength = [0.02, 0.08] } = values;
+        const both = (Array.isArray(strength) ? strength : [strength, strength]).map((one) => between("strength", 0, 0, 2, one)), [least, most] = both as [number, number];
+        if (both.length !== 2 || least > most) throw new FileError(`${where}, strength`, "expected one number, or the least and the most");
+        return { kind: "sway", strength: [least, most], interval: between("interval", 3.5, 0.05, 600), speed: between("speed", 0.4, 0, 20), push: between("push", 0, -1, 1), travel: any("travel", 0), always: always() };
+      },
+      gusts: (): Gusts => {
+        only(values, ["kind", "light", "dark", "width", "every", "speed", "angle", "rough", "patchy", "color", "only", "clock"], where);
+        const width = between("width", 80, 1, 100000), every = any("every", 500);
+        if (every < 2 * width) throw new FileError(`${where}, every`, `it has to be at least twice the width, which is ${2 * width}, not ${every}`);
+        return {
+          kind: "gusts", light: between("light", 0.25, 0, 4), dark: between("dark", 0.2, 0, 1), width, every, speed: any("speed", 120), angle: any("angle", 0), rough: between("rough", 0.5, 0, 1), patchy: between("patchy", 0.5, 0, 1),
+          color: values.color === undefined ? [1, 1, 1] : color("color"), ...(values.only !== undefined && { only: color("only") }), always: always(),
+        };
+      },
+      drift: (): Drift => {
+        only(values, ["kind", "lightImage", "darkImage", "light", "dark", "speed", "size", "clock"], where);
+        const image = (what: "lightImage" | "darkImage") => values[what] !== undefined && { [what]: text(values[what], `${where}, ${what}`) };
+        if (values.lightImage === undefined && values.darkImage === undefined) throw new FileError(where, "it needs a lightImage or a darkImage");
+        const size = values.size === undefined ? undefined : two("size");
+        if (size && Math.min(...size) <= 0) throw new FileError(`${where}, size`, "both have to be above 0");
+        return { kind: "drift", ...image("lightImage"), ...image("darkImage"), light: between("light", 0.2, 0, 4), dark: between("dark", 0.2, 0, 1), speed: two("speed"), ...(size && { size }), always: always() };
+      },
+    };
+    return [name, named(kinds, text(values.kind, `${where}, kind`), "kind", where)()];
   }));
 }
-export const effectNames = (value: unknown, where: string): string[] => list(value, where).map((name) => text(name, where));

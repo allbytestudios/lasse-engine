@@ -2603,16 +2603,17 @@ async function walksInARoom() {
   assert.deepEqual([outside.room, outside.fade], ["yard", 0]);
   assert.ok(Math.abs(outside.player.x) < 1 && outside.player.y < -135, `stands at the house: ${outside.player.x}, ${outside.player.y}`);
   await shot("yard");
-  // The trees move in the wind, and only through it: without it, half a second later everything is the same.
-  const later = (effects) => page.evaluate((effects) => {
+  // The trees move in the wind and gusts go over the grass, and only through their effects: without them, half a second later everything is the same.
+  const later = (trees, grass) => page.evaluate(({ trees, grass }) => {
     const { world, loop, picture } = window.room;
-    for (let i = 1; i <= 6; i++) world.root.find(`things/tree-${i}`).effects = effects;
+    for (let i = 1; i <= 6; i++) world.root.find(`things/tree-${i}`).effects = trees;
+    world.root.find("grass").effects = grass;
     for (let i = 0; i < 40; i++) loop.advance(0.1);
     const first = picture();
     loop.advance(0.5);
     return picture() !== first;
-  }, effects);
-  assert.deepEqual([await later([]), await later(["breeze"])], [false, true]);
+  }, { trees, grass });
+  assert.deepEqual([await later([], []), await later(["breeze"], []), await later([], ["gusts"])], [false, true, true]);
   // The pictures of the room aren't kept, those of the yard are there, and the water can be heard.
   assert.deepEqual(await page.evaluate(() => {
     const { world, audio } = window.room;

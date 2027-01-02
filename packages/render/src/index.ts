@@ -1,10 +1,13 @@
 // Lets PixiJS run without generating code at runtime, so host pages can forbid `unsafe-eval`.
 import "pixi.js/unsafe-eval";
 import { cellBox, cellSize, type Grid } from "@lasse-engine/core";
-import { leanOf, type Effect, type Moment } from "./sway";
+import type { Drift, Effect, Gusts } from "./gusts";
+import { Painted } from "./painted";
+import { leanOf, type Moment } from "./sway";
 import { Application, Container, Graphics, NineSliceSprite, Rectangle, Sprite, Text, Texture } from "pixi.js";
 
-export type { Effect, Moment, Sway } from "./sway";
+export type { Drift, Effect, Gusts } from "./gusts";
+export type { Moment, Sway } from "./sway";
 
 /** Something on screen. `x` and `y` are its center. */
 export interface Drawable {
@@ -115,6 +118,8 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
   });
   const textures = new Map<HTMLCanvasElement, Texture>();
   const cutOut = new Set<Texture>();
+  /** Lets go of what the painted pictures of each layer use. */
+  const closing = new Set<() => void>();
 
   function textureOf(picture: HTMLCanvasElement): Texture {
     let texture = textures.get(picture);
@@ -194,6 +199,14 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
       const drawnPieces = new Map<string, Pieces>();
       // Sprites are used again for whatever is drawn next, so none are made while a game is running.
       const sprites: Sprite[] = [];
+      /** What is drawn instead of a sprite where light goes over it, by row. */
+      const painted = new Map<number, Painted>();
+      const close = () => {
+        for (const one of painted.values()) one.destroy();
+        painted.clear();
+        closing.delete(close);
+      };
+      closing.add(close);
       let before = new Float64Array(), different = true, seen = "";
       /** Which pictures were on the screen, and where the camera looks: its middle, and how far it sees from there. */
       let shownBefore: boolean[] = [], lastMoment = "";
@@ -231,31 +244,44 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
               made.node.alpha = rows[at + 7]!;
             } else if (i < count && !look) onMissing?.(rows[at]!);
             const set = look ? rows[at + 9]! : 0, x = rows[at + 2]!, y = rows[at + 3]!;
-            let lean = 0, most = 0;
+            let lean = 0, most = 0, gusts: Gusts | undefined, drift: Drift | undefined;
             if (set !== 0) for (const effect of effectsOf?.(set) ?? []) {
-              lean += leanOf(effect, x, y, moment);
-              most += effect.strength[1];
+              if (effect.kind === "gusts") gusts = effect;
+              else if (effect.kind === "drift") drift = effect;
+              else {
+                lean += leanOf(effect, x, y, moment);
+                most += effect.strength[1];
+              }
             }
             // What the camera can't see costs nothing more, also when it moves.
             const isHere = look !== undefined && isSeen(look, x, y, rows[at + 4]!, rows[at + 5]!, most);
-            if (sprite.visible !== isHere) sprite.visible = isHere;
+            const isPainted = isHere && (gusts !== undefined || drift !== undefined), isPlain = isHere && !isPainted;
+            if (sprite.visible !== isPlain) sprite.visible = isPlain;
+            let paint = painted.get(i);
+            if (isPainted && !paint) painted.set(i, (paint = new Painted(world, i)));
+            if (paint) paint.node.visible = isPainted;
             shownNow.push(isHere);
             if (!different && i < count && (isHere || shownBefore[i] || rows[at] === -1)) {
-              if (isHere !== (shownBefore[i] ?? false) || (most > 0 && moves)) different = true;
+              if (isHere !== (shownBefore[i] ?? false) || ((most > 0 || isPainted) && moves)) different = true;
               for (let j = at; j < at + ROW && !different; j++) different = before[j] !== rows[j];
             }
             if (!look || !isHere) continue;
             const { cells, detail, anchorX, anchorY } = look;
-            sprite.texture = cells[rows[at + 1]!]!;
-            sprite.anchor.set(anchorX, anchorY);
+            const texture = cells[rows[at + 1]!]!, node = isPainted ? paint!.node : sprite, part = isPainted ? 1 : detail;
+            if (!isPainted) {
+              sprite.texture = texture;
+              sprite.anchor.set(anchorX, anchorY);
+            }
             // What has no feet of its own stands on its lower edge.
             const foot = lean !== 0 && !sheets[rows[at]!]!.feet ? lean * look.height * (1 - anchorY) * Math.abs(rows[at + 5]!) : 0;
-            sprite.position.set(x + foot, y);
-            sprite.skew.x = -Math.atan(lean);
-            sprite.scale.set(rows[at + 4]! / detail, rows[at + 5]! / detail);
-            sprite.angle = rows[at + 6]!;
-            sprite.alpha = rows[at + 7]!;
-            sprite.tint = rows[at + 8]!;
+            node.position.set(x + foot, y);
+            node.skew.x = -Math.atan(lean);
+            node.scale.set(rows[at + 4]! / part, rows[at + 5]! / part);
+            node.angle = rows[at + 6]!;
+            node.alpha = rows[at + 7]!;
+            node.tint = rows[at + 8]!;
+            // It is drawn again until its other pictures are there.
+            if (isPainted && !paint!.paint({ texture, width: look.width, height: look.height, anchorX, anchorY }, gusts, drift, moment, frameOf)) different = true;
           }
           shownBefore = shownNow;
           // A copy, because the same list is filled again for the next picture.
@@ -273,6 +299,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
           looks[sheet] = cellsOf({ ...sheets[sheet]!, picture });
           if (!before) return;
           for (const sprite of sprites) if (before.cells.includes(sprite.texture)) sprite.texture = Texture.EMPTY;
+          for (const paint of painted.values()) paint.letGo(textureOf(before.picture).source);
           for (const cell of before.cells) {
             cutOut.delete(cell);
             cell.destroy();
@@ -292,7 +319,10 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
           world.scale.set(zoom);
           world.position.set(options.width / 2 - x * zoom, options.height / 2 - y * zoom);
         },
-        destroy: () => world.destroy({ children: true }),
+        destroy: () => {
+          close();
+          world.destroy({ children: true });
+        },
       };
     },
 
@@ -306,6 +336,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
 
     render: () => app.render(),
     destroy: () => {
+      for (const close of closing) close();
       app.destroy({ removeView: true }, { children: true });
       for (const texture of cutOut) texture.destroy();
       for (const texture of textures.values()) texture.destroy(true);

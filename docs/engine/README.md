@@ -115,3 +115,4 @@ There is one engine, and the lessons run on it. The owner divided the work on 20
 - Measure before saying that something is faster, and compare the results too, so that a fast but wrong version fails.
 - Keep commands under a minute or two: split tests and run the parts side by side. `scripts/e2e.mjs` takes the parts you need as arguments. It uses port 4173, or the one in `E2E_PORT`, so that two working copies can run it at the same time.
 - `npm run build:core` after a change in `packages/wasm/core/`, and `npm run build` before browser checks. They test what was built last.
+- A game in its own folder that uses this one through Vite may keep an old copy after an update, with errors such as `effectSets[set] undefined`. Delete its `node_modules/.vite` and start Vite again.

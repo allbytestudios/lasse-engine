@@ -144,7 +144,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       }
     };
     let closed = false, leaving = false;
-    await Promise.all([prepare(), ...[...framesIn(world.project.scenes)].map(loadFrame)]);
+    await Promise.all([prepare(), ...[...new Set([...framesIn(world.project.scenes), ...Object.values(world.effects).flatMap((effect) => (effect.kind === "drift" ? [effect.lightImage, effect.darkImage] : [])).filter((image) => image !== undefined)])].map(loadFrame)]);
     world.on("room", () => {
       leaving = false;
       letGo();

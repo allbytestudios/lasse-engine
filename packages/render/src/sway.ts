@@ -14,7 +14,6 @@ export interface Sway {
   /** Whether it goes on while a menu lets the game stand still. */
   always: boolean;
 }
-export type Effect = Sway;
 /** How long it has been going on, in seconds: the game, and everything with what goes on under a menu. */
 export interface Moment { game: number; always: number }
 

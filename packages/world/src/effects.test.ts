@@ -24,6 +24,18 @@ it("says what is wrong with an effect", async () => {
   await wrong(breeze, plant("a", ["rain"])).toThrow('"rain"');
 });
 
+it("reads gusts and pictures that drift", async () => {
+  const start = (effects: Record<string, unknown>, ...names: string[]) => Play.start({ project: project(effects as Record<string, EffectFile>, plant("a", names)), start: "start" });
+  const { world } = await start({ wind: { kind: "gusts", color: "#ff8000", only: "#00ff00" }, clouds: { kind: "drift", darkImage: "clouds", speed: [10, 0], clock: "always" } }, "wind", "clouds");
+  expect(world.effects.wind).toEqual({ kind: "gusts", light: 0.25, dark: 0.2, width: 80, every: 500, speed: 120, angle: 0, rough: 0.5, patchy: 0.5, color: [1, 128 / 255, 0], only: [0, 1, 0], always: false });
+  expect(world.effects.clouds).toEqual({ kind: "drift", darkImage: "clouds", light: 0.2, dark: 0.2, speed: [10, 0], always: true });
+  await expect(start({ wind: { kind: "gusts", width: 100, every: 150 } })).rejects.toThrow("at least twice the width, which is 200, not 150");
+  await expect(start({ wind: { kind: "gusts", only: "green" } })).rejects.toThrow('like "#ff8080", not "green"');
+  await expect(start({ clouds: { kind: "drift", speed: [1, 0] } })).rejects.toThrow("a lightImage or a darkImage");
+  await expect(start({ clouds: { kind: "drift", darkImage: "clouds", speed: [1] } })).rejects.toThrow("expected two numbers, not 1");
+  await expect(start({ one: { kind: "gusts" }, two: { kind: "gusts" } }, "one", "two")).rejects.toThrow('only one effect of the kind "gusts", not "one" and "two"');
+});
+
 it("changes nothing in a recording, so a game with and without effects is the same", async () => {
   const play = await Play.start({ project: project(undefined, plant("a")), start: "start", seed: 1 });
   play.wait(2);

@@ -1,7 +1,7 @@
 {
   "children": [
     { "kind": "Camera", "zoom": 2, "follow": true, "smooth": 5, "limits": [-600, -450, 600, 450] },
-    { "kind": "Sprite", "name": "grass", "sheet": "grass" },
+    { "kind": "Sprite", "name": "grass", "sheet": "grass", "effects": ["gusts"] },
     { "kind": "Solid", "name": "walls", "children": [
       { "kind": "Shape", "outline": [[-600, -430], [600, -430], [600, 450], [-600, 450]] },
       { "kind": "Shape", "outline": [[-150, -250], [150, -250], [150, -150], [-150, -150]] }
