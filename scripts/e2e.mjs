@@ -2716,6 +2716,34 @@ async function walksInARoom() {
     gone.amount = 0;
     return [half !== before, half !== away, away === hidden, look() === before];
   }), [true, true, true, true]);
+  // What is added like light can't be seen when it is black: a picture, one that is painted, and dots of particles.
+  assert.deepEqual(await page.evaluate(() => {
+    const { world, loop, picture } = window.room, tree = world.root.find("things/tree-3"), look = () => (loop.advance(0.02), picture()), results = [];
+    tree.visible = false;
+    const hidden = look();
+    tree.visible = true;
+    for (const more of [[], ["autumn"]]) {
+      const seen = [];
+      for (const effects of [more, [...more, "shine"]]) for (const tint of ["#ffffff", "#000000"]) {
+        Object.assign(tree, { effects, tint });
+        seen.push(look());
+      }
+      results.push([new Set(seen).size, seen.indexOf(hidden)]);
+    }
+    Object.assign(tree, { effects: [], tint: "#ffffff" });
+    const dots = world.add("chest", world.root.find("things")), sparks = dots.find("sparks");
+    dots.find("picture").visible = false;
+    Object.assign(dots, { x: -60, y: -60 });
+    const plain = look();
+    for (const color of ["#000000", "#ffffff"]) {
+      sparks.colors = [color];
+      sparks.burst(5);
+      results.push(look() === plain);
+      loop.advance(0.1); loop.advance(2);
+    }
+    dots.remove();
+    return results;
+  }), [[4, 3], [4, 3], true, false]);
   // An effect that the game has written itself goes on, on one picture and on many, of which one is painted for all.
   assert.deepEqual(await page.evaluate(() => {
     const { world, loop, picture } = window.room, trees = [1, 2, 3, 4, 5, 6].map((i) => world.root.find(`things/tree-${i}`)), results = [];

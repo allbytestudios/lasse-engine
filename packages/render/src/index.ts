@@ -286,6 +286,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
             node.angle = rows[at + 6]!;
             node.alpha = rows[at + 7]!;
           };
+          const blendOf = (worn: readonly Worn[] | undefined) => (worn?.some(({ effect }) => effect.kind === "light") ? "add" : "normal");
           const used = new Map<number, number>(), now = new Set<Pieces>();
           for (const [i, sprite] of sprites.entries()) {
             const at = i * ROW, look = i < count ? looks[rows[at]!] : undefined;
@@ -300,6 +301,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
               made.node.scale.set(rows[at + 5]!);
               made.node.angle = rows[at + 6]!;
               made.node.alpha = rows[at + 7]!;
+              made.node.blendMode = blendOf(rows[at + 9] === 0 ? undefined : effectsOf?.(rows[at + 9]!));
             } else if (i < count && !look) onMissing?.(rows[at]!);
             const set = look ? rows[at + 9]! : 0, x = rows[at + 2]!, y = rows[at + 3]!;
             let lean = 0, most = 0;
@@ -321,6 +323,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
               for (let j = at; j < at + ROW && !different; j++) different = before[j] !== rows[j];
             }
             if (!look || !isHere) continue;
+            sprite.blendMode = blendOf(worn);
             if (isPainted) {
               // Light that goes over a picture depends on its place, so each of those is different.
               const alone = wearing.gusts || wearing.drift || (wearing.own && /\bplace\b/.test(codes[wearing.own.effect.code] ?? "")), key = alone ? `${i}` : `${rows[at]} ${rows[at + 1]} ${Math.abs(rows[at + 4]!)} ${Math.abs(rows[at + 5]!)} ${rows[at + 8]} ${worn!.map(({ effect, amount }) => `${numberOf(effect)}:${amount}`).join(" ")} same`;
@@ -362,6 +365,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
               const { node } = paint;
               sprite.visible = false;
               node.visible = true;
+              node.blendMode = sprite.blendMode;
               node.scale.set(rows[at + 4]!, rows[at + 5]!);
               node.tint = rows[at + 8]!;
               put(node, at, look, lean);

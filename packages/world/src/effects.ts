@@ -1,5 +1,5 @@
 import type { Blades, Drift, Gusts } from "@lasse-engine/render/src/gusts";
-import { hueOf, type Brighten, type Dissolve, type Effect, type Fill, type Own, type Recolor } from "@lasse-engine/render/src/looks";
+import { hueOf, type Brighten, type Dissolve, type Effect, type Fill, type Light, type Own, type Recolor } from "@lasse-engine/render/src/looks";
 import type { Sway } from "@lasse-engine/render/src/sway";
 import { FileError, list, named, number, object, only, text, yesNo } from "./files";
 
@@ -127,7 +127,7 @@ export type OwnFile = Clock & {
   amount?: number;
 };
 /** How a picture moves or looks beyond what its node says. It changes nothing else in the game. */
-export type EffectFile = SwayFile | GustsFile | DriftFile | FillFile | BrightenFile | DissolveFile | RecolorFile | OwnFile;
+export type EffectFile = SwayFile | GustsFile | DriftFile | FillFile | BrightenFile | DissolveFile | RecolorFile | OwnFile | Light;
 
 /** What a picture can have more or less of, and how much it has without being told. */
 const usualAmounts: Partial<Record<Effect["kind"], number>> = { fill: 0, brighten: 0, dissolve: 0, recolor: 1, own: 1 };
@@ -216,6 +216,10 @@ export function readEffects(files: Readonly<Record<string, EffectFile>>): Record
       brighten: (): Brighten => {
         only(values, ["kind", "light"], where);
         return { kind: "brighten", light: between("light", 2, 0, 10) };
+      },
+      light: (): Light => {
+        only(values, ["kind"], where);
+        return { kind: "light" };
       },
       dissolve: (): Dissolve => {
         only(values, ["kind", "shape", "grid", "from", "glow"], where);

@@ -229,8 +229,9 @@ function setProperties(world: World, node: AnyNode, file: NodeFile, where: strin
     const range = (value: unknown, place: string): Range => (Array.isArray(value) ? [number(value[0], place), number(value[1], place)] : number(value, place));
     const numbers = (value: unknown, place: string) => (Array.isArray(value) ? value : [value]).map((one) => number(one, place));
     set("active", yesNo, (value) => (node.active = value));
-    for (const name of ["rate", "ahead", "spread"] as const) set(name, number, (value) => (node[name] = value));
-    for (const name of ["life", "speed", "spin"] as const) set(name, range, (value) => (node[name] = value));
+    set("effects", names, (value) => (node.effects = value));
+    for (const name of ["rate", "ahead", "spread", "shades"] as const) set(name, number, (value) => (node[name] = value));
+    for (const name of ["life", "speed", "spin", "orbit", "slow"] as const) set(name, range, (value) => (node[name] = value));
     for (const name of ["toward", "pull"] as const) set(name, point, (value) => (node[name] = value));
     for (const name of ["sizes", "alphas"] as const) set(name, numbers, (value) => (node[name] = value));
     set("colors", names, (value) => (node.colors = value));

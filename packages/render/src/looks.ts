@@ -32,6 +32,8 @@ export interface Recolor {
   /** Only hues around this one change, in degrees: fully within `width`, and less and less for `soft` more. Gray has no hue, so it takes some saturation. */
   only?: { hue: number; width: number; soft: number; saturation: number };
 }
+/** The picture is added to what is behind it, like light: black can't be seen, and many together get white. */
+export interface Light { kind: "light" }
 /** What a game works out by itself for each point of a picture, in GLSL. */
 export interface Own {
   kind: "own";
@@ -50,7 +52,7 @@ export interface Own {
 }
 /** What a picture can have more or less of, from 0 to 1. */
 export type Measured = Fill | Brighten | Dissolve | Recolor | Own;
-export type Effect = Sway | Gusts | Drift | Measured;
+export type Effect = Sway | Gusts | Drift | Light | Measured;
 /** An effect on one picture. Without an amount of its own it is always there. */
 export interface Worn { effect: Effect; amount: number }
 

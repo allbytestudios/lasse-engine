@@ -159,7 +159,7 @@ export interface PaintLook { texture: Texture; width: number; height: number; an
 export type Wearing = { [Kind in Effect["kind"]]?: { effect: Extract<Effect, { kind: Kind }>; amount: number } };
 /** Leaves out what does nothing now, and what a sprite can do by itself. */
 export function paintOf(worn: readonly Worn[]): Wearing | undefined {
-  const needed = worn.filter(({ effect, amount }) => effect.kind !== "sway" && amount > 0);
+  const needed = worn.filter(({ effect, amount }) => effect.kind !== "sway" && effect.kind !== "light" && amount > 0);
   return needed.length === 0 ? undefined : (Object.fromEntries(needed.map((one) => [one.effect.kind, one])) as Wearing);
 }
 

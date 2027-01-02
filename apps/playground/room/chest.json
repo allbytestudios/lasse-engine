@@ -3,7 +3,7 @@
   "uses": ["chest-open"],
   "children": [
     { "kind": "Sprite", "name": "picture", "sheet": "chest", "effects": ["glint"] },
-    { "kind": "Particles", "name": "sparks", "y": -22, "active": false, "from": [36, 6], "life": [0.5, 1], "speed": [30, 90], "spread": 50, "pull": [0, 120], "sizes": [0.7, 0.2], "alphas": [1, 1, 0], "colors": ["#fff2c0", "#ffb340"] },
+    { "kind": "Particles", "name": "sparks", "y": -22, "active": false, "from": [36, 6], "life": [0.5, 1], "speed": [30, 90], "spread": 50, "pull": [0, 120], "sizes": [0.7, 0.2], "alphas": [1, 1, 0], "colors": ["#fff2c0", "#ffb340"], "shades": 12, "slow": 40, "effects": ["shine"] },
     { "kind": "Solid", "children": [{ "kind": "Shape", "box": [50, 20], "y": -10 }] },
     { "kind": "Area", "name": "reach", "children": [{ "kind": "Shape", "box": [60, 50], "y": 5 }] }
   ]

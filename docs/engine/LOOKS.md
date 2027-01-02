@@ -106,6 +106,10 @@ The project describes an effect, and any number of sprites have it. It only chan
 - They belong to places in the room, so a band goes on from one picture to the next. In a backdrop that moves slower than the room they shift a little when the camera moves.
 - Each picture with one of these is drawn by itself, in the same pass. That is fine for a meadow and for a few dozen pictures, and not meant for hundreds of small ones.
 
+### Effects: pictures of light
+
+`"shine": { "kind": "light" }` adds a picture to what is behind it: glows, flames, magic, a sunbeam. Black can't be seen then, and where several lie over each other it gets white. It has nothing to set; how strong it is follows from the sprite's `alpha` and `tint`. It goes together with the other effects, and particles can have it too.
+
 ### Effects with an amount: flashes, dissolving, other colors
 
 Of these a picture can have more or less, from 0 to 1, and each picture has an amount of its own.
@@ -201,12 +205,16 @@ Many small things that fly for a while, such as sparks, dust, leaves or rain:
 | `toward` [0, -1], `spread` 0 | The direction they set off in, and how many degrees to each side of it. 180 is every way |
 | `speed` 50, `pull` [0, 0] | Distance per second, and what pulls at them: `[0, 200]` lets them fall |
 | `spin` 0 | Degrees per second. They begin at any angle then |
+| `slow` 0 | How much speed they lose in a second, until they stand still |
+| `orbit` 0 | How fast they are carried around the node, in degrees per second. Each keeps its own direction too, so they go in circles: larger ones when they are fast and `orbit` is low. What pulls at them is carried along |
+| `shades` 0 | Each one's hue differs from `colors` by up to so many degrees, to both sides |
+| `effects` | Effects of the project, such as one of the kind `light`, which is the only one that dots know |
 | `sizes` [1], `alphas` [1], `colors` ["#ffffff"] | From birth to end, evenly spread: `[1, 0]` shrinks to nothing |
 | `sheet`, `cells` [0] | Their picture, chosen from these cells. Without a sheet they are round dots, 8 wide. Put the `feet` of the sheet in the middle |
 | `ahead` 0 | So many seconds are over already at the start, so that the air is full |
 | `active` true | Whether new ones come. Those that fly go on to their end |
 
-- `life`, `speed` and `spin` can have two numbers. Each one gets something between them.
+- `life`, `speed`, `spin`, `slow` and `orbit` can have two numbers. Each one gets something between them.
 - **For a hit or an explosion:** `"active": false`, and `node.burst(20)` in a script. `node.on("end", …)` comes when the last one is gone.
 - They only look. Nothing notices them, `look()` doesn't count them one by one, and they have a chance of their own, so a game and its recording go the same way with and without them.
 - They move with their node and are in its place of the drawing order.

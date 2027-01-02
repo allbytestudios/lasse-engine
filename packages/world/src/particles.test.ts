@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import type { NodeFile, ProjectFile } from "./files";
 import { Sprite } from "./nodes";
-import { Particles } from "./particles";
+import { flown, Particles, shaded } from "./particles";
 import { Play } from "./play";
 import { Polygon } from "./board";
 
-const open = async (given: Partial<NodeFile> = {}, more: NodeFile[] = []) => {
-  const project = { sheets: { leaf: { image: "leaf", columns: 3 } }, scenes: { a: { children: [{ kind: "Particles", name: "dust", ...given }, ...more] } } } as unknown as ProjectFile;
+const open = async (given: Partial<NodeFile> = {}, more: NodeFile[] = [], rest: Partial<ProjectFile> = {}) => {
+  const project = { ...rest, sheets: { leaf: { image: "leaf", columns: 3 } }, scenes: { a: { children: [{ kind: "Particles", name: "dust", ...given }, ...more] } } } as unknown as ProjectFile;
   const play = await Play.start({ project, scripts: {}, start: "a", seed: "a" });
   return { play, dust: play.world.root.find("dust", Particles) };
 };
@@ -81,4 +81,38 @@ it("has a filled form with corners", async () => {
   expect(beam.pieces).toEqual([{ kind: "shape", x: 0, y: 0, color: "#ffffff80", corners: [0, 0, 40, 0, 20, 30] }]);
   expect(() => (beam.corners = [{ x: 0, y: 0 }])).toThrow("at least three corners");
   await expect(open({}, [{ kind: "Polygon" } as NodeFile])).rejects.toThrow("a Polygon needs its corners");
+});
+
+it("circles the node, slows down, is pulled, and ends up where small steps would bring it", () => {
+  const start = { x: 5, y: -3, right: 60, down: 20 }, pull = { x: 0, y: 30 };
+  for (const [slow, turn] of [[0, 0], [25, 0], [0, 4], [25, -3]] as const) {
+    let { x, y } = start, gone = 0;
+    const speed = Math.hypot(start.right, start.down), dt = 1e-4;
+    for (let i = 0; i < 30000; i++) {
+      const t = (i + 0.5) * dt, part = Math.max(0, speed - slow * t) / speed, c = Math.cos(turn * t), s = Math.sin(turn * t);
+      // Seen from what turns along, only the directions turn back.
+      const right = start.right * part + pull.x * t, down = start.down * part + pull.y * t;
+      x += (right * c + down * s) * dt;
+      y += (down * c - right * s) * dt;
+      gone += dt;
+    }
+    const c = Math.cos(turn * gone), s = Math.sin(turn * gone), found = flown(start, slow, pull, turn, 3);
+    expect([found.x, found.y]).toEqual([expect.closeTo(x * c - y * s, 2), expect.closeTo(x * s + y * c, 2)]);
+  }
+});
+
+it("gives each one a hue of its own, and wears light", async () => {
+  expect(shaded([255, 0, 0], 120).map(Math.round)).toEqual([0, 255, 0]);
+  expect(shaded([255, 199, 89], 360).map(Math.round)).toEqual([255, 199, 89]);
+  expect(shaded([80, 80, 80], 90)).toEqual([80, 80, 80]);
+  const effects = { glow: { kind: "light" }, hit: { kind: "fill" } } as const;
+  const { dust } = await open({ active: false, colors: ["#ffc759"], shades: 20, effects: ["glow"], sheet: "leaf" }, [], { effects });
+  dust.burst(20);
+  const sprites = dust.children.filter((one) => one instanceof Sprite);
+  expect(new Set(sprites.map(({ tint }) => tint)).size).toBeGreaterThan(5);
+  expect(sprites.every((one) => one.effects[0] === "glow")).toBe(true);
+  dust.effects = [];
+  expect(sprites.every((one) => one.effects.length === 0)).toBe(true);
+  await expect(open({ slow: -1 })).rejects.toThrow("can't have a slow below 0");
+  await expect(open({ effects: ["nothing"] })).rejects.toThrow('"nothing"');
 });
