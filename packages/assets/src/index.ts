@@ -66,12 +66,12 @@ export function urlOf(source: ImageSource): string {
 
 async function decodeImage(name: string, source: ImageSource, scale: number): Promise<HTMLCanvasElement> {
   const image = new Image();
-  image.src = urlOf(source);
-  try {
-    await image.decode();
-  } catch (cause) {
-    throw new Error(`Could not load image "${name}"`, { cause });
-  }
+  // Not `decode`: that only ends once the browser draws the page, so a game behind another window would never start.
+  await new Promise<void>((resolve, reject) => {
+    image.onload = () => resolve();
+    image.onerror = () => reject(new Error(`Could not load image "${name}"`));
+    image.src = urlOf(source);
+  });
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth * scale;
   canvas.height = image.naturalHeight * scale;

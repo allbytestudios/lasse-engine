@@ -2863,6 +2863,8 @@ async function walksInARoom() {
 /** A game as a project: its code and a running scene side by side, and what happens when something is wrong. */
 async function changesAGame() {
   const { page, errors, shot } = await open({ wasm: true });
+  // In a page that the browser isn't drawing, decoding a picture never ends. A scene has to start there all the same.
+  await page.addInitScript(() => { HTMLImageElement.prototype.decode = () => new Promise(() => {}); });
   await page.goto(`${SITE}/#play`);
   const tab = (name) => page.getByRole("tab", { name, exact: true }), panel = (name) => page.getByRole("tabpanel", { name, exact: true });
   const code = (name) => panel(name).locator(".cm-content"), scene = panel("field.scene");
