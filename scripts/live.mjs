@@ -192,8 +192,9 @@ export async function serve(path, port, site) {
       if (headers["sec-fetch-site"] !== "same-origin" || (headers.origin ?? `http://${headers.host}`) !== `http://${headers.host}`) return answer(403, { error: "only for its own page" });
       if (method === "GET") {
         response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
-        // Nothing may change between the two lines.
-        send(response, "all", { title: basename(folder.root), files: Object.fromEntries(folder.files) });
+        // When this program starts again, the page is back within about a second. Browsers wait longer by themselves.
+        // Nothing may change between this and the next line.
+        response.write(`retry: 1000\nevent: all\ndata: ${JSON.stringify({ title: basename(folder.root), files: Object.fromEntries(folder.files) })}\n\n`);
         pages.add(response);
         response.on("close", () => pages.delete(response));
         return;

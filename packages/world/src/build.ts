@@ -79,7 +79,8 @@ export function changeNode(world: World, node: AnyNode, values: Values, where: s
 
 /** What can be set on a scene from outside, and how it is now: the settings of the scripts on its first node. Two scripts with the same one have their name before it, such as `Walk.speed`. */
 export function settingsOf(world: World, top: AnyNode): Map<string, { script: AnyScript; field: string; value: unknown }> {
-  const all = top.scripts.flatMap((script) => fieldsOf(script).map((field) => ({ script, field, value: (script as unknown as Values)[field] })));
+  // The engine has a script of its own there, for events.
+  const all = top.scripts.filter((script) => script !== world.stage).flatMap((script) => fieldsOf(script).map((field) => ({ script, field, value: (script as unknown as Values)[field] })));
   return new Map(all.map((one) => [all.filter(({ field }) => field === one.field).length > 1 ? `${world.scriptName(one.script)}.${one.field}` : one.field, one]));
 }
 
@@ -92,7 +93,19 @@ export function applySettings(world: World, top: AnyNode, settings: Values, wher
   }
 }
 
-export const fieldsOf = (script: AnyScript) => Object.entries(script).filter(([key, value]) => key !== "node" && key !== "world" && (["number", "string", "boolean"].includes(typeof value) || Array.isArray(value))).map(([key]) => key);
+/** The fields of a script that count as settings: numbers, texts, yes or no, and arrays. An array that holds something alive, such as nodes, is the script's own business: no file could have it. */
+export const fieldsOf = (script: AnyScript) => Object.entries(script).filter(([key, value]) => key !== "node" && key !== "world" && (isSimple(value) || (Array.isArray(value) && isData(value)))).map(([key]) => key);
+
+const isSimple = (value: unknown) => ["number", "string", "boolean"].includes(typeof value);
+/** Nothing in a file is nested this deep, but something that holds itself never ends. */
+const DEEPEST = 20;
+function isData(value: unknown, depth = 0): boolean {
+  if (isSimple(value) || value === null || value === undefined) return true;
+  if (typeof value !== "object" || depth > DEEPEST) return false;
+  if (Array.isArray(value)) return value.every((one) => isData(one, depth + 1));
+  const kind: unknown = Object.getPrototypeOf(value);
+  return (kind === Object.prototype || kind === null) && Object.values(value).every((one) => isData(one, depth + 1));
+}
 
 function assign(script: AnyScript, field: string, value: unknown, where: string): void {
   const before = (script as unknown as Values)[field];

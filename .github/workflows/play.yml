@@ -66,8 +66,8 @@ jobs:
           curl -fsS https://play.lasseengine.com/ | cmp - dist/index.html
       - name: Tell the open pages, now that it is there
         run: |
+          # It is never kept anywhere, so it needs no refresh of its own.
           aws s3 cp dist/version.json "s3://$BUCKET/version.json" --only-show-errors --cache-control "no-store"
-          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/version.json" --query Invalidation.Id --output text
       - name: Remove files that nobody has needed for a week
         # A page that is still open may ask for files of its own version. Everything of this version was just written, so it is never that old.
         run: |

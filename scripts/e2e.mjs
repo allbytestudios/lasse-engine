@@ -2216,6 +2216,12 @@ async function followsAFolder() {
     await page.getByText("The scene before it is still there.", { exact: false }).waitFor();
     await writeFile(script, good.replace("most = 16;", "most = 7;"));
     await about(7);
+    // A script may keep nodes in an array, which can't be sent to the page.
+    const seven = await read();
+    await writeFile(script, seven.replace("private left = 0;", "private left = 0;\n  private kept: unknown[] = [];").replace("this.begin();", "this.kept.push(this.node);\n    this.begin();"));
+    await about(8);
+    await writeFile(script, seven);
+    await about(9);
 
     // Someone types, and it is in the folder without a Save.
     await page.getByRole("button", { name: "jump.ts", exact: true }).first().click();

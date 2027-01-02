@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NodeFile, ProjectFile } from "./files";
 import { edgesOf, edgesWithin, listNodes, nodesAt, setValue, valuesOf, type CellOf } from "./inspect";
+import { settingsOf } from "./build";
 import { Play } from "./play";
 import { readRecording } from "./recording";
 import { Script } from "./script";
@@ -27,6 +28,26 @@ describe("the nodes of a running scene", () => {
       { depth: 1, name: "gone", kind: "Node", visible: false, scripts: [] },
       { depth: 2, name: "inside", kind: "Sprite", visible: false, scripts: [] },
     ]);
+  });
+
+  it("show the settings of scripts, and not the nodes that a script keeps in an array", async () => {
+    class Keeper extends Script {
+      empty = [];
+      pairs = [["a", 1], ["b", { far: true, more: [null] }]];
+      nodes: unknown[] = [];
+      inside: unknown[] = [];
+      calls = [() => 1];
+      round: unknown[] = [];
+      override ready(): void {
+        this.nodes.push(this.node);
+        this.inside.push({ node: this.node });
+        this.round.push(this.round);
+      }
+    }
+    const { world } = await Play.start({ project: project([], { scripts: { Keeper: { nodes: [], pairs: [["c", 2]] } } }), scripts: { Bear, Keeper }, start: "a", seed: "a", screen: { width: 400, height: 200 } });
+    const settings = Object.fromEntries([...settingsOf(world, world.root)].map(([name, { value }]) => [name, value]));
+    expect(structuredClone(settings)).toEqual({ empty: [], pairs: [["c", 2]] });
+    expect(valuesOf(world.root).filter(({ script }) => script === "Keeper").map(({ name }) => name)).toEqual(["empty", "pairs"]);
   });
 
   it("can be changed like in a file, also the first one, and a recording has it", async () => {

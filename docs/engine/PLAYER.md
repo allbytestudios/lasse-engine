@@ -16,7 +16,7 @@ A folder with a `game.json` is a game of its own, so one project can have severa
 
 ## 2. What goes in, and what comes out
 
-- **In:** the settings of the scripts on the scene's first node. Their values in the code or in the file are the ones for trying it out. `World.open({ start: "fight", settings: { enemy: "wolf" } })` gives others, and a name that isn't there is a mistake that lists the ones that are. If two scripts have the same one, it is `Fight.health`. `world.prepare({ do: "settings", values })` changes them while it runs.
+- **In:** the settings of the scripts on the scene's first node. Their values in the code or in the file are the ones for trying it out. `World.open({ start: "fight", settings: { enemy: "wolf" } })` gives others, and a name that isn't there is a mistake that lists the ones that are. If two scripts have the same one, it is `Fight.health`. `world.prepare({ do: "settings", values })` changes them while it runs. Fields with numbers, texts, yes or no, and arrays of such data count as settings. An array that holds nodes or functions doesn't.
 - **Out:** `this.report("finished", { winner: "fox" })` in a script. Whoever shows the scene hears it with `world.on("report", …)`, and the scene's tab lists it.
 
 ## 3. Run
