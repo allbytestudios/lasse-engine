@@ -21,9 +21,10 @@ this.tween(this.node.find("health", Bar), { value: 5 }, 0.3);
 | `Text` | `text` (needed), `fontSize` 20, `color` white, `align` `center`, `width` 0 (longer lines go on below when it is set), `down` false (true: it begins at the node and goes down), `font`, `outline` 0 (how wide the line around each letter is), `outlineColor` black |
 | `Bar` | `value` 1, `most` 1, `width` 100, `height` 12, `round` 4, `color`, `background`. It empties toward its left end |
 | `Box` | `width` 200, `height` 100, `round` 8, `background`, `color` for its edge, or `frame`. For windows |
-| `Button` | `text` (needed), `width` 140, `height` 44, `fontSize` 18, `color`, `background`, `enabled` true, `align` `center`, `padding` 12 (from the side it is aligned to), `outline`, `outlineColor`, `frame`, `chosenFrame`, `offFrame`. It says `tap` |
+| `Button` | `text` (needed), `width` 140, `height` 44, `fontSize` 18, `color`, `background`, `enabled` true, `align` `center`, `padding` 12 (from the side it is aligned to), `outline`, `outlineColor`, `frame`, `chosenFrame`, `offFrame`, `called`. It says `tap` |
 
 - **A frame is a picture** in place of the color: `"frame": { "image": "window", "edge": 20 }`. Its edges keep their size, so many pixels of the picture, and what is between them is stretched. Without `edge` all of it is. `color` makes it darker. A button can have another one while it is chosen in a menu, and while it is off.
+- **A picture alone tells a program nothing.** `"called": "Fire, learned"` says in words what a person sees there, and isn't drawn. `look`, menus, `tap` and screen readers use it in place of the text. A script can change it at any time. Say nothing in it that can't be seen.
 - A button can have children, such as an icon. A program reads the texts among them when the button has no text of its own.
 - **The middle of a bar or a button is where the node is.** For a text, `align` says which part of it is there.
 - Colors are like `"#ff8080"`, or `"#ff808080"` with how much can be seen.

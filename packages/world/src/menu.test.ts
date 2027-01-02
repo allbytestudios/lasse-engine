@@ -45,6 +45,13 @@ describe("a menu", () => {
     expect(clock.steps).toBeGreaterThan(before[0]!);
   });
 
+  it("says in words what is only a picture", async () => {
+    const play = await open([bag]), menu = play.world.root.find("bag").script(Menu);
+    play.press("cancel");
+    menu.fill([{ text: "", name: "fire", called: "Fire, learned" }, { text: "Ice" }]);
+    expect(play.look().menu!.items.map(({ button }) => button)).toEqual(["Fire, learned", "Ice"]);
+  });
+
   it("repeats a key that is held", async () => {
     const play = await open([{ name: "menu", scripts: { Menu: { opened: true } }, children: buttons(..."abcdefghijkl") }]), menu = play.world.root.find("menu").script(Menu);
     play.hold("down", 0.3);

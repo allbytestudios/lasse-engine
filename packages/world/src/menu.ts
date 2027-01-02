@@ -5,7 +5,7 @@ import { Node, type AnyNode } from "./nodes";
 import { Script } from "./script";
 
 /** One line of a menu that a script fills. */
-export interface Item { text: string; /** Default: its number. */ name?: string; enabled?: boolean; /** What is on its button besides the text, such as a picture. Measured from its middle. */ children?: NodeFile[]; then?(): void }
+export interface Item { text: string; /** Default: its number. */ name?: string; enabled?: boolean; /** What programs and screen readers call it, where the text doesn't say enough, such as `Fire, learned` for a picture. */ called?: string; /** What is on its button besides the text, such as a picture. Measured from its middle. */ children?: NodeFile[]; then?(): void }
 
 /** So long a key is held until the choice moves by itself, and then so long for each. */
 const FIRST = 0.35, NEXT = 0.09;
@@ -94,8 +94,8 @@ export class Menu extends Script<Node, { open: void; move: Button; choose: Butto
     for (const button of this.buttons) button.remove();
     this.calls.clear();
     const [look = {}] = this.look;
-    items.forEach(({ text, name = String(this.calls.size + 1), enabled = true, children, then = () => {} }) => {
-      const button = this.world.make({ ...look, kind: "Button", name, text, enabled, ...(children && { children }) }, this.node) as Button;
+    items.forEach(({ text, name = String(this.calls.size + 1), enabled = true, called, children, then = () => {} }) => {
+      const button = this.world.make({ ...look, kind: "Button", name, text, enabled, ...(called !== undefined && { called }), ...(children && { children }) }, this.node) as Button;
       this.calls.set(button, then);
     });
     // The new buttons would be drawn over it.

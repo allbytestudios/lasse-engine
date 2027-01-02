@@ -168,4 +168,15 @@ describe("the words on a button", () => {
     const play = await open([button("go", { text: "", children: [{ kind: "Text", text: "Slot 1" }, { kind: "Text", text: "a\nhouse" }, { kind: "Text", text: "no", visible: false }] })]);
     expect((play.world.root.children[0] as Button).label).toBe("Slot 1 a house");
   });
+
+  it("can be said in other words for a program, where only a picture shows how it is", async () => {
+    const play = await open([button("fire", { text: "", called: "Fire, 2 points", states: [{ when: { fire: true }, called: "Fire, learned" }] })]), fire = play.world.root.children[0] as Button, shown = () => play.look().sees.map(({ shows }) => shows);
+    const drawn = fire.pieces;
+    expect(shown()).toEqual(['button "Fire, 2 points"']);
+    play.world.memory.set("fire", true);
+    play.wait(0.1);
+    expect(shown()).toEqual(['button "Fire, learned"']);
+    fire.called = "Fire, worn";
+    expect([shown(), fire.pieces]).toEqual([['button "Fire, worn"'], drawn]);
+  });
 });
