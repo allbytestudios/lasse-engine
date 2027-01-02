@@ -5,13 +5,20 @@ const KEEP = 3000;
 /** Steps allowed while handling one event, before the code is taken to be stuck in a loop. */
 const LIMIT = 100_000;
 
+/** The `this` of a method, and its private fields. */
+class Self {
+  constructor(readonly value: unknown, readonly hidden: object) {}
+}
+/** One function that is running, with its latest step and what that was made from. */
+interface Frame { name: string; step: number; last?: { file: string; line: number; variables: object } }
+
 /**
  * Records instrumented code (see instrument.ts) while it handles one event, such as a click. When the event has been
  * handled, `onStop` gets the recording if a breakpoint was reached or the code failed.
  */
 export class Recorder {
   breakpoints: Breakpoints = new Set();
-  /** Stops at the very first step, whatever the breakpoints say. */
+  /** Stops at the very first step, or where an error came from, whatever the breakpoints say. */
   atOnce = false;
   /** Says how many lines have been printed. */
   printed: (() => number) | undefined;
@@ -19,9 +26,11 @@ export class Recorder {
   /** How many old steps were dropped. Frames hold positions counted from the very first step. */
   private dropped = 0;
   private count = 0;
-  private frames: { name: string; step: number }[] = [];
+  private frames: Frame[] = [];
+  /** The first steps, when there are more than can be kept and nothing has stopped yet. */
+  private first: Step[] | undefined;
   private stop: number | undefined;
-  private failure: { error: unknown; step: number; escaped: boolean } | undefined;
+  private failure: { error: unknown; step: number; /** The line again, when it had called other functions since. */ again?: Step | undefined; escaped: boolean } | undefined;
   private truncated = false;
   private active = false;
   private describing = false;
@@ -34,6 +43,13 @@ export class Recorder {
       enter: (name: string) => this.enter(name),
       exit: () => void this.frames.pop(),
       fail: (error: unknown) => this.fail(error),
+      self: (value: () => unknown, hidden?: () => object): Self | undefined => {
+        try {
+          return new Self(value(), hidden?.() ?? {});
+        } catch {
+          return undefined; // before `super()`, or before its fields are there
+        }
+      },
       step: (line: number, variables: object, column: number) => this.step(file, line, variables, column),
       ret: <T>(line: number, variables: object, value: T): T => {
         this.record(file, line, variables, { value });
@@ -58,7 +74,8 @@ export class Recorder {
 
   private fail(error: unknown): void {
     if (this.failure?.error !== error) {
-      this.failure = { error, step: this.dropped + this.steps.length - 1, escaped: false };
+      const { last, step } = this.frames[this.frames.length - 1]!, latest = this.dropped + this.steps.length - 1;
+      this.failure = { error, step: latest, again: last && step !== latest && !this.truncated && !this.describing ? this.make(last.file, last.line, last.variables, {}) : undefined, escaped: false };
     }
     if (this.frames.length === 1) this.failure!.escaped = true;
   }
@@ -66,42 +83,56 @@ export class Recorder {
   private record(file: string, line: number, variables: object, { column, ...returned }: { column?: number; value?: unknown }): void {
     if (this.truncated || this.describing) return;
     if (this.stop === undefined && this.steps.length >= 2 * KEEP) {
-      this.steps.splice(0, KEEP);
+      const gone = this.steps.splice(0, KEEP);
+      this.first ??= gone;
       this.dropped += KEEP;
     } else if (this.stop !== undefined && this.dropped + this.steps.length > this.stop + KEEP) {
       this.truncated = true;
       return;
     }
     const frame = this.frames[this.frames.length - 1]!;
+    this.steps.push(this.make(file, line, variables, { ...(column !== undefined && { column }), ...returned }));
+    frame.step = this.dropped + this.steps.length - 1;
+    frame.last = { file, line, variables };
+    if (this.stop === undefined && isStop(this.steps, this.steps.length - 1, this.breakpoints)) this.stop = frame.step;
+  }
+
+  private make(file: string, line: number, variables: object, { column, ...returned }: { column?: number; value?: unknown }): Step {
     // Reading a value can run the learner's own getters, which must not be recorded.
     this.describing = true;
     try {
-      this.steps.push({
+      return {
         file,
         line,
-        name: frame.name,
-        variables: Object.entries(variables).map(([name, value]) => [name, describe(value)]),
+        name: this.frames[this.frames.length - 1]!.name,
+        variables: Object.entries(variables).flatMap(([name, value]): [string, Value][] => (name === "this" ? (value instanceof Self ? [[name, describeSelf(value)]] : []) : [[name, describe(value)]])),
         callers: this.frames.slice(0, -1).reverse().map((caller) => caller.step),
         ...(column !== undefined && { column }),
         ...("value" in returned && { returned: describe(returned.value) }),
         ...(this.printed && { printed: this.printed() }),
-      });
+      };
     } finally {
       this.describing = false;
     }
-    frame.step = this.dropped + this.steps.length - 1;
-    if (this.stop === undefined && (this.atOnce || isStop(this.steps, this.steps.length - 1, this.breakpoints))) this.stop = frame.step;
   }
 
   /** It is over. For code that runs in one go, whoever runs it can say so. */
   finish(): void {
-    const { steps, dropped, failure, truncated } = this;
-    const error = failure?.escaped ? failure.error : undefined;
-    const start = this.stop ?? (failure?.escaped ? failure.step : undefined);
+    const { failure, atOnce, first } = this, { escaped = false, error, again } = failure ?? {};
+    let { steps, dropped, truncated } = this, failed: number | undefined;
+    if (escaped && !truncated) {
+      if (again) steps.push(again);
+      failed = again ? dropped + steps.length - 1 : failure!.step;
+    }
+    let start = this.stop ?? failed;
+    if (start === undefined && atOnce && steps.length > 0) {
+      start = 0;
+      if (first) [steps, dropped, truncated] = [first, 0, true];
+    }
     this.steps = [];
     this.frames = [];
     this.dropped = this.count = 0;
-    this.stop = this.failure = undefined;
+    this.stop = this.failure = this.first = undefined;
     this.active = this.truncated = false;
     if (start === undefined || start < dropped) return;
     for (const step of steps) step.callers = step.callers.map((at) => at - dropped).filter((at) => at >= 0);
@@ -109,9 +140,18 @@ export class Recorder {
       steps,
       start: start - dropped,
       truncated,
-      ...(failure?.escaped && { error: error instanceof Error ? error.message : String(error) }),
+      ...(failed !== undefined && { failed: failed - dropped }),
+      ...(escaped && { error: error instanceof Error ? error.message : String(error) }),
     });
   }
+}
+
+/** An object from the inside: with the private fields, which nothing else can see. */
+function describeSelf({ value, hidden }: Self): Value {
+  const seen = describe(value), more = Object.entries(hidden).map(([name, item]): [string, Value] => [name, describe(item, 1)]);
+  if (more.length === 0) return seen;
+  const children = [...more, ...(seen.children ?? [])];
+  return { text: shorten(`{${children.map(([name, item]) => `${name}: ${item.text}`).join(", ")}}`), children };
 }
 
 const MAX_CHILDREN = 100;

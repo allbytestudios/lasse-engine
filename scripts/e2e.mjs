@@ -3912,6 +3912,7 @@ async function showsANotebook() {
   await page.setViewportSize({ width: 390, height: 800 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await shot("notebook-debugger-phone");
+  assert.equal(await debug.getByText("Continue", { exact: true }).isVisible(), true);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.keyboard.press("F10");
   await debug.getByText("The program has ended.").waitFor();

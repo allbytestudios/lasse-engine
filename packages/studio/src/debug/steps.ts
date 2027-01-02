@@ -27,6 +27,8 @@ export interface Recording {
   start: number;
   /** The error that stopped the code, if one did. */
   error?: string;
+  /** The step that the error came from, if it was recorded. */
+  failed?: number;
   /** True when the code ran on after the last recorded step. */
   truncated: boolean;
 }

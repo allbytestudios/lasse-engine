@@ -12,11 +12,11 @@ export const stopsAt = (breakpoints: readonly number[], lines: ReadonlySet<numbe
 };
 
 export function readRecording(data: unknown): Recording | undefined {
-  const { steps, start, error, truncated } = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
+  const { steps, start, error, failed, truncated } = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
   if (!Array.isArray(steps) || steps.length === 0 || steps.length > MOST_STEPS || !isPlace(start, steps.length)) return undefined;
   const read = steps.map((step) => readStep(step, steps.length));
   if (!read.every((step) => step !== undefined)) return undefined;
-  return { steps: read as Step[], start: start as number, truncated: truncated === true, ...(typeof error === "string" && { error: error.slice(0, 300) }) };
+  return { steps: read as Step[], start: start as number, truncated: truncated === true, ...(typeof error === "string" && { error: error.slice(0, 300) }), ...(isPlace(failed, steps.length) && { failed: failed as number }) };
 }
 
 const isPlace = (value: unknown, most: number) => Number.isInteger(value) && (value as number) >= 0 && (value as number) < most;

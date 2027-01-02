@@ -16,7 +16,17 @@ export function instrument(code: string, program: Program, whole = false): { cod
   const close = (at: number, text: string) => closing.set(at, (closing.get(at) ?? "") + text);
 
   const lineOf = (node: AnyNode) => node.loc!.start.line;
-  const object = (names: string[]) => `{${[...new Set(names)].join(",")}}`;
+  /** How to get at `this` and the private fields of its class, inside a method. Empty elsewhere. */
+  let self = "";
+  const object = (names: string[]) => `{${[...(self ? [`"this":${self}`] : []), ...new Set(names)].join(",")}}`;
+  function within(code: string, work: () => void): void {
+    const outside = self;
+    self = code;
+    work();
+    self = outside;
+  }
+  // `this` is asked for in a function, because it isn't there yet before `super()`.
+  const selfWith = (hidden: string[] = []) => `__jq.self(()=>this${hidden.length > 0 ? `,()=>({${hidden.map((name) => `"#${name}":this.#${name}`).join(",")}})` : ""})`;
   const step = (node: AnyNode, names: string[]) => {
     lines.add(lineOf(node));
     return `__jq.step(${lineOf(node)},${object(names)},${node.loc!.start.column});`;
@@ -72,13 +82,18 @@ export function instrument(code: string, program: Program, whole = false): { cod
     switch (node.type) {
       case "FunctionDeclaration":
         // It can be called before variables around it have values, so only its own are recorded.
-        return functionNode(node, [], node.id?.name ?? name);
+        return within("", () => functionNode(node, [], node.id?.name ?? name));
       case "FunctionExpression":
+        return within("", () => functionNode(node, names, node.id?.name ?? name));
       case "ArrowFunctionExpression":
-        return functionNode(node, names, node.type === "FunctionExpression" && node.id ? node.id.name : name);
+        return functionNode(node, names, name);
       case "ClassDeclaration":
-      case "ClassExpression":
-        return children(node, []);
+      case "ClassExpression": {
+        if (node.superClass) visit(node.superClass, []);
+        const mine = selfWith(node.body.body.flatMap((part) => (part.type === "PropertyDefinition" && !part.static && part.key.type === "PrivateIdentifier" ? [part.key.name] : [])));
+        for (const part of node.body.body) within(part.type !== "StaticBlock" && !part.static ? mine : "", () => visit(part, []));
+        return;
+      }
       case "VariableDeclarator":
         if (node.init) visit(node.init, names, node.id.type === "Identifier" ? node.id.name : name);
         return;
@@ -86,7 +101,12 @@ export function instrument(code: string, program: Program, whole = false): { cod
       case "MethodDefinition":
       case "PropertyDefinition":
         if (node.computed) visit(node.key, names);
-        if (node.value) visit(node.value, names, node.key.type === "Identifier" ? node.key.name : name);
+        if (node.value) {
+          const { key, value } = node, called = key.type === "Identifier" ? key.name : key.type === "PrivateIdentifier" ? `#${key.name}` : name;
+          // A method has a `this`, and other functions inside it have none.
+          if (value.type === "FunctionExpression") within(node.type === "Property" ? selfWith() : self, () => functionNode(value, names, value.id?.name ?? called));
+          else visit(value, names, called);
+        }
         return;
       case "BlockStatement":
         return statements(node.body, names);

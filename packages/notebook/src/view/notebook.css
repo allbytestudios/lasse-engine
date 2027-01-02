@@ -103,6 +103,12 @@
 .nb-debug { padding: 8px 12px 10px; border-top: 1px solid var(--nb-line); }
 .nb-debug-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .nb-debug-bar > :last-child { margin-left: auto; }
+.nb-debug-button { display: grid; justify-items: center; }
+.nb-debug-button > span { display: none; color: var(--nb-quiet); font-size: 12px; line-height: 1.2; }
+@media (pointer: coarse), (max-width: 500px) {
+  .nb-debug-bar { gap: 6px 2px; }
+  .nb-debug-button > span { display: block; }
+}
 .nb .nb-debug-says { margin: 6px 0; font-size: 14px; }
 .nb-debug-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 4px 20px; }
 .nb .nb-debug h3 { margin: 4px 0; color: var(--nb-quiet); font-size: 13px; }

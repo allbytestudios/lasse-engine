@@ -66,6 +66,56 @@ describe("debugging a program", () => {
     expect(recording!.steps[recording!.start]!.line).toBe(3);
   });
 
+  it("goes to the line an error came from, also without breakpoints, after calls and after many steps", async () => {
+    const debug = async (source: string, breakpoints: number[] = []) => (await debugProgram(runner, source, breakpoints)).result.recording!;
+    const shown = ({ steps, start, failed }: Awaited<ReturnType<typeof debug>>) => [steps[start]!.line, start === failed];
+    const made = await debug('const names: string[] = ["Ana"];\nconst second = names[1];\nconsole.log(second.toUpperCase());');
+    expect([shown(made), made.steps[made.start]!.variables.map(([name]) => name), made.start]).toEqual([[3, true], ["names", "second"], 2]);
+    // The function was fine, and the line that called it wasn't.
+    const called = await debug("function none(list: number[]) {\n  list.push(1);\n  return undefined;\n}\nconst list: number[] = [];\nnone(list)!.x;");
+    expect([shown(called), called.steps[called.start]!.variables[0]![1].text, called.steps[called.start - 1]!.name]).toEqual([[6, true], "[1]", "none"]);
+    expect(shown(await debug("let n = 0;\nwhile (n < 9000) {\n  n++;\n}\nmissing();"))).toEqual([5, true]);
+    const stopped = await debug("const a = 1;\nmissing();", [1]);
+    expect([shown(stopped), stopped.failed]).toEqual([[1, false], 1]);
+    // Many steps without an error: it begins at the first one.
+    const long = await debug("let n = 0;\nwhile (n < 9000) {\n  n++;\n}");
+    expect([shown(long), long.truncated]).toEqual([[1, false], true]);
+  });
+
+  it("shows `this` in methods, with private fields, and nowhere else", async () => {
+    const source = `class Base { size = 1; }
+class Machine extends Base {
+  #coins = 2;
+  private inserted = 0;
+  constructor() {
+    super();
+    this.inserted = 50;
+  }
+  buy(price: number) {
+    [1].forEach((n) => { this.inserted -= price; });
+    return this.inserted;
+  }
+  static make() {
+    return new Machine();
+  }
+}
+function plain() {
+  return 1;
+}
+const box = { n: 3, more() { return this.n; } };
+Machine.make().buy(20);
+plain();
+box.more();`;
+    const { steps } = (await debugProgram(runner, source, [])).result.recording!;
+    const self = (line: number, name?: string) => steps.filter((step) => step.line === line && (!name || step.name === name)).map(({ variables }) => variables.find(([key]) => key === "this")?.[1].text);
+    expect(self(6)).toEqual([undefined]);
+    expect(self(7)).toEqual(["{#coins: 2, size: 1, inserted: 0}"]);
+    expect(self(10)).toEqual(["{#coins: 2, size: 1, inserted: 50}", "{#coins: 2, size: 1, inserted: 50}"]);
+    expect(self(11)[0]).toBe("{#coins: 2, size: 1, inserted: 30}");
+    expect([...self(14), ...self(18)]).toEqual([undefined, undefined, undefined, undefined]);
+    expect(self(20, "more")).toEqual(["{n: 3, more: function more}", "{n: 3, more: function more}"]);
+  });
+
   it("uses programs above without going through them, and stops an endless loop", async () => {
     const { recording } = (await debugProgram(runner, "const b = plus(1);\nconsole.log(b);", [], { above: ["const plus = (n: number) => n + 1;"] })).result;
     expect(recording!.steps.map(({ line }) => line)).toEqual([1, 2]);
