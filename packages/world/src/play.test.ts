@@ -76,7 +76,9 @@ it("says where a changed game differs from its recording", async () => {
   const { recording } = await aGame();
   const slower = structuredClone(project);
   (slower.scenes.one!.children as NodeFile[]).at(-1)!.scripts = { Walk: { speed: 90 } };
-  expect((await again(recording, slower)).differs).toBe(120); // he begins to walk after step 61
+  expect((await again(recording, slower)).difference).toEqual({ step: 60, looks: false, values: [{ what: "player, Walk.speed", expected: 100, came: 90 }] });
+  const { notes: _, ...older } = recording;
+  expect((await again(older, slower)).differs).toBe(120); // he begins to walk after step 61
   expect((await again({ ...recording, seed: "other" })).differs).toBe(60);
 });
 

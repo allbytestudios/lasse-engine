@@ -2,6 +2,8 @@ import type { Random } from "@lasse-engine/core";
 import { Draw } from "@lasse-engine/wasm";
 import { FileError, list, number, object, only, point, text, wholeNumber, yesNo, type Values } from "./files";
 import type { AnyNode } from "./nodes";
+import type { Made } from "./made";
+import type { Note } from "./notes";
 import type { TouchFile } from "./touch";
 import { checkPlace, type Place, type Saved } from "./saves";
 
@@ -61,6 +63,10 @@ export interface Recording {
   entries: Entry[];
   /** How the game looked after some of the steps, as a number. Playing it again compares them. */
   marks: [step: number, look: number][];
+  /** What the game knew after the same steps: what it remembered, the values of its scripts, and where everyone was. Older recordings don't have it. */
+  notes?: Note[];
+  /** What the game was made from. Older recordings don't say it. */
+  made?: Made;
 }
 
 export const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -75,7 +81,7 @@ export function readRecording(source: string): Recording {
   }
   const file = object(read, "recording");
   if (file.recording !== 1) throw new FileError("recording", `this is version ${JSON.stringify(file.recording)}, and only version 1 can be read`);
-  only(file, ["recording", "start", "seed", "screen", "memory", "playthrough", "place", "settings", "keys", "touch", "preferences", "fullscreen", "places", "actions", "steps", "entries", "marks"], "recording");
+  only(file, ["recording", "start", "seed", "screen", "memory", "playthrough", "place", "settings", "keys", "touch", "preferences", "fullscreen", "places", "actions", "steps", "entries", "marks", "notes", "made"], "recording");
   text(file.start, "recording, start");
   if (typeof file.seed !== "string") number(file.seed, "recording, seed");
   const screen = object(file.screen, "recording, screen");
@@ -107,6 +113,17 @@ export function readRecording(source: string): Recording {
     else throw new FileError(where, `there is no kind ${JSON.stringify(what)}`);
   }
   for (const [i, mark] of list(file.marks, "recording, marks").entries()) for (const value of list(mark, `recording, mark ${i + 1}`)) number(value, `recording, mark ${i + 1}`);
+  for (const [i, note] of list(file.notes ?? [], "recording, notes").entries()) {
+    const where = `recording, note ${i + 1}`, [step, changes, ...more] = list(note, where);
+    wholeNumber(step, where, 0);
+    if (more.length > 0) throw new FileError(where, "it is too long");
+    for (const [what, value] of Object.entries(object(changes, where))) if (value !== null && !["string", "number", "boolean"].includes(typeof value)) throw new FileError(`${where}, ${what}`, "expected a text, a number, true, false or null");
+  }
+  if (file.made !== undefined) {
+    const made = object(file.made, "recording, made");
+    only(made, ["build", "parts"], "recording, made");
+    for (const part of [made.build ?? {}, made.parts]) for (const value of Object.values(object(part, "recording, made"))) text(value, "recording, made");
+  }
   return file as unknown as Recording;
 }
 

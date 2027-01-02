@@ -7,6 +7,7 @@ import { defaultKeys } from "./default-keys";
 import { Hands } from "./hands";
 import { framesIn } from "./needs";
 import type { CellOf } from "./inspect";
+import { checkRecording, type Checked } from "./check-recording";
 import type { Recording } from "./recording";
 import { browserPreferences } from "./preferences";
 import { soundGroups } from "./sounds";
@@ -31,6 +32,8 @@ export interface GameView {
   readonly cellOf: CellOf;
   /** What is on the screen now, as the address of a PNG. */
   picture(): string;
+  /** Plays a recording with this game as it is now, without showing it: is it still the same, and what isn't? `world.recording` has the one of this game so far. */
+  check(recording: Recording): Promise<Checked>;
   destroy(): void;
 }
 
@@ -264,6 +267,7 @@ export async function showGame(host: HTMLElement, { images, sounds = {}, fonts =
       },
       get loaded() { return loaded; },
       cellOf: (sheet) => layer.cellOf(world.sheets.indexOf(sheet)),
+      check: (recording) => checkRecording(options, recording),
       destroy() {
         closed = true;
         loop.stop();

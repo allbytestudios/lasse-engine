@@ -10,10 +10,11 @@ From 2027-01-01, after a review of the engine that the owner asked for. The aim:
 | Wrong commands are refused before the game hears of them | Done |
 | Every action ends, with a reason, and says when the game takes input again | Was there already |
 | Nothing waits for ever for a movement that was cut off | Done (`STORIES.md`) |
-| A recording says which engine, game and files it was made with | **Next.** It knows the version of its form, the seed, the settings and the start, but not the build |
-| A recording notices more than looks | **Next.** Its marks cover the room, what is drawn, the characters and chance. What the game remembers isn't in them, and neither are values of scripts. Older recordings have to stay readable |
-| A difference says what is different | Now it says in which step. It should say what was expected and what came |
-| Playing the same build again and testing a new one are two things | Not told apart yet |
+| A recording says which engine, game and files it was made with | Done (`PLAYING.md`, section 3) |
+| A recording notices more than looks | Done: also what the game remembers and the values of scripts. Older recordings can still be read |
+| A difference says what is different | Done: what was expected and what came, for what the game knows. For pictures it only says that they differ |
+| Playing the same build again and testing a new one are two things | Done: `checkRecording` |
+| A program can keep a recording over MCP, and check it after a change | **Next** |
 
 ## Second: quicker, and for any game
 

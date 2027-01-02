@@ -28,6 +28,9 @@ export { browserPreferences, type Chosen, type Fullscreen, type Preference, type
 export { Hands } from "./hands";
 export { Offers, type Offer, type OfferOptions } from "./offers";
 export { Play, PlayError, type PlayOptions } from "./play";
+export { checkRecording, describeChecked, type Checked, type Difference, type Verdict } from "./check-recording";
+export type { Made } from "./made";
+export type { Note, Noted, OtherValue } from "./notes";
 export { readRecording, type Change, type Entry, type Plain, type Recording } from "./recording";
 export { showGame, type GameOptions, type GameView } from "./show";
 export { soundGroups, Sounds, type Heard, type Music, type SoundGroup } from "./sounds";
@@ -36,6 +39,6 @@ export { type StateFile } from "./states";
 export { type Steps, type StoryOptions, type Wait } from "./stories";
 export { type Curve, type TweenOptions } from "./tweens";
 export { Walk, type WalkOptions } from "./walk";
-export { World, type Keys, type WorldOptions } from "./world";
+export { World, type Keys, type ReplayOptions, type WorldOptions } from "./world";
 export { type Taps } from "./controls";
 export { settingsOf } from "./build";

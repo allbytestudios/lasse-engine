@@ -1,6 +1,6 @@
 # Time, chance, recordings, and scripts that play
 
-State on 2026-12-31: built and tested, in `packages/core` and `packages/world`.
+State on 2027-01-02: built and tested, in `packages/core` and `packages/world`.
 
 ## 1. Time
 
@@ -27,9 +27,27 @@ Every game records itself: `world.recording` is plain data with the seed, what t
 
 - **Exact:** keys only change between two steps, also on a page.
 - **It notices when the game is another one.** Once a second it notes how the game looks: what is drawn, where the characters are, and where chance is. `differs` is the first of these steps that isn't the same. The project has changed since, or a script uses something from outside, such as `Math.random` or the clock of the computer.
+- **It also notes what the game knows,** in the same steps: what it remembers, the values of its scripts, and where everyone is. Only what has changed is written down. So a difference that can't be seen is found too, and it has names: `foe, Bear.health: expected 4, came 6`. Numbers are rounded to three places.
+- **It says what it was made from** (`made`): a short number for each scene, script and other part of the project, and the names of the builds, if the game gives them: `showGame(host, { build: { engine: "4850d0d", game: "1.2" } })`. Only these names say that everything is the same, because a script can use code from other files. After a build that shortens names, more scripts may count as changed than someone wrote.
+- **Older recordings can still be read.** They have no notes and no build, so only how they look is compared.
+- **Not noted:** fields with a `#`, and what is in a `Map`, a `Set` or another object of a script. After about 100,000 values (3 MB) the notes stop, and the rest only has marks. In a room with 300 busy characters they take about 1 ms, once a second.
 - **`world.prepare` is for tools and tests:** it sets properties, goes to a room, or makes the game remember something. It is marked as a change in the recording, so nobody takes it for something a player did. What a tool changes without it is missing in the recording.
 - A recording belongs to one browser engine. Sine and cosine can differ in the last digit in others. This hasn't been tried.
 - Taps are recorded, as places on the screen (`world.taps`, `Play.tap`). Moving the mouse isn't.
+
+### Is it still the same game?
+
+`checkRecording(options, recording)` plays all of it without pictures. In a game on a page, `view.check(recording)` does the same with that game. `describeChecked` puts the answer in sentences.
+
+| `verdict` | Meaning |
+|---|---|
+| `same` | Nothing is different |
+| `not repeatable` | The same build gave another game, so something doesn't come from its steps, keys and seed. This is always a fault |
+| `changed` | The build is another one (`changed` lists the parts), and so is the game. A person or a test says whether that is right |
+| `different` | Another game, and the recording doesn't say enough about its build to know why |
+| `stopped` | The game had an error, or the recording doesn't fit it any more |
+
+`first` is the first moment that differs, with what was expected and what came. `end` is what differs in the room and the memory after the last step: when it is empty, the player still came to the same end. A setting that only a changed script has isn't a difference.
 
 ## 4. Scripts that play
 

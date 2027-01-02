@@ -2009,6 +2009,7 @@ async function repeatsAGame() {
     return { now: { room, player }, played: await window.room.again() };
   });
   assert.deepEqual([played.differs, played.room, played.player], [undefined, now.room, now.player]);
+  assert.deepEqual([played.checked.verdict, played.checked.build, played.checked.end], ["same", "same", []], "and it knows that, with what it was made from");
   assert.ok(played.recording.entries.length > 10 && played.recording.marks.length > 1, "something was recorded");
   assert.deepEqual(errors, []);
   await page.close();

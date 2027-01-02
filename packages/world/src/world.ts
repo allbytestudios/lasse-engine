@@ -23,6 +23,9 @@ import { Touch, touchFor, type TouchFile } from "./touch";
 import { Fullscreen, Preferences, type Chosen } from "./preferences";
 import { defaultScripts } from "./default-scripts";
 import { lookOf, plain, type Change as FromOutside, type Plain, type Recording } from "./recording";
+import { changesBetween, madeFrom, type Made } from "./made";
+import { Expected, Notes, stateOf, type OtherValue } from "./notes";
+import type { Difference } from "./check-recording";
 import { readSaved, type Place, type Saved } from "./saves";
 import { Offers, type Offer } from "./offers";
 import type { Worn } from "@lasse-engine/render/src/looks";
@@ -79,7 +82,12 @@ export interface WorldOptions {
   canFillScreen?: boolean;
   /** A name for this playthrough. A saved game has its own; otherwise it is a new one. */
   playthrough?: string;
+  /** Names of the builds that this game comes from, such as `{ engine: "4850d0d", game: "1.2" }`. A recording has them, so that it is known later whether it is played again with the same ones. */
+  build?: Readonly<Record<string, string>>;
 }
+
+/** What a recording can't bring along itself. */
+export type ReplayOptions = Pick<WorldOptions, "project" | "scripts" | "commands" | "triggers" | "conditions" | "keys" | "taps" | "points" | "chosen" | "build">;
 
 interface Change { scene: string; at: string; who: Character | undefined; saved?: Saved; kept?: Record<string, Plain> }
 
@@ -133,7 +141,11 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   private seconds = 0;
   private inStep = false;
   private drawn = false;
-  private different: number | undefined;
+  private different: Difference | undefined;
+  private otherLast: readonly OtherValue[] | undefined;
+  private readonly notes = new Notes();
+  private readonly expected: { marks: ReadonlyMap<number, number>; notes: Expected } | undefined;
+  private readonly build: WorldOptions["build"];
   /** Which keys are held down, and a `press` when one goes down. A press waits for the next step, so it always belongs to one. */
   readonly keys: Keys;
   /** Which keys and buttons do what. A script can change it while the game runs. */
@@ -193,6 +205,8 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     super();
     this.project = options.project;
     this.scripts = { ...defaultScripts, ...options.scripts };
+    this.build = options.build;
+    this.expected = replay && { marks: new Map(replay.marks), notes: new Expected(replay.notes) };
     this.screen = options.screen ?? { width: 0, height: 0 };
     this.random = new Random(options.seed ?? crypto.randomUUID());
     const saved = options.saved && readSaved(options.saved, this.project), start = saved?.room ?? options.start, place = saved?.player ?? replay?.place;
@@ -260,7 +274,9 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
    * The same game as in the recording: each `update` does one of its steps, while `replaying` is true. After that the player goes on from there. `differs` says where
    * it isn't the same any more, which means that the project has changed since, or that something in the game doesn't come from its steps, keys and seed.
    */
-  static async replay(options: Pick<WorldOptions, "project" | "scripts" | "commands" | "triggers" | "conditions" | "keys" | "taps" | "points" | "chosen">, recording: Recording): Promise<World> {
+  static async replay({ project, scripts, commands, triggers, conditions, keys, taps, points, chosen, build }: ReplayOptions, recording: Recording): Promise<World> {
+    // Nothing else: a saved game or what the browser keeps would make it another game, and the recording would be kept over it.
+    const given = { project, scripts, commands, triggers, conditions, keys, taps, points, chosen, build }, options = Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined)) as unknown as ReplayOptions;
     const { start, seed, screen, memory, playthrough, settings } = recording;
     return new World(await Core.open(), { ...options, start, seed, screen, memory, ...(settings && { settings }), ...(playthrough !== undefined && { playthrough }) }, plain(recording));
   }
@@ -268,13 +284,20 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
   /** Whether it still follows a recording. */
   get replaying(): boolean { return this.controls.replaying; }
   /** The first step after which the game was noticed to be another one than in the recording. It is checked once a second and at the end. */
-  get differs(): number | undefined { return this.different; }
+  get differs(): number | undefined { return this.different?.step; }
+  /** What was different then. `checkRecording` plays a whole recording and says more. */
+  get difference(): Difference | undefined { return this.different; }
+  /** What the game knows that is different after the last step of the recording. Undefined before that, and when the recording doesn't say it. */
+  get otherAtEnd(): readonly OtherValue[] | undefined { return this.otherLast; }
+  /** What this game was made from. */
+  get made(): Made { return madeFrom(this.project, this.scripts, this.build); }
+  static madeFrom({ project, scripts, build }: Pick<WorldOptions, "project" | "scripts" | "build">): Made { return madeFrom(project, { ...defaultScripts, ...scripts }, build); }
 
   /** Everything since the start, to play it again exactly. Things that were changed from outside without `prepare` are missing in it. */
   get recording(): Recording {
     const { count, marks, controls: { entries } } = this;
     const last = marks.at(-1)?.[0] !== count && !entries.some(([step]) => step > count);
-    return plain({ recording: 1, ...this.begun, screen: { width: this.screen.width, height: this.screen.height }, steps: count, entries, marks: last ? [...marks, [count, this.looks()]] : marks });
+    return plain({ recording: 1, ...this.begun, screen: { width: this.screen.width, height: this.screen.height }, steps: count, entries, marks: last ? [...marks, [count, this.looks()]] : marks, notes: this.notes.upTo(last ? { step: count, state: this.knows() } : undefined), made: this.made });
   }
 
   /** Who the keys belong to now. Scripts take them with `takeKeys`, `talk` and `story`, and there is always one owner. */
@@ -765,16 +788,32 @@ export class World extends Emitter<{ room: string; used: Offer; step: number; ev
     this.emit("step", this.count);
     const { count, replay, controls } = this;
     this.memory.keep(this.keeper, this.run);
-    if (count > 0 && count % MARK === 0) this.marks.push([count, this.looks()]);
-    if (!controls.replaying) return;
-    const mark = replay!.marks.find(([step]) => step === count);
-    if (mark && mark[1] !== this.looks() && this.different === undefined) {
-      this.different = count;
-      this.emit("differs", count);
+    if (count > 0 && count % MARK === 0) {
+      this.marks.push([count, this.looks()]);
+      this.notes.add(count, this.knows());
     }
+    if (!controls.replaying) return;
+    this.compare(count);
     for (const [, , change] of controls.take("change")) this.carryOut(change as FromOutside);
     if (count >= replay!.steps) controls.replaying = false;
   }
+
+  /** Whether the game is still the one of the recording. */
+  private compare(step: number): void {
+    const { replay, expected } = this, mark = expected!.marks.get(step), looks = mark !== undefined && mark !== this.looks();
+    const other = expected!.notes.compare(step, () => this.knows());
+    if (step === replay!.steps) this.otherLast = other;
+    if (this.different || (!looks && !other?.length)) return;
+    // A setting that a changed script has now, or hasn't any more, is no other game yet.
+    const changed = new Set(replay!.made ? changesBetween(replay!.made, this.made) : []);
+    const values = (other ?? []).filter((one) => ("expected" in one && "came" in one) || !changed.has(`scripts/${/, (\w+)\.\w+$/.exec(one.what)?.[1]}`));
+    if (!looks && values.length === 0) return;
+    this.different = { step, looks, values };
+    this.emit("differs", step);
+  }
+
+  /** What a recording notes about the inside of the game. */
+  private knows() { return stateOf(this, this.nodes.values()); }
 
   private looks(): number {
     const { line, text, choices, chosen } = this.talk.now ?? {};

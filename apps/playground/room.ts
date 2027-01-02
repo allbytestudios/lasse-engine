@@ -1,3 +1,4 @@
+import { build } from "./version";
 import type { AssetManifest } from "@lasse-engine/assets";
 import { synthesize } from "@lasse-engine/audio";
 import { Door } from "@lasse-engine/editor/src/starter/door";
@@ -71,7 +72,7 @@ export async function mountRoom(host: HTMLElement): Promise<GameView> {
   const stick = Number(new URLSearchParams(location.search).get("stick"));
   const view = await showGame(host, {
     ...((stick === 4 || stick === 8) && { touch: { move: ["left", "right", "up", "down"], stick, buttons: [{ does: "use" }, { does: "cancel" }] } }),
-    project, images, sounds, codes: { sheen }, start: "room", scripts, keep: "room", screen: { width: 800, height: 600, background: "#0d1628" },
+    project, images, sounds, codes: { sheen }, start: "room", scripts, keep: "room", build: { engine: build ?? "local" }, screen: { width: 800, height: 600, background: "#0d1628" },
     label: "A room. Walk with the arrow keys or W, A, S and D. Use things with E, and talk to people with it. Escape opens the menu.",
   });
   // For the browser checks.
@@ -82,13 +83,13 @@ export async function mountRoom(host: HTMLElement): Promise<GameView> {
   const again = async () => {
     const { recording } = view.world, world = await World.replay({ project, scripts }, recording);
     while (world.replaying) world.update(0);
-    return { recording, differs: world.differs, room: world.room, player: world.player?.worldPosition };
+    return { recording, differs: world.differs, room: world.room, player: world.player?.worldPosition, checked: await view.check(recording) };
   };
   // `?mcp#room` lets a program play, through `npm run mcp`. A number is the port of another relay.
   const relay = new URLSearchParams(location.search).get("mcp");
   if (relay !== null) {
     const { connectGame } = await import("@lasse-engine/interface");
-    connectGame(view, { name: new URLSearchParams(location.search).get("game") ?? "room", build: "playground", ...(relay && { relay: `http://127.0.0.1:${Number(relay)}` }) });
+    connectGame(view, { name: new URLSearchParams(location.search).get("game") ?? "room", build: build ?? "playground", ...(relay && { relay: `http://127.0.0.1:${Number(relay)}` }) });
   }
   return Object.assign(window, { room: { ...view, reports, again } }).room;
 }
