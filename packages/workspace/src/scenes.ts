@@ -19,7 +19,7 @@ function sceneTab(place: HTMLElement, bench: Bench, words: Words, { file, openFi
   async function run(): Promise<void> {
     bench.take(path);
     showText(false);
-    if ((await stage.run(path)) !== undefined) return;
+    if ((await stage.run(path, bench.starts.get(path))) !== undefined) return;
     bench.played(stage.player.current!.build, path);
     stage.player.focus();
   }

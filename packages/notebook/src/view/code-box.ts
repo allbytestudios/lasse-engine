@@ -263,7 +263,12 @@ export function mountCodeBox(parent: HTMLElement, options: CodeBoxOptions): Code
       return view.state.doc.toString();
     },
     set code(text: string) {
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+      // Only the part that is different, so that the cursor and the place on the screen stay.
+      const now = view.state.doc.toString(), least = Math.min(now.length, text.length);
+      let from = 0, end = 0;
+      while (from < least && now[from] === text[from]) from++;
+      while (end < least - from && now[now.length - 1 - end] === text[text.length - 1 - end]) end++;
+      view.dispatch({ changes: { from, to: now.length - end, insert: text.slice(from, text.length - end) } });
     },
     get label() { return label; },
     set label(text: string) {

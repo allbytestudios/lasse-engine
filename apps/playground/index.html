@@ -3,7 +3,10 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
     <title>Lasse Engine playground</title>
+    <!-- Code that people write runs in closed frames. This keeps such a frame from going to another address by itself (docs/engine/SAFETY.md, section 2). -->
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'self'; object-src 'none'; base-uri 'self'">
     <link rel="icon" href="data:,">
     <style>
       html, body, #studio { height: 100%; margin: 0; }

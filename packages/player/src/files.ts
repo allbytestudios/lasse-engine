@@ -167,6 +167,33 @@ export class Files extends Emitter<{
     this.emit("change", path);
   }
 
+  /**
+   * Takes over what changed in the place that the project comes from, such as a folder that others work in too. A file without a text is gone. Locks don't matter, and it counts as
+   * the project's own version from now on. Nothing else may have changed the same files here. The last file stays, because a project can't be empty.
+   */
+  receive(news: ReadonlyMap<string, string | undefined>): void {
+    const gone = new Map<string, undefined>(), changed: string[] = [];
+    let isNew = false;
+    for (const [path, text] of news) {
+      const entry = this.at(path);
+      if (text === undefined) {
+        if (entry) gone.set(path, undefined);
+      } else if (!entry) {
+        this.entries.push({ key: `//${this.next++}`, path, text });
+        isNew = true;
+      } else if (entry.text !== text) {
+        entry.text = text;
+        if (entry.start !== undefined) entry.original = entry.first = text;
+        changed.push(path);
+      }
+    }
+    const left = this.entries.filter(({ path }) => !gone.has(path));
+    if (left.length > 0) this.entries = left;
+    else gone.clear();
+    if (isNew || gone.size > 0) this.arranged(gone);
+    for (const path of changed) this.emit("change", path);
+  }
+
   private keepText(entry: Entry, text: string): void {
     entry.text = text;
     void this.options.store?.save(entry.key, text === entry.original ? undefined : text);

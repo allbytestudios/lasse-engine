@@ -19,6 +19,7 @@
     "check:notebooks": "npm run build:sandbox && node scripts/check-notebooks.mjs",
     "e2e": "npm run build && npm run build:studio && node scripts/e2e.mjs",
     "mcp": "node scripts/mcp.mjs",
+    "live": "node scripts/live.mjs",
     "save": "node scripts/save.mjs",
     "preview:host": "npm run build:sandbox && node scripts/host-preview.mjs",
     "build:studio": "npm run build:sandbox && node scripts/build-studio.mjs"

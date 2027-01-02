@@ -86,8 +86,20 @@ export function createStage(bench: Bench, { title, openFile, onAgain }: StageOpt
     changed.textContent = names.length === 0 ? "" : `${names.map((name) => name.slice(name.lastIndexOf("/") + 1)).join(", ")} ${names.length === 1 ? "has" : "have"} changed since this run`;
   }
 
+  /** What was last run here, also if it couldn't start. */
+  let asked: { path: string; settings: Settings } | undefined;
+  /** Begins again with what came from outside, and leaves the keyboard to whoever has it. What someone paused stays as it is. */
+  async function again(): Promise<void> {
+    const { current } = player;
+    if (!asked || paused || !files.paths.includes(asked.path) || (current && files.changedSince(current.build).length === 0)) return;
+    const hadKeys = player.node.hasAttribute("data-active"), { path, settings } = asked;
+    if ((await run(path, settings)) !== undefined) return;
+    if (hadKeys) player.focus();
+  }
+
   /** Runs a scene from its start, by the path of its file. Gives the mistake that kept it from starting. */
   async function run(path: string, settings: Settings = {}): Promise<Mistake | "replaced" | undefined> {
+    asked = { path, settings };
     const keep = () => (player.current ? "The scene before it is still there." : "");
     let mistake: Mistake | "replaced" | undefined;
     try {
@@ -110,7 +122,7 @@ export function createStage(bench: Bench, { title, openFile, onAgain }: StageOpt
     return mistake;
   }
 
-  const off = files.on("change", update);
+  const offs = [files.on("change", update), bench.on("again", () => void again())];
   update();
   return {
     /** The picture, with the nodes next to it. */
@@ -123,7 +135,7 @@ export function createStage(bench: Bench, { title, openFile, onAgain }: StageOpt
       player.pause(paused || !seen);
     },
     destroy() {
-      off();
+      for (const off of offs) off();
       player.destroy();
     },
   };

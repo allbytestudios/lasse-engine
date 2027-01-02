@@ -9,7 +9,7 @@ import { spawn } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { copyFile, cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -2178,6 +2178,116 @@ async function playsWithThumbs() {
   await page.close();
 }
 
+/** A folder of this computer and the page stay the same: an agent saves a file there, and the scene begins again with it. */
+async function followsAFolder() {
+  const home = await mkdtemp(join(tmpdir(), "lasse-live-")), folder = join(home, "game"), port = PORT + 4100, relay = `http://localhost:${port}`;
+  await cp("apps/playground/play", folder, { recursive: true });
+  const script = join(folder, "board/jump.ts"), read = async () => (await readFile(script, "utf8")).replaceAll("\r\n", "\n");
+  const begin = async () => {
+    const program = spawn(process.execPath, ["scripts/live.mjs", folder], { env: { ...process.env, LASSE_LIVE_PORT: String(port) }, stdio: ["ignore", "pipe", "inherit"] });
+    await new Promise((resolve, reject) => { program.stdout.once("data", resolve); program.once("exit", () => reject(new Error("the program has stopped"))); });
+    return program;
+  };
+  let program = await begin();
+  const until = async (is, what) => { for (const end = Date.now() + 5000; !(await is());) { assert.ok(Date.now() < end, what); await new Promise((done) => setTimeout(done, 20)); } };
+  try {
+    const { page, errors, shot } = await open({ wasm: true, relay });
+    // The address says where to begin.
+    await page.goto(`${relay}/#live/board/jump.scene?most=3`);
+    const frames = page.locator(".player iframe:not([data-starting]):not([data-closing])"), about = (build) => page.getByText(`build ${build}`, { exact: false }).waitFor();
+    await settled(frames.contentFrame().locator("canvas"));
+    await about(1);
+    await shot("live");
+
+    // An agent saves a file.
+    const times = [];
+    for (let build = 2; build <= 6; build++) {
+      const begun = performance.now();
+      await writeFile(script, (await read()).replace(/most = \d+;/, `most = ${build + 10};`));
+      await about(build);
+      times.push(Math.round(performance.now() - begun));
+    }
+    console.log(`  from saving a file to the new scene: ${times.join(", ")} ms`);
+    assert.ok(Math.min(...times) < 3000, `${times}`);
+    await page.getByText("board/jump.ts came in at").waitFor();
+    // A mistake leaves the scene that is there, and the next version puts it right.
+    const good = await read();
+    await writeFile(script, good.replace("most = 16;", "most = ;"));
+    await page.getByText("The scene before it is still there.", { exact: false }).waitFor();
+    await writeFile(script, good.replace("most = 16;", "most = 7;"));
+    await about(7);
+
+    // Someone types, and it is in the folder without a Save.
+    await page.getByRole("button", { name: "jump.ts", exact: true }).first().click();
+    const code = page.locator(".cm-content").filter({ hasText: "most = 7" });
+    await code.waitFor();
+    await code.getByText("most = 7").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" // mine");
+    await until(async () => (await read()).includes("most = 7; // mine"), "what was typed isn't in the folder");
+    // A change from outside leaves the cursor where it was, and the keys with the code.
+    await writeFile(script, (await read()).replace("import {", "// theirs\nimport {"));
+    await code.getByText("// theirs").waitFor();
+    await page.keyboard.type("!");
+    await until(async () => (await read()).includes("most = 7; // mine!"), "the cursor moved");
+
+    // Without the program nothing is lost.
+    program.kill();
+    await once(program, "exit");
+    await page.getByText("Not connected.").waitFor();
+    await page.keyboard.type("?");
+    await writeFile(join(folder, "rules.ts"), `${await readFile(join(folder, "rules.ts"), "utf8")}// more\n`);
+    program = await begin();
+    await until(async () => (await read()).includes("// mine!?"), "it wasn't sent later");
+    await page.getByText("rules.ts came in at").waitFor();
+
+    // Both change it at the same time.
+    await page.keyboard.type(" a");
+    await writeFile(script, good);
+    await page.getByRole("button", { name: "Take the folder's" }).click();
+    await until(async () => !(await code.or(page.locator(".cm-content")).first().textContent()).includes("// mine"), "the folder's version isn't there");
+    assert.equal(await read(), good);
+    assert.deepEqual(errors.filter((error) => !/ERR_CONNECTION_REFUSED|ERR_INCOMPLETE_CHUNKED|ERR_CONNECTION_RESET/.test(error)), []);
+    // Other pages of this computer stay out.
+    await page.goto(`${SITE}/#live`);
+    await page.getByRole("heading", { name: "No folder is open" }).waitFor();
+    await page.close();
+  } finally {
+    program.kill();
+    await rm(home, { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+
+/** The first page, and each of its games alone on a phone. */
+async function showsTheStart() {
+  const { page, errors, shot } = await open({ wasm: true, phone: true });
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto(`${SITE}/#`);
+  const start = page.getByRole("heading", { name: "Lasse Engine: try it out" });
+  await start.waitFor();
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".start, .try")].every((box) => box.scrollWidth <= box.clientWidth));
+  assert.equal(await fits(), true);
+  await shot("start-phone");
+  for (const name of ["Catch", "Jump", "March", "Duel"]) {
+    await page.getByRole("button", { name: `Play ${name}`, exact: true }).click();
+    const box = await settled(page.frameLocator(".player iframe:not([data-starting]):not([data-closing])").locator("canvas"));
+    assert.ok(box.width > 200 && box.x >= 0 && box.x + box.width <= 391 && box.y + box.height <= 701, `${name}: ${JSON.stringify(box)}`);
+    assert.equal(await page.getByRole("status").textContent(), "", name);
+    assert.equal(await fits(), true);
+    if (name === "Catch") await shot("start-catch");
+    await page.getByRole("button", { name: "All games" }).click();
+    await start.waitFor();
+  }
+  await page.goto(`${SITE}/#try/nothing.scene`);
+  await page.getByText("There is no game at nothing.scene.").waitFor();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${SITE}/#`);
+  await start.waitFor();
+  await shot("start");
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 /** The sounds of an animation are placed with sliders, heard at their time, and saved in a file. */
 async function placesSounds() {
   const folder = await mkdtemp(join(tmpdir(), "lasse-sounds-")), file = join(folder, "animations.json"), port = PORT + 4000, relay = `http://127.0.0.1:${port}`;
@@ -3585,7 +3695,7 @@ async function showsANotebook() {
 
 try {
   const wanted = process.argv.slice(2);
-  const parts = [playsByProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
+  const parts = [followsAFolder, showsTheStart, playsByProgram, placesSounds, playsWithThumbs, choosesKeys, looksAtNodes, arrangesFiles, keepsReadyMade, followsNames, playsOnABoard, marchesOnABoard, changesAGame, usesButtonsInAGame, movesTabs, triesScenesInANotebook, opensAProject, playsTheGame, switchesViews, opensFiles, runsEditedCode, debugs, teaches, explains, checksWhileTyping, showsTests, teachesFirstSteps, checksTypes, buildsAGame, buildsGuessTheWord, buildsGuessTheNumber, knowsAMac, teachesLists, worksInAHostPage, walksInARoom, animatesASheet, shapesATable, buildsARoom, showsANotebook, repeatsAGame, keepsCodeInside]
     .filter(({ name }) => wanted.length === 0 || wanted.includes(name));
   assert.ok(parts.length > 0 && parts.length >= wanted.length, "no part with that name");
   await namesTheCard();

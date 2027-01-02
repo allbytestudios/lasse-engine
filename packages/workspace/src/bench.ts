@@ -1,16 +1,20 @@
 // What the code tabs and the scene tabs of a project share: its files, which scene Run starts, and what went wrong last.
 import { Emitter } from "@lasse-engine/core";
-import { BuildError, endings, folderOf, type Build, type Files, type Mistake } from "@lasse-engine/player";
+import { BuildError, endings, folderOf, type Build, type Files, type Mistake, type Settings } from "@lasse-engine/player";
 
 export class Bench extends Emitter<{
   /** Someone wants to run this scene, by its path. */
   run: string;
   /** What keeps the files from running, or stopped the run. Undefined once it's over. */
   mistake: Mistake | undefined;
+  /** The files were changed from outside, and whatever runs with them begins again. */
+  again: void;
 }> {
   mistake: Mistake | undefined;
   /** The scene that was run last in each game, by the folder of the game. */
   private readonly last = new Map<string, string>();
+  /** How the scene tab begins a scene, by its path: values for its settings, such as how far the game is. */
+  readonly starts = new Map<string, Settings>();
   private readonly wanted = new Set<string>();
 
   constructor(readonly files: Files) {

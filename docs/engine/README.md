@@ -30,6 +30,7 @@ A 2D engine for games that are **made and played in the browser**. The core is W
 | `INTERFACE.md` | Text, bars, buttons, menus and boards as nodes: their properties, who hears a tap, and how tests use them |
 | `MCP.md` | **A program plays:** the commands over MCP, how an action ends, the log, and how a game says what can be done in it |
 | `PLAYER.md` | Playing a project's scenes from its own files: Run, builds, mistakes, endless loops, who gets the keys, settings and reports of a scene, taps, and which camera counts |
+| `LIVE.md` | An open page that follows a folder: an agent saves a file, and the game begins again with it |
 | `SAFETY.md` | Running other people's code: the layers that keep it in, what a site has to do, the check before running, what is open, and what sharing games would need |
 | `LOOKS.md` | How things look, move over time and sound: turning, see-through, tints, backdrops, tweens, sounds, and pictures that load for each room |
 | `TALKING.md` | Conversations: lines, portraits, answers, how the box looks, and why it is HTML |
@@ -59,6 +60,7 @@ and the example at `#room` and `#editor` in `apps/playground`.
 | Scenes that run alone from their own files, builds, settings and reports, taps, and stopping endless loops (`PLAYER.md`) | Built and tested, also scenes in notebooks with sliders. A scene's nodes as a tree, with their values, picked and changed while it runs |
 | The interface for programs, over MCP (`MCP.md`) | Built and tested, with the room at `?mcp#room` in the playground. Autoplay on top of it comes next |
 | Placing the sounds of an animation with sliders, and saving them in the game's files (`LOOKS.md`, section 2) | Built and tested, at `#sounds` in the playground. Not yet inside the editor at `#editor`, which has no sounds |
+| An open page and a folder that stay the same, in both directions (`LIVE.md`) | Built and tested, on one computer. Not online yet |
 | Menus: lists, arrows, scrolling, menus in menus, the game stands still, pictures as frames (`INTERFACE.md`) | Built and tested, with Escape at `#room` in the playground |
 | Everything else | Not built. The owner said yes to the triggers and finding a way (2026-12-31), and decides about the rest |
 
